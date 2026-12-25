@@ -35,15 +35,26 @@ async function callReplicate(model, input, apiKey, job) {
   return Array.isArray(pred.output) ? pred.output[0] : pred.output;
 }
 
-app.post('/api/extract-characters', async (req, res) => {
+function extractJsonObject(raw) {
+  const joined = Array.isArray(raw) ? raw.join('') : String(raw);
+  const start = joined.indexOf('{');
+  const end = joined.lastIndexOf('}');
+  if (start === -1 || end === -1) throw new Error('AI Storyboard format error. Please try scanning again.');
+  return JSON.parse(joined.slice(start, end + 1));
+}
+
+app.post('/api/analyze-story', async (req, res) => {
   try {
-    const { story, apiKey } = req.body;
-    const llmPrompt = 'Analyze this movie story and list the main characters (maximum 5 characters). For each character provide their name and a detailed visual appearance prompt for a movie portrait. Return ONLY a valid raw JSON array of objects like [{"name":"MASAI","visual":"..."}]. Story: ' + story;
-    const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 900 }, apiKey, null);
-    const joined = Array.isArray(raw) ? raw.join('') : raw;
-    const cleaned = joined.replace(/```json|```/g, '').trim();
-    const chars = JSON.parse(cleaned);
-    res.json({ characters: chars });
+    const { story, episodeCount, apiKey } = req.body;
+    const count = parseInt(episodeCount) || 3;
+    const llmPrompt = 'You are an expert film director. Analyze this story and do two things:\n' +
+      '1. Extract main characters (1 to 5) with "name" and "visual" (detailed portrait description).\n' +
+      '2. Break the story into exactly ' + count + ' sequential visual episodes in English with camera movement and sound cues, assigning the main "character" name for each episode.\n' +
+      'Return ONLY a valid JSON object in this exact structure: {"characters":[{"name":"MASAI","visual":"..."}],"episodes":[{"character":"MASAI","scene":"..."}]}\n' +
+      'Story: ' + story;
+    const raw = await callReplicate('openai/gpt-4o-mini', { prompt: llmPrompt, max_tokens: 2200 }, apiKey, null);
+    const parsed = extractJsonObject(raw);
+    res.json({ characters: parsed.characters || [], episodes: parsed.episodes || [] });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -59,7 +70,7 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, camMove, lensLight, apiKey, singleUsd } = req.body;
+  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, camMove, lensLight, apiKey, singleUsd } = req.body;
   jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
 
@@ -70,7 +81,7 @@ app.post('/api/start-job', async (req, res) => {
       let fallbackRefImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
 
       if (!fallbackRefImg && autoImage) {
-        job.stepText = 'Auto-generating Lead Character & Scene Sheet...';
+        job.stepText = 'Auto-generating Lead Character Reference Image...';
         job.progress = 10;
         const imgPrompt = 'Cinematic movie still frame, hyper-realistic 8k film photography: ' + (idea || prompt);
         fallbackRefImg = await callReplicate('black-forest-labs/flux-1.1-pro', { prompt: imgPrompt, aspect_ratio: aspectRatio, output_format: 'jpg' }, apiKey, job);
@@ -106,23 +117,26 @@ app.post('/api/start-job', async (req, res) => {
         job.videos.push({ title: 'Generated Shot', desc: prompt, url, cost: singleUsd });
       } else {
         const sceneNum = parseInt(count) || 3;
-        job.stepText = 'AI Director scripting ' + sceneNum + ' episodes...';
-        job.progress = 18;
-        const charNames = sheet.map(c => c.name).join(', ');
-        const llmPrompt = 'You are a film director. Break this story into ' + sceneNum + ' sequential visual scenes in English with camera and sound cues. ' +
-          (charNames ? 'Use these exact character names when they appear: ' + charNames + '. ' : '') +
-          'Return ONLY a raw JSON array of objects like [{"character":"NAME","scene":"..."}]. Story: ' + idea;
-        const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 2000 }, apiKey, job);
-        const joined = Array.isArray(raw) ? raw.join('') : raw;
-        const cleaned = joined.replace(/```json|```/g, '').trim();
-        const scenes = JSON.parse(cleaned);
+        let scenes = Array.isArray(plannedEpisodes) && plannedEpisodes.length ? plannedEpisodes.slice(0, sceneNum) : [];
+
+        if (!scenes.length) {
+          job.stepText = 'AI Director scripting ' + sceneNum + ' episodes...';
+          job.progress = 18;
+          const charNames = sheet.map(c => c.name).join(', ');
+          const llmPrompt = 'You are a film director. Break this story into ' + sceneNum + ' sequential visual scenes in English with camera and sound cues. ' +
+            (charNames ? 'Use these exact character names: ' + charNames + '. ' : '') +
+            'Return ONLY a JSON object: {"episodes":[{"character":"NAME","scene":"..."}]}. Story: ' + idea;
+          const raw = await callReplicate('openai/gpt-4o-mini', { prompt: llmPrompt, max_tokens: 1800 }, apiKey, job);
+          const parsed = extractJsonObject(raw);
+          scenes = parsed.episodes || [];
+        }
 
         for (let i = 0; i < scenes.length; i++) {
           if (job.cancelled) break;
           const item = typeof scenes[i] === 'string' ? { character: '', scene: scenes[i] } : scenes[i];
           const matchedChar = sheet.find(c => c.img && item.character && c.name.toLowerCase().includes(item.character.toLowerCase()));
           const sceneImg = matchedChar ? matchedChar.img : fallbackRefImg;
-          const tag = matchedChar ? ' [' + matchedChar.name + ']' : '';
+          const tag = item.character ? ' [' + item.character + ']' : '';
 
           job.stepText = 'Rendering Episode ' + (i + 1) + ' of ' + scenes.length + tag + '...';
           job.progress = Math.round(25 + ((i / scenes.length) * 72));
@@ -152,12 +166,16 @@ app.post('/api/job/:id/cancel', (req, res) => {
   res.json({ ok: true });
 });
 
+const ICON_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://w3.org" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8b5cf6"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"/><text x="50" y="63" font-family="sans-serif" font-weight="900" font-size="38" fill="#fff" text-anchor="middle">IZE</text></svg>');
+
 const HTML_UI = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>IZE Cinema Studio</title>
+<title>IZE Cinema</title>
+<link rel="icon" href="${ICON_SVG}">
+<link rel="apple-touch-icon" href="${ICON_SVG}">
 <style>
   :root { --bg:#07090e; --card:#111622; --border:rgba(255,255,255,0.1); --accent:#8b5cf6; --text:#f8fafc; --muted:#94a3b8; }
   * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif; }
@@ -171,15 +189,19 @@ const HTML_UI = `<!DOCTYPE html>
   .tab { background:transparent; border:none; color:var(--muted); padding:7px 2px; border-radius:8px; font-size:0.74rem; font-weight:700; cursor:pointer; }
   .tab.active { background:var(--accent); color:#fff; }
   .tab.pro-active { background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff; }
-  textarea { width:100%; background:transparent; border:none; color:#fff; font-size:0.94rem; min-height:85px; resize:none; outline:none; margin-bottom:8px; }
-  .sheet-bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-  .sheet-btn { background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.5); color:#67e8f9; padding:7px 11px; border-radius:10px; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  textarea.main-in { width:100%; background:transparent; border:none; color:#fff; font-size:0.94rem; min-height:85px; resize:none; outline:none; margin-bottom:8px; }
+  .sheet-btn { width:100%; background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(139,92,246,0.22)); border:1px solid rgba(6,182,212,0.65); color:#67e8f9; padding:9px 12px; border-radius:11px; font-size:0.8rem; font-weight:800; cursor:pointer; text-align:center; margin-bottom:10px; }
   .sheet-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
-  .char-card { background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:12px; padding:9px; display:flex; flex-direction:column; gap:6px; }
+  .char-card { background:rgba(255,255,255,0.05); border:1px solid rgba(6,182,212,0.35); border-radius:12px; padding:9px; display:flex; flex-direction:column; gap:6px; }
   .char-head { display:flex; justify-content:space-between; align-items:center; font-size:0.78rem; font-weight:800; color:#e2e8f0; }
-  .char-preview { width:100%; height:95px; border-radius:8px; background:rgba(0,0,0,0.45); object-fit:cover; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:0.72rem; overflow:hidden; }
+  .char-preview { width:100%; height:95px; border-radius:8px; background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; color:#64748b; font-size:0.72rem; overflow:hidden; }
   .char-actions { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
-  .mini-btn { background:rgba(255,255,255,0.08); border:1px solid var(--border); color:#fff; padding:5px; border-radius:7px; font-size:0.68rem; font-weight:700; text-align:center; cursor:pointer; }
+  .mini-btn { background:rgba(255,255,255,0.08); border:1px solid var(--border); color:#fff; padding:6px 4px; border-radius:7px; font-size:0.7rem; font-weight:700; text-align:center; cursor:pointer; }
+  .plan-box { background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.35); border-radius:12px; padding:10px; margin-bottom:12px; display:none; }
+  .plan-title { font-size:0.78rem; font-weight:800; color:#c4b5fd; margin-bottom:8px; display:flex; justify-content:space-between; }
+  .ep-edit-card { background:rgba(0,0,0,0.4); border:1px solid var(--border); border-radius:9px; padding:8px; margin-bottom:7px; }
+  .ep-edit-head { display:flex; justify-content:space-between; align-items:center; font-size:0.72rem; font-weight:700; color:#38bdf8; margin-bottom:4px; }
+  .ep-edit-text { width:100%; background:transparent; border:1px solid rgba(255,255,255,0.08); border-radius:6px; color:#e2e8f0; font-size:0.76rem; line-height:1.35; padding:5px; min-height:52px; resize:vertical; outline:none; }
   .chip-grid { display:flex; flex-wrap:wrap; gap:6px; padding-top:10px; border-top:1px solid var(--border); margin-bottom:11px; }
   .chip { background:rgba(255,255,255,0.06); border:1px solid var(--border); border-radius:9px; padding:6px 8px; display:inline-flex; align-items:center; gap:4px; font-size:0.74rem; }
   .chip select, .chip input { background:transparent; border:none; color:#fff; font-size:0.74rem; font-weight:600; outline:none; max-width:165px; }
@@ -236,27 +258,30 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
 
     <div style="display:flex;gap:8px;">
-      <textarea id="mainPrompt" placeholder="Write your full story here, then tap 'Sheet' below to load character ref slots..."></textarea>
+      <textarea id="mainPrompt" class="main-in" placeholder="Write your story here, then tap 'Read Story & Open Sheet' below to review the AI plan & add character photos..."></textarea>
       <img id="imgThumb" style="width:52px;height:52px;border-radius:9px;object-fit:cover;display:none;" onclick="clearImg()">
     </div>
 
-    <!-- DYNAMIC CHARACTER SHEET BAR -->
     <div id="sheetSection">
-      <div class="sheet-bar">
-        <button type="button" id="btnSheet" class="sheet-btn" onclick="buildCharacterSheet()">
-          <span>Sheet (<span id="sheetCount">0</span> Characters)</span>
-        </button>
-        <span style="font-size:0.7rem;color:var(--muted);">Auto-detects characters from story</span>
-      </div>
+      <button type="button" id="btnSheet" class="sheet-btn" onclick="analyzeStoryPlan()">
+        Read Story &amp; Open Sheet (<span id="sheetCount">0</span>)
+      </button>
       <div id="sheetGrid" class="sheet-grid"></div>
+      <div id="planBox" class="plan-box">
+        <div class="plan-title">
+          <span>AI Story Plan (Tap any text to edit)</span>
+          <span onclick="plannedEpisodes=[]; document.getElementById('planBox').style.display='none';" style="color:#f87171;cursor:pointer;">Clear</span>
+        </div>
+        <div id="planList"></div>
+      </div>
     </div>
 
     <div id="proPanel" class="pro-panel">
       <div class="pro-row">
         <span>Movie Episodes:</span>
         <select id="movieLen" class="pro-input" style="width:185px;" onchange="userEditedBudget=false; calcCost()">
-          <option value="3">3 Episodes</option>
-          <option value="6" selected>6 Episodes (30s)</option>
+          <option value="3" selected>3 Episodes</option>
+          <option value="6">6 Episodes (30s)</option>
           <option value="12">12 Episodes (1 Min)</option>
           <option value="24">24 Episodes (2 Mins)</option>
           <option value="60">60 Episodes (5 Mins)</option>
@@ -384,8 +409,9 @@ const HTML_UI = `<!DOCTYPE html>
 
 <script>
 const TZS = 2650;
-let mode = 'pro', audioOn = true, autoImgOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 2, userEditedBudget = false;
+let mode = 'pro', audioOn = true, autoImgOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 3, userEditedBudget = false;
 let characterSheet = [];
+let plannedEpisodes = [];
 
 window.onload = function() {
   const k = localStorage.getItem('rep_api_key');
@@ -433,32 +459,68 @@ function setMode(m) {
   calcCost();
 }
 
-async function buildCharacterSheet() {
+async function analyzeStoryPlan() {
+  document.getElementById('alertBox').style.display = 'none';
   const apiKey = document.getElementById('apiKey').value.trim();
   const story = document.getElementById('mainPrompt').value.trim();
   if (!apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your API Token first!'); }
-  if (!story) return showErr('Write your story first so Sheet can detect your characters!');
+  if (!story) return showErr('Write your story first so AI can read it!');
 
+  const epCount = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   const btn = document.getElementById('btnSheet');
   btn.disabled = true;
-  btn.innerHTML = '<span>Scanning Story Characters...</span>';
+  btn.innerText = 'Reading Story & Building Plan...';
   try {
-    const r = await fetch('/api/extract-characters', {
+    const r = await fetch('/api/analyze-story', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ story: story, apiKey: apiKey })
+      body: JSON.stringify({ story: story, episodeCount: epCount, apiKey: apiKey })
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
     characterSheet = (d.characters || []).map(function(c) {
       return { name: c.name, visual: c.visual, img: null };
     });
+    plannedEpisodes = (d.episodes || []).map(function(ep) {
+      return { character: ep.character || '', scene: ep.scene || '' };
+    });
     renderSheet();
+    renderPlan();
   } catch (e) {
     showErr(e.message);
   }
   btn.disabled = false;
-  btn.innerHTML = '<span>Sheet (<span id="sheetCount">' + characterSheet.length + '</span> Characters)</span>';
+  btn.innerHTML = 'Read Story &amp; Open Sheet (<span id="sheetCount">' + characterSheet.length + '</span>)';
+}
+
+function renderPlan() {
+  const box = document.getElementById('planBox');
+  const list = document.getElementById('planList');
+  if (!plannedEpisodes.length) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+  list.innerHTML = '';
+  plannedEpisodes.forEach(function(ep, idx) {
+    const card = document.createElement('div');
+    card.className = 'ep-edit-card';
+
+    const head = document.createElement('div');
+    head.className = 'ep-edit-head';
+    head.innerHTML = '<span>Episode ' + (idx + 1) + '</span><span>Lead: ' + (ep.character || 'Auto') + '</span>';
+
+    const ta = document.createElement('textarea');
+    ta.className = 'ep-edit-text';
+    ta.value = ep.scene;
+    ta.oninput = function() {
+      plannedEpisodes[idx].scene = ta.value;
+    };
+
+    card.appendChild(head);
+    card.appendChild(ta);
+    list.appendChild(card);
+  });
 }
 
 function renderSheet() {
@@ -788,6 +850,7 @@ async function startGen() {
       imageBase64: refImg,
       autoImage: autoImgOn,
       characterSheet: characterSheet,
+      plannedEpisodes: plannedEpisodes,
       camMove: document.getElementById('camMove').value,
       lensLight: document.getElementById('lensLight').value,
       apiKey: apiKey,
@@ -863,4 +926,4 @@ function renderHist() {
 </html>`;
 
 app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('IZE Cinema Studio PRO + Character Sheet is live on port 3000'));
+app.listen(3000, () => console.log('IZE Cinema Studio PRO + Story Editor is live on port 3000'));
