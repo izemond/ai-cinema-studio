@@ -88,7 +88,8 @@ app.post('/api/start-job', async (req, res) => {
         job.progress = 12;
         const llmPrompt = 'You are a film director. Break this story into ' + sceneNum + ' sequential visual scenes in English with camera and sound cues. Return ONLY a raw JSON array of strings. Story: ' + idea;
         const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 1500 }, apiKey, job);
-        const cleaned = (Array.isArray(raw) ? raw.join('') : raw).replace(new RegExp('\\x60{3}json|\\x60{3}', 'g'), '').trim();
+        const joined = Array.isArray(raw) ? raw.join('') : raw;
+        const cleaned = joined.replace(/```json|```/g, '').trim();
         const scenes = JSON.parse(cleaned);
 
         for (let i = 0; i < scenes.length; i++) {
@@ -211,7 +212,7 @@ const HTML_UI = `<!DOCTYPE html>
 <div id="studioView">
   <div class="prompt-box">
     <div class="tabs">
-      <button class="tab active" id="tPro" onclick="setMode('pro')">PRO Movie</button>
+      <button class="tab pro-active" id="tPro" onclick="setMode('pro')">PRO Movie</button>
       <button class="tab" id="tAuto" onclick="setMode('auto')">Episode</button>
       <button class="tab" id="tSingle" onclick="setMode('manual')">Single</button>
       <button class="tab" id="tImg" onclick="setMode('image')">Image AI</button>
@@ -222,7 +223,6 @@ const HTML_UI = `<!DOCTYPE html>
       <img id="imgThumb" style="width:52px;height:52px;border-radius:9px;object-fit:cover;display:none;" onclick="clearImg()">
     </div>
 
-    <!-- PRO MOVIE BUDGET PANEL -->
     <div id="proPanel" class="pro-panel" style="display:block;">
       <div class="pro-row">
         <span>Target Movie Length:</span>
@@ -239,7 +239,6 @@ const HTML_UI = `<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- VIDEO SETTINGS -->
     <div id="videoChips" class="chip-grid">
       <div class="chip">
         <select id="modelSelect" onchange="onModelChange()">
@@ -267,8 +266,8 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="chip">
         <select id="duration" onchange="calcCost()">
           <option value="4">4s (Veo)</option>
-          <option value="5" selected>5s</option>
-          <option value="6">6s (Veo)</option>
+          <option value="5">5s</option>
+          <option value="6" selected>6s (Veo)</option>
           <option value="8">8s (Veo)</option>
           <option value="10">10s</option>
         </select>
@@ -308,7 +307,6 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="chip" id="audioChip" onclick="toggleAudio()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Audio: ON</div>
     </div>
 
-    <!-- IMAGE STUDIO SETTINGS -->
     <div id="imageChips" class="chip-grid" style="display:none;">
       <div class="chip">
         <select id="imgModel" onchange="calcCost()">
@@ -352,25 +350,38 @@ const HTML_UI = `<!DOCTYPE html>
 const TZS = 2650;
 let mode = 'pro', audioOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 2;
 
-window.onload = () => {
+window.onload = function() {
   const k = localStorage.getItem('rep_api_key');
   if (k) document.getElementById('apiKey').value = k;
   else document.getElementById('apiDrawer').style.display = 'block';
-  updateWallet(); calcCost();
+  updateWallet();
+  calcCost();
 };
 
-function showErr(m) { document.getElementById('alertText').innerText = m; document.getElementById('alertBox').style.display = 'flex'; }
-function toggleEl(id) { const e = document.getElementById(id); e.style.display = e.style.display === 'none' ? 'block' : 'none'; }
+function showErr(m) {
+  document.getElementById('alertText').innerText = m;
+  document.getElementById('alertBox').style.display = 'flex';
+}
+
+function toggleEl(id) {
+  const e = document.getElementById(id);
+  e.style.display = e.style.display === 'none' ? 'block' : 'none';
+}
+
 function toggleHistory() {
-  const h = document.getElementById('historyView'), s = document.getElementById('studioView');
+  const h = document.getElementById('historyView');
+  const s = document.getElementById('studioView');
   const show = h.style.display === 'none';
-  h.style.display = show ? 'block' : 'none'; s.style.display = show ? 'none' : 'block';
+  h.style.display = show ? 'block' : 'none';
+  s.style.display = show ? 'none' : 'block';
   if (show) renderHist();
 }
 
 function setMode(m) {
   mode = m;
-  ['tPro','tAuto','tSingle','tImg'].forEach(id => document.getElementById(id).className = 'tab');
+  ['tPro','tAuto','tSingle','tImg'].forEach(function(id) {
+    document.getElementById(id).className = 'tab';
+  });
   if (m === 'pro') document.getElementById('tPro').className = 'tab pro-active';
   if (m === 'auto') document.getElementById('tAuto').className = 'tab active';
   if (m === 'manual') document.getElementById('tSingle').className = 'tab active';
@@ -411,7 +422,10 @@ function saveKey() {
 
 function setBudget() {
   const v = prompt('Enter USD balance:');
-  if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateWallet(); }
+  if (v && !isNaN(parseFloat(v))) {
+    localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2));
+    updateWallet();
+  }
 }
 
 function updateWallet() {
@@ -451,17 +465,24 @@ function calcCost() {
 }
 
 function loadImg(e) {
-  const f = e.target.files[0]; if (!f) return;
+  const f = e.target.files[0];
+  if (!f) return;
   const r = new FileReader();
-  r.onload = (ev) => {
+  r.onload = function(ev) {
     const im = new Image();
-    im.onload = () => {
+    im.onload = function() {
       const c = document.createElement('canvas');
       let w = im.width, h = im.height, max = 1280;
-      if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
-      c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+      if (w > max || h > max) {
+        if (w > h) { h = Math.round(h*max/w); w = max; }
+        else { w = Math.round(w*max/h); h = max; }
+      }
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(im, 0, 0, w, h);
       refImg = c.toDataURL('image/jpeg', 0.92);
-      const th = document.getElementById('imgThumb'); th.src = refImg; th.style.display = 'block';
+      const th = document.getElementById('imgThumb');
+      th.src = refImg;
+      th.style.display = 'block';
       document.getElementById('imgLbl').innerText = 'Image Ready';
     };
     im.src = ev.target.result;
@@ -469,11 +490,17 @@ function loadImg(e) {
   r.readAsDataURL(f);
 }
 
-function clearImg() { refImg = null; document.getElementById('imgThumb').style.display = 'none'; document.getElementById('imgLbl').innerText = '+ Ref Image'; }
+function clearImg() {
+  refImg = null;
+  document.getElementById('imgThumb').style.display = 'none';
+  document.getElementById('imgLbl').innerText = '+ Ref Image';
+}
 
 function useGeneratedImage(url) {
   refImg = url;
-  const th = document.getElementById('imgThumb'); th.src = url; th.style.display = 'block';
+  const th = document.getElementById('imgThumb');
+  th.src = url;
+  th.style.display = 'block';
   document.getElementById('imgLbl').innerText = 'AI Ref Ready';
   setMode('pro');
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -483,7 +510,10 @@ async function startGen() {
   document.getElementById('alertBox').style.display = 'none';
   const apiKey = document.getElementById('apiKey').value.trim();
   const text = document.getElementById('mainPrompt').value.trim();
-  if (!apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your API Token first!'); }
+  if (!apiKey) {
+    document.getElementById('apiDrawer').style.display = 'block';
+    return showErr('Save your API Token first!');
+  }
   if (!text) return showErr('Write your story or image prompt!');
 
   const btn = document.getElementById('btnGen');
@@ -497,7 +527,8 @@ async function startGen() {
     document.getElementById('progPct').innerText = '50%';
     try {
       const r = await fetch('/api/generate-image', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, apiKey })
       });
       const d = await r.json();
@@ -507,9 +538,23 @@ async function startGen() {
       document.getElementById('progStep').innerText = 'Image Ready!';
       const div = document.createElement('div');
       div.className = 'media-card';
-      div.innerHTML = '<img src="' + d.url + '" class="out-img">' +
-        '<button class="act-btn" style="background:#8b5cf6;" onclick="useGeneratedImage(\'' + d.url + '\')">Use This Image in Video</button>' +
-        '<a href="' + d.url + '" download="IZE_img.jpg" target="_blank" class="act-btn">Download Image</a>';
+      const imgEl = document.createElement('img');
+      imgEl.src = d.url;
+      imgEl.className = 'out-img';
+      const useBtn = document.createElement('button');
+      useBtn.className = 'act-btn';
+      useBtn.style.background = '#8b5cf6';
+      useBtn.innerText = 'Use This Image in Video';
+      useBtn.onclick = function() { useGeneratedImage(d.url); };
+      const dlLink = document.createElement('a');
+      dlLink.href = d.url;
+      dlLink.download = 'IZE_img.jpg';
+      dlLink.target = '_blank';
+      dlLink.className = 'act-btn';
+      dlLink.innerText = 'Download Image';
+      div.appendChild(imgEl);
+      div.appendChild(useBtn);
+      div.appendChild(dlLink);
       document.getElementById('resultsArea').appendChild(div);
       saveHist('AI Image', d.url, 'image');
     } catch (e) { showErr(e.message); }
@@ -522,24 +567,29 @@ async function startGen() {
   document.getElementById('progCard').style.display = 'block';
   t0 = Date.now();
   clearInterval(clkT);
-  clkT = setInterval(() => {
+  clkT = setInterval(function() {
     const s = Math.floor((Date.now() - t0) / 1000);
     document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
   }, 1000);
 
   const r = await fetch('/api/start-job', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       mode: mode === 'pro' ? 'auto' : mode,
       model: document.getElementById('modelSelect').value,
-      prompt: text, idea: text, count,
+      prompt: text,
+      idea: text,
+      count: count,
       aspectRatio: document.getElementById('aspectRatio').value,
       resolution: document.getElementById('resolution').value,
       duration: document.getElementById('duration').value,
-      enableAudio: audioOn, imageBase64: refImg,
+      enableAudio: audioOn,
+      imageBase64: refImg,
       camMove: document.getElementById('camMove').value,
       lensLight: document.getElementById('lensLight').value,
-      apiKey, singleUsd: cost.singleUsd
+      apiKey: apiKey,
+      singleUsd: cost.singleUsd
     })
   });
   const d = await r.json();
@@ -550,9 +600,14 @@ async function startGen() {
 function pollJob(id) {
   clearInterval(pollT);
   let shown = 0;
-  pollT = setInterval(async () => {
+  pollT = setInterval(async function() {
     const r = await fetch('/api/job/' + id);
-    if (!r.ok) { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; return; }
+    if (!r.ok) {
+      clearInterval(pollT);
+      clearInterval(clkT);
+      document.getElementById('btnGen').disabled = false;
+      return;
+    }
     const j = await r.json();
     document.getElementById('barFill').style.width = j.progress + '%';
     document.getElementById('progPct').innerText = j.progress + '%';
@@ -568,30 +623,38 @@ function pollJob(id) {
       document.getElementById('resultsArea').appendChild(div);
       saveHist(v.title, v.url, 'video');
       let cur = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
-      if (cur > 0) { localStorage.setItem('rep_wallet_usd', Math.max(0, cur - v.cost).toFixed(2)); updateWallet(); }
+      if (cur > 0) {
+        localStorage.setItem('rep_wallet_usd', Math.max(0, cur - v.cost).toFixed(2));
+        updateWallet();
+      }
       shown++;
     }
     if (j.status === 'completed' || j.status === 'failed') {
-      clearInterval(pollT); clearInterval(clkT);
+      clearInterval(pollT);
+      clearInterval(clkT);
       document.getElementById('btnGen').disabled = false;
       if (j.status === 'failed') showErr(j.error);
     }
   }, 2500);
 }
 
-async function cancelJob() { if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' }); }
+async function cancelJob() {
+  if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' });
+}
+
 function saveHist(title, url, type) {
   const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
-  h.unshift({ title, url, type, date: new Date().toLocaleString() });
+  h.unshift({ title: title, url: url, type: type, date: new Date().toLocaleString() });
   localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 30)));
 }
+
 function renderHist() {
   const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
-  document.getElementById('historyView').innerHTML = h.length ? h.map(x =>
-    '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' +
-    (x.type === 'image' ? '<img src="' + x.url + '" class="out-img">' : '<video src="' + x.url + '" controls playsinline></video>') +
-    '<a href="' + x.url + '" download target="_blank" class="act-btn">Download</a></div>'
-  ).join('') : '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>';
+  document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) {
+    return '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' +
+      (x.type === 'image' ? '<img src="' + x.url + '" class="out-img">' : '<video src="' + x.url + '" controls playsinline></video>') +
+      '<a href="' + x.url + '" download target="_blank" class="act-btn">Download</a></div>';
+  }).join('') : '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>';
 }
 </script>
 </body>
