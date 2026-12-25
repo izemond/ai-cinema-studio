@@ -1,5 +1,4 @@
 const express = require('express');
-const { exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const app = express();
@@ -36,6 +35,18 @@ async function callReplicate(model, input, apiKey, job) {
   return Array.isArray(pred.output) ? pred.output[0] : pred.output;
 }
 
+app.post('/api/extract-characters', async (req, res) => {
+  try {
+    const { story, apiKey } = req.body;
+    const llmPrompt = 'Analyze this movie story and list the main characters (maximum 5 characters). For each character provide their name and a detailed visual appearance prompt for a movie portrait. Return ONLY a valid raw JSON array of objects like [{"name":"MASAI","visual":"..."}]. Story: ' + story;
+    const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 900 }, apiKey, null);
+    const joined = Array.isArray(raw) ? raw.join('') : raw;
+    const cleaned = joined.replace(/```json|```/g, '').trim();
+    const chars = JSON.parse(cleaned);
+    res.json({ characters: chars });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/api/generate-image', async (req, res) => {
   try {
     const { model, prompt, aspectRatio, apiKey } = req.body;
@@ -48,21 +59,22 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, camMove, lensLight, apiKey, singleUsd } = req.body;
+  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, camMove, lensLight, apiKey, singleUsd } = req.body;
   jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
 
   (async () => {
     const job = jobs[jobId];
     try {
-      let activeRefImg = imageBase64 || null;
+      const sheet = Array.isArray(characterSheet) ? characterSheet : [];
+      let fallbackRefImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
 
-      if (!activeRefImg && autoImage) {
-        job.stepText = 'Auto-generating Character & Scene Reference Image...';
+      if (!fallbackRefImg && autoImage) {
+        job.stepText = 'Auto-generating Lead Character & Scene Sheet...';
         job.progress = 10;
         const imgPrompt = 'Cinematic movie still frame, hyper-realistic 8k film photography: ' + (idea || prompt);
-        activeRefImg = await callReplicate('black-forest-labs/flux-1.1-pro', { prompt: imgPrompt, aspect_ratio: aspectRatio, output_format: 'jpg' }, apiKey, job);
-        job.autoImgUrl = activeRefImg;
+        fallbackRefImg = await callReplicate('black-forest-labs/flux-1.1-pro', { prompt: imgPrompt, aspect_ratio: aspectRatio, output_format: 'jpg' }, apiKey, job);
+        job.autoImgUrl = fallbackRefImg;
       }
 
       const buildPrompt = (txt) => {
@@ -72,17 +84,17 @@ app.post('/api/start-job', async (req, res) => {
         if (enableAudio) f += ', realistic sound effects and ambient VFX';
         return f;
       };
-      const buildInput = (p) => {
+      const buildInput = (p, chosenImg) => {
         let d = parseInt(duration) || 5;
         if (model.includes('veo')) d = d <= 4 ? 4 : (d <= 6 ? 6 : 8);
         else if (model.includes('kling') || model.includes('seedance')) d = d <= 5 ? 5 : 10;
         const inp = { prompt: p, aspect_ratio: aspectRatio, duration: d };
         if (resolution && !model.includes('minimax')) inp.resolution = resolution;
         if (model.includes('seedance') || model.includes('kling') || model.includes('veo')) inp.generate_audio = !!enableAudio;
-        if (activeRefImg) {
-          if (model.includes('minimax')) inp.first_frame_image = activeRefImg;
-          else if (model.includes('seedance') || model.includes('veo')) inp.image = activeRefImg;
-          else inp.start_image = activeRefImg;
+        if (chosenImg) {
+          if (model.includes('minimax')) inp.first_frame_image = chosenImg;
+          else if (model.includes('seedance') || model.includes('veo')) inp.image = chosenImg;
+          else inp.start_image = chosenImg;
         }
         return inp;
       };
@@ -90,24 +102,32 @@ app.post('/api/start-job', async (req, res) => {
       if (mode === 'manual') {
         job.stepText = 'Rendering cinematic shot...';
         job.progress = 30;
-        const url = await callReplicate(model, buildInput(buildPrompt(prompt)), apiKey, job);
+        const url = await callReplicate(model, buildInput(buildPrompt(prompt), fallbackRefImg), apiKey, job);
         job.videos.push({ title: 'Generated Shot', desc: prompt, url, cost: singleUsd });
       } else {
         const sceneNum = parseInt(count) || 3;
         job.stepText = 'AI Director scripting ' + sceneNum + ' episodes...';
         job.progress = 18;
-        const llmPrompt = 'You are a film director. Break this story into ' + sceneNum + ' sequential visual scenes in English with camera and sound cues. Return ONLY a raw JSON array of strings. Story: ' + idea;
-        const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 1800 }, apiKey, job);
+        const charNames = sheet.map(c => c.name).join(', ');
+        const llmPrompt = 'You are a film director. Break this story into ' + sceneNum + ' sequential visual scenes in English with camera and sound cues. ' +
+          (charNames ? 'Use these exact character names when they appear: ' + charNames + '. ' : '') +
+          'Return ONLY a raw JSON array of objects like [{"character":"NAME","scene":"..."}]. Story: ' + idea;
+        const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 2000 }, apiKey, job);
         const joined = Array.isArray(raw) ? raw.join('') : raw;
         const cleaned = joined.replace(/```json|```/g, '').trim();
         const scenes = JSON.parse(cleaned);
 
         for (let i = 0; i < scenes.length; i++) {
           if (job.cancelled) break;
-          job.stepText = 'Rendering Episode ' + (i + 1) + ' of ' + scenes.length + '...';
+          const item = typeof scenes[i] === 'string' ? { character: '', scene: scenes[i] } : scenes[i];
+          const matchedChar = sheet.find(c => c.img && item.character && c.name.toLowerCase().includes(item.character.toLowerCase()));
+          const sceneImg = matchedChar ? matchedChar.img : fallbackRefImg;
+          const tag = matchedChar ? ' [' + matchedChar.name + ']' : '';
+
+          job.stepText = 'Rendering Episode ' + (i + 1) + ' of ' + scenes.length + tag + '...';
           job.progress = Math.round(25 + ((i / scenes.length) * 72));
-          const url = await callReplicate(model, buildInput(buildPrompt(scenes[i])), apiKey, job);
-          job.videos.push({ title: 'Episode ' + (i + 1) + ' / ' + scenes.length, desc: scenes[i], url, cost: singleUsd });
+          const url = await callReplicate(model, buildInput(buildPrompt(item.scene), sceneImg), apiKey, job);
+          job.videos.push({ title: 'Episode ' + (i + 1) + ' / ' + scenes.length + tag, desc: item.scene, url, cost: singleUsd });
         }
       }
       job.progress = 100;
@@ -152,6 +172,14 @@ const HTML_UI = `<!DOCTYPE html>
   .tab.active { background:var(--accent); color:#fff; }
   .tab.pro-active { background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff; }
   textarea { width:100%; background:transparent; border:none; color:#fff; font-size:0.94rem; min-height:85px; resize:none; outline:none; margin-bottom:8px; }
+  .sheet-bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .sheet-btn { background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.5); color:#67e8f9; padding:7px 11px; border-radius:10px; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .sheet-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
+  .char-card { background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:12px; padding:9px; display:flex; flex-direction:column; gap:6px; }
+  .char-head { display:flex; justify-content:space-between; align-items:center; font-size:0.78rem; font-weight:800; color:#e2e8f0; }
+  .char-preview { width:100%; height:95px; border-radius:8px; background:rgba(0,0,0,0.45); object-fit:cover; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:0.72rem; overflow:hidden; }
+  .char-actions { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .mini-btn { background:rgba(255,255,255,0.08); border:1px solid var(--border); color:#fff; padding:5px; border-radius:7px; font-size:0.68rem; font-weight:700; text-align:center; cursor:pointer; }
   .chip-grid { display:flex; flex-wrap:wrap; gap:6px; padding-top:10px; border-top:1px solid var(--border); margin-bottom:11px; }
   .chip { background:rgba(255,255,255,0.06); border:1px solid var(--border); border-radius:9px; padding:6px 8px; display:inline-flex; align-items:center; gap:4px; font-size:0.74rem; }
   .chip select, .chip input { background:transparent; border:none; color:#fff; font-size:0.74rem; font-weight:600; outline:none; max-width:165px; }
@@ -208,8 +236,19 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
 
     <div style="display:flex;gap:8px;">
-      <textarea id="mainPrompt" placeholder="Describe your full movie story, scene, or character image..."></textarea>
+      <textarea id="mainPrompt" placeholder="Write your full story here, then tap 'Sheet' below to load character ref slots..."></textarea>
       <img id="imgThumb" style="width:52px;height:52px;border-radius:9px;object-fit:cover;display:none;" onclick="clearImg()">
+    </div>
+
+    <!-- DYNAMIC CHARACTER SHEET BAR -->
+    <div id="sheetSection">
+      <div class="sheet-bar">
+        <button type="button" id="btnSheet" class="sheet-btn" onclick="buildCharacterSheet()">
+          <span>Sheet (<span id="sheetCount">0</span> Characters)</span>
+        </button>
+        <span style="font-size:0.7rem;color:var(--muted);">Auto-detects characters from story</span>
+      </div>
+      <div id="sheetGrid" class="sheet-grid"></div>
     </div>
 
     <div id="proPanel" class="pro-panel">
@@ -235,8 +274,8 @@ const HTML_UI = `<!DOCTYPE html>
     <div id="videoChips" class="chip-grid">
       <div class="chip">
         <select id="modelSelect" onchange="onModelChange()">
-          <option value="google/veo-3.1" data-rate="0.15">Veo 3.1 ($0.15/s)</option>
           <option value="kwaivgi/kling-v3" data-rate="0.12">Kling 3.0 ($0.12/s)</option>
+          <option value="google/veo-3.1" data-rate="0.15">Veo 3.1 ($0.15/s)</option>
           <option value="kwaivgi/kling-v2.6" data-rate="0.10">Kling 2.6 ($0.10/s)</option>
           <option value="bytedance/seedance-2.0" data-rate="0.08">Seedance 2 ($0.08/s)</option>
           <option value="minimax/video-01" data-rate="0.06">MiniMax 01 ($0.06/s)</option>
@@ -259,8 +298,8 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="chip">
         <select id="duration" onchange="calcCost()">
           <option value="4">4s (Veo)</option>
-          <option value="5">5s</option>
-          <option value="6" selected>6s (Veo)</option>
+          <option value="5" selected>5s</option>
+          <option value="6">6s (Veo)</option>
           <option value="8">8s (Veo)</option>
           <option value="10">10s</option>
         </select>
@@ -298,7 +337,7 @@ const HTML_UI = `<!DOCTYPE html>
       </div>
       <div class="chip" id="autoImgChip" onclick="toggleAutoImg()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Auto-Img: ON ($0.04)</div>
       <label class="chip" style="cursor:pointer;">
-        <span id="imgLbl">+ Upload Img</span>
+        <span id="imgLbl">+ Ref Img</span>
         <input type="file" accept="image/*" style="display:none;" onchange="loadImg(event)">
       </label>
       <div class="chip" id="audioChip" onclick="toggleAudio()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Audio: ON</div>
@@ -346,6 +385,7 @@ const HTML_UI = `<!DOCTYPE html>
 <script>
 const TZS = 2650;
 let mode = 'pro', audioOn = true, autoImgOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 2, userEditedBudget = false;
+let characterSheet = [];
 
 window.onload = function() {
   const k = localStorage.getItem('rep_api_key');
@@ -385,11 +425,141 @@ function setMode(m) {
   if (m === 'image') document.getElementById('tImg').className = 'tab active';
 
   document.getElementById('proPanel').style.display = m === 'pro' ? 'block' : 'none';
+  document.getElementById('sheetSection').style.display = (m === 'pro' || m === 'auto') ? 'block' : 'none';
   document.getElementById('videoChips').style.display = m === 'image' ? 'none' : 'flex';
   document.getElementById('imageChips').style.display = m === 'image' ? 'flex' : 'none';
   document.getElementById('sceneChip').style.display = m === 'auto' ? 'inline-flex' : 'none';
   document.getElementById('btnGen').innerText = m === 'image' ? 'Generate HD Image' : (m === 'pro' ? 'Generate PRO Movie Episodes' : 'Generate Video');
   calcCost();
+}
+
+async function buildCharacterSheet() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const story = document.getElementById('mainPrompt').value.trim();
+  if (!apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your API Token first!'); }
+  if (!story) return showErr('Write your story first so Sheet can detect your characters!');
+
+  const btn = document.getElementById('btnSheet');
+  btn.disabled = true;
+  btn.innerHTML = '<span>Scanning Story Characters...</span>';
+  try {
+    const r = await fetch('/api/extract-characters', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ story: story, apiKey: apiKey })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    characterSheet = (d.characters || []).map(function(c) {
+      return { name: c.name, visual: c.visual, img: null };
+    });
+    renderSheet();
+  } catch (e) {
+    showErr(e.message);
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<span>Sheet (<span id="sheetCount">' + characterSheet.length + '</span> Characters)</span>';
+}
+
+function renderSheet() {
+  const grid = document.getElementById('sheetGrid');
+  grid.innerHTML = '';
+  characterSheet.forEach(function(c, idx) {
+    const card = document.createElement('div');
+    card.className = 'char-card';
+
+    const head = document.createElement('div');
+    head.className = 'char-head';
+    head.innerHTML = '<span>' + (idx + 1) + '. ' + c.name + '</span>' + (c.img ? '<span style="color:#34d399;">Ready</span>' : '');
+
+    const prev = document.createElement('div');
+    prev.className = 'char-preview';
+    if (c.img) {
+      const im = document.createElement('img');
+      im.src = c.img;
+      im.style.width = '100%';
+      im.style.height = '100%';
+      im.style.objectFit = 'cover';
+      prev.appendChild(im);
+    } else {
+      prev.innerText = 'No Ref Photo';
+    }
+
+    const acts = document.createElement('div');
+    acts.className = 'char-actions';
+
+    const upLbl = document.createElement('label');
+    upLbl.className = 'mini-btn';
+    upLbl.innerText = 'Upload';
+    const upIn = document.createElement('input');
+    upIn.type = 'file';
+    upIn.accept = 'image/*';
+    upIn.style.display = 'none';
+    upIn.onchange = function(ev) { uploadCharImg(idx, ev); };
+    upLbl.appendChild(upIn);
+
+    const aiBtn = document.createElement('button');
+    aiBtn.type = 'button';
+    aiBtn.className = 'mini-btn';
+    aiBtn.style.background = 'rgba(139,92,246,0.28)';
+    aiBtn.style.borderColor = '#8b5cf6';
+    aiBtn.innerText = 'AI Create';
+    aiBtn.onclick = function() { generateCharImg(idx, aiBtn); };
+
+    acts.appendChild(upLbl);
+    acts.appendChild(aiBtn);
+    card.appendChild(head);
+    card.appendChild(prev);
+    card.appendChild(acts);
+    grid.appendChild(card);
+  });
+  calcCost();
+}
+
+function uploadCharImg(idx, e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = function(ev) {
+    const im = new Image();
+    im.onload = function() {
+      const c = document.createElement('canvas');
+      let w = im.width, h = im.height, max = 1280;
+      if (w > max || h > max) {
+        if (w > h) { h = Math.round(h*max/w); w = max; }
+        else { w = Math.round(w*max/h); h = max; }
+      }
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(im, 0, 0, w, h);
+      characterSheet[idx].img = c.toDataURL('image/jpeg', 0.92);
+      renderSheet();
+    };
+    im.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+}
+
+async function generateCharImg(idx, btn) {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) return showErr('Save your API Token first!');
+  btn.disabled = true;
+  btn.innerText = 'Drawing...';
+  try {
+    const prompt = 'Ultra-realistic 8k movie character portrait of ' + characterSheet[idx].name + ': ' + characterSheet[idx].visual + ', cinematic lighting, 35mm lens';
+    const r = await fetch('/api/generate-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'black-forest-labs/flux-1.1-pro', prompt: prompt, aspectRatio: document.getElementById('aspectRatio').value, apiKey: apiKey })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    characterSheet[idx].img = d.url;
+    renderSheet();
+  } catch (e) {
+    showErr(e.message);
+    btn.disabled = false;
+    btn.innerText = 'AI Create';
+  }
 }
 
 function onModelChange() {
@@ -453,7 +623,8 @@ function calcCost() {
   const dur = parseInt(document.getElementById('duration').value);
   const mult = document.getElementById('resolution').value === '1080p' ? 1.5 : 1;
   const singleUsd = rate * dur * mult;
-  const imgFee = (!refImg && autoImgOn) ? 0.04 : 0;
+  const hasSheetImg = characterSheet.some(function(c) { return !!c.img; });
+  const imgFee = (!refImg && !hasSheetImg && autoImgOn) ? 0.04 : 0;
 
   const mSel = document.getElementById('movieLen');
   const mLabels = { '3': '3 Eps', '6': '6 Eps (30s)', '12': '12 Eps (1m)', '24': '24 Eps (2m)', '60': '60 Eps (5m)' };
@@ -480,13 +651,13 @@ function calcCost() {
     const myBud = parseFloat(budInput.value) || fullMovieUsd;
     allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor((myBud - imgFee) / singleUsd)));
     const actualUsd = (allowedProScenes * singleUsd) + imgFee;
-    strip.innerHTML = 'Auto-Image: <b>$' + imgFee.toFixed(2) + '</b> + 1 Ep: <b>$' + singleUsd.toFixed(2) + '</b> | Full Movie: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>' +
+    strip.innerHTML = 'Ref Img: <b>$' + imgFee.toFixed(2) + '</b> + 1 Ep: <b>$' + singleUsd.toFixed(2) + '</b> | Full Movie: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>' +
       'Total Cost for <b>First ' + allowedProScenes + ' Episodes</b>: <b>$' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
     return { singleUsd: singleUsd };
   }
   const sc = mode === 'auto' ? parseInt(sSel.value) : 1;
   const tot = (singleUsd * sc) + imgFee;
-  strip.innerHTML = 'Auto-Image: <b>$' + imgFee.toFixed(2) + '</b> + ' + sc + ' Ep(s) | <b>Total Cost: $' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
+  strip.innerHTML = 'Ref Img: <b>$' + imgFee.toFixed(2) + '</b> + ' + sc + ' Ep(s) | <b>Total Cost: $' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
   return { singleUsd: singleUsd };
 }
 
@@ -520,7 +691,7 @@ function loadImg(e) {
 function clearImg() {
   refImg = null;
   document.getElementById('imgThumb').style.display = 'none';
-  document.getElementById('imgLbl').innerText = '+ Upload Img';
+  document.getElementById('imgLbl').innerText = '+ Ref Img';
   calcCost();
 }
 
@@ -558,7 +729,7 @@ async function startGen() {
       const r = await fetch('/api/generate-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, apiKey })
+        body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, apiKey: apiKey })
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
@@ -616,6 +787,7 @@ async function startGen() {
       enableAudio: audioOn,
       imageBase64: refImg,
       autoImage: autoImgOn,
+      characterSheet: characterSheet,
       camMove: document.getElementById('camMove').value,
       lensLight: document.getElementById('lensLight').value,
       apiKey: apiKey,
@@ -691,4 +863,4 @@ function renderHist() {
 </html>`;
 
 app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('IZE Cinema Studio PRO is live on port 3000'));
+app.listen(3000, () => console.log('IZE Cinema Studio PRO + Character Sheet is live on port 3000'));
