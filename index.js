@@ -577,8 +577,10 @@ async function startGen() {
   }
   const btn = document.getElementById('btnGen'); btn.disabled = true; document.getElementById('resultsArea').innerHTML = '';
   if (mode === 'image') {
-    document.getElementById('progCard').style.display = 'block'; document.getElementById('progStep').innerText = 'ChatGPT Generating Image...';
-    document.getElementById('barFill').style.width = '50%'; document.getElementById('progPct').innerText = '50%';
+    document.getElementById('progCard').style.display = 'block';
+    document.getElementById('progStep').innerText = 'ChatGPT Generating Image...';
+    document.getElementById('barFill').style.width = '50%';
+    document.getElementById('progPct').innerText = '50%';
     try {
       const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, openaiKey: openaiKey }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error);
@@ -592,12 +594,18 @@ async function startGen() {
       document.getElementById('resultsArea').appendChild(div);
       saveHist('ChatGPT Image', d.url, 'image', text);
     } catch (e) { showErr(e.message); }
-    btn.disabled = false; return;
+    btn.disabled = false;
+    return;
   }
   const cost = calcCost();
   const count = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
-  document.getElementById('progCard').style.display = 'block'; t0 = Date.now(); clearInterval(clkT);
-  clkT = setInterval(function() { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
+  document.getElementById('progCard').style.display = 'block';
+  t0 = Date.now();
+  clearInterval(clkT);
+  clkT = setInterval(function() {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  }, 1000);
   const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count: count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet: characterSheet, plannedEpisodes: plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey: apiKey, openaiKey: openaiKey, singleUsd: cost.singleUsd }) });
   const d = await r.json(); jobId = d.jobId; pollJob(jobId);
 }
@@ -655,4 +663,3 @@ function renderHist() {
 
 app.get('/', (req, res) => res.send(HTML_UI));
 app.listen(3000, () => console.log('IZE Cinema Studio PRO is live on port 3000'));
-
