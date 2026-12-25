@@ -4,7 +4,33 @@ app.use(express.json({ limit: '50mb' }));
 
 const jobs = {};
 const repHost = [104,116,116,112,115,58,47,47,97,112,105,46,114,101,112,108,105,99,97,116,101,46,99,111,109].map(c => String.fromCharCode(c)).join('');
+const oaiHost = [104,116,116,112,115,58,47,47,97,112,105,46,111,112,101,110,97,105,46,99,111,109].map(c => String.fromCharCode(c)).join('');
 const billUrl = [104,116,116,112,115,58,47,47,114,101,112,108,105,99,97,116,101,46,99,111,109,47,97,99,99,111,117,110,116,47,98,105,108,108,105,110,103].map(c => String.fromCharCode(c)).join('');
+
+async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
+  if (!openaiKey) throw new Error('Please save your OpenAI (ChatGPT) API Key (sk-...) first!');
+  let size = '1024x1792';
+  if (aspectRatio === '16:9') size = '1792x1024';
+  else if (aspectRatio === '1:1') size = '1024x1024';
+
+  const mdl = modelName || 'dall-e-3';
+  const body = { model: mdl, prompt: prompt, n: 1, size: size };
+  if (mdl === 'dall-e-3') body.response_format = 'b64_json';
+
+  const res = await fetch(oaiHost + '/v1/images/generations', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + openaiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const msg = (data.error && data.error.message) ? data.error.message : JSON.stringify(data);
+    throw new Error('ChatGPT Image Error: ' + msg);
+  }
+  const item = data.data[0];
+  if (item.b64_json) return 'data:image/png;base64,' + item.b64_json;
+  return item.url;
+}
 
 async function callReplicate(model, input, apiKey, job) {
   const res = await fetch(repHost + '/v1/models/' + model + '/predictions', {
@@ -15,7 +41,7 @@ async function callReplicate(model, input, apiKey, job) {
   let pred = await res.json();
   if (!res.ok) {
     const errMsg = pred.detail || pred.title || JSON.stringify(pred);
-    if (res.status === 401) throw new Error('Invalid API Token (401).');
+    if (res.status === 401) throw new Error('Invalid Replicate Token (401).');
     if (res.status === 402) throw new Error('Insufficient Replicate Credit (402). Lower budget or top up.');
     if (res.status === 422) throw new Error('Model Rejected Input (422): ' + errMsg);
     throw new Error('Replicate Error (' + res.status + '): ' + errMsg);
@@ -73,16 +99,15 @@ app.post('/api/analyze-story', (req, res) => {
 
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { model, prompt, aspectRatio, apiKey } = req.body;
-    const inp = { prompt, aspect_ratio: aspectRatio || '9:16' };
-    if (model.includes('flux')) inp.output_format = 'jpg';
-    res.json({ url: await callReplicate(model, inp, apiKey, null) });
+    const { model, prompt, aspectRatio, openaiKey } = req.body;
+    const url = await callOpenAIImage(prompt, aspectRatio, openaiKey, model);
+    res.json({ url });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, camMove, lensLight, apiKey, singleUsd } = req.body;
+  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, camMove, lensLight, apiKey, openaiKey, singleUsd } = req.body;
   jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
 
@@ -92,9 +117,9 @@ app.post('/api/start-job', async (req, res) => {
       const sheet = Array.isArray(characterSheet) ? characterSheet : [];
       let fallbackImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
       if (!fallbackImg && autoImage) {
-        job.stepText = 'Auto-generating Reference Image...';
+        job.stepText = 'ChatGPT AI creating Reference Image...';
         job.progress = 12;
-        fallbackImg = await callReplicate('black-forest-labs/flux-1.1-pro', { prompt: 'Cinematic 8k movie still: ' + (idea || prompt), aspect_ratio: aspectRatio, output_format: 'jpg' }, apiKey, job);
+        fallbackImg = await callOpenAIImage('Cinematic 8k movie still frame: ' + (idea || prompt), aspectRatio, openaiKey, 'dall-e-3');
         job.autoImgUrl = fallbackImg;
       }
       const buildInput = (txt, img) => {
@@ -190,14 +215,14 @@ const HTML_UI = `<!DOCTYPE html>
   .media-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px;margin-bottom:11px}
   video,img.out-img{width:100%;border-radius:9px;background:#000;display:block}
   .act-btn{display:block;text-align:center;background:rgba(255,255,255,0.09);color:#fff;padding:9px;border-radius:9px;text-decoration:none;font-size:0.82rem;font-weight:600;margin-top:8px;border:none;width:100%;cursor:pointer}
-  input.token-in{width:100%;background:rgba(0,0,0,0.45);border:1px solid var(--border);color:#fff;padding:9px;border-radius:9px}
+  input.token-in{width:100%;background:rgba(0,0,0,0.45);border:1px solid var(--border);color:#fff;padding:9px;border-radius:9px;margin-bottom:7px}
 </style>
 </head>
 <body>
 <div class="header">
   <div class="brand"><div class="brand-icon">IZE</div><span>IZE Cinema</span></div>
   <div style="display:flex;gap:6px;">
-    <button class="pill-btn" onclick="toggleEl('apiDrawer')"><span id="walletShort">$0.00</span></button>
+    <button class="pill-btn" onclick="toggleEl('apiDrawer')">Rep: <span id="walletShort">$0.00</span></button>
     <button class="pill-btn" onclick="toggleHistory()">History</button>
   </div>
 </div>
@@ -205,15 +230,16 @@ const HTML_UI = `<!DOCTYPE html>
 <div id="alertBox" class="alert"><span id="alertText"></span><b onclick="this.parentElement.style.display='none'" style="cursor:pointer;">✕</b></div>
 
 <div id="apiDrawer" class="media-card" style="display:none;">
-  <div style="display:flex;gap:7px;margin-bottom:8px;">
-    <input type="password" id="apiKey" class="token-in" placeholder="Paste r8_... Replicate token">
-    <button onclick="saveKey()" style="background:#10b981;color:#fff;border:none;border-radius:9px;padding:0 13px;font-weight:700;">Save</button>
-  </div>
-  <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--muted);">
-    <span>Wallet: <b id="walletDisplay" style="color:#34d399;">$0.00</b></span>
+  <div style="font-size:0.74rem;color:#c4b5fd;font-weight:700;margin-bottom:4px;">1. Replicate API Token (For Video Models)</div>
+  <input type="password" id="apiKey" class="token-in" placeholder="Paste r8_... Replicate token">
+  <div style="font-size:0.74rem;color:#6ee7b7;font-weight:700;margin-bottom:4px;">2. ChatGPT / OpenAI API Key (For Image AI Only)</div>
+  <input type="password" id="openaiKey" class="token-in" placeholder="Paste sk-... OpenAI ChatGPT API key">
+  <button onclick="saveKey()" style="width:100%;background:#10b981;color:#fff;border:none;border-radius:9px;padding:9px;font-weight:700;margin-bottom:9px;cursor:pointer;">Save Both API Keys</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;">
+    <span>Replicate Bal: <b id="walletDisplay" style="color:#34d399;">$0.00</b></span>
     <div>
-      <a href="${billUrl}" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:700;">Top Up</a>
-      <button onclick="setBudget()" style="background:#334155;color:#fff;border:none;padding:4px 8px;border-radius:6px;">Set $</button>
+      <a href="${billUrl}" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:700;">Check Rep Bal</a>
+      <button onclick="setBudget()" style="background:#334155;color:#fff;border:none;padding:4px 8px;border-radius:6px;cursor:pointer;">Sync $</button>
     </div>
   </div>
 </div>
@@ -242,7 +268,7 @@ const HTML_UI = `<!DOCTYPE html>
       <button class="tab pro-active" id="tPro" onclick="setMode('pro')">PRO Movie</button>
       <button class="tab" id="tAuto" onclick="setMode('auto')">Episode</button>
       <button class="tab" id="tSingle" onclick="setMode('manual')">Single</button>
-      <button class="tab" id="tImg" onclick="setMode('image')">Image AI</button>
+      <button class="tab" id="tImg" onclick="setMode('image')">ChatGPT Img</button>
     </div>
     <div style="display:flex;gap:8px;">
       <textarea id="mainPrompt" class="main-in" placeholder="Write your story here, then tap 'Read Story & Open Sheet — FREE' below..."></textarea>
@@ -270,7 +296,7 @@ const HTML_UI = `<!DOCTYPE html>
         </select>
       </div>
       <div class="pro-row" style="margin-bottom:0;">
-        <span>My Budget ($ USD):</span>
+        <span>My Budget (\$ USD):</span>
         <div style="display:flex;gap:5px;">
           <input type="number" id="userBudget" class="pro-input" style="width:85px;" value="1.00" step="0.1" min="0.1" oninput="userEditedBudget=true;calcCost()">
           <button type="button" onclick="userEditedBudget=false;calcCost()" style="background:#f59e0b;color:#000;border:none;border-radius:7px;padding:6px 8px;font-size:0.72rem;font-weight:800;">Auto</button>
@@ -279,12 +305,12 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
     <div id="videoChips" class="chip-grid">
       <div class="chip"><select id="modelSelect" onchange="onModelChange()">
-        <option value="kwaivgi/kling-v3" data-rate="0.12">Kling 3.0 ($0.12/s)</option>
-        <option value="google/veo-3.1" data-rate="0.15">Veo 3.1 ($0.15/s)</option>
-        <option value="kwaivgi/kling-v2.6" data-rate="0.10">Kling 2.6 ($0.10/s)</option>
-        <option value="bytedance/seedance-2.0" data-rate="0.08">Seedance 2 ($0.08/s)</option>
-        <option value="minimax/video-01" data-rate="0.06">MiniMax 01 ($0.06/s)</option>
-        <option value="wan-video/wan-2.1-t2v-720p" data-rate="0.04">Wan 2.1 ($0.04/s)</option>
+        <option value="kwaivgi/kling-v3" data-rate="0.12">Kling 3.0 (\$0.12/s)</option>
+        <option value="google/veo-3.1" data-rate="0.15">Veo 3.1 (\$0.15/s)</option>
+        <option value="kwaivgi/kling-v2.6" data-rate="0.10">Kling 2.6 (\$0.10/s)</option>
+        <option value="bytedance/seedance-2.0" data-rate="0.08">Seedance 2 (\$0.08/s)</option>
+        <option value="minimax/video-01" data-rate="0.06">MiniMax 01 (\$0.06/s)</option>
+        <option value="wan-video/wan-2.1-t2v-720p" data-rate="0.04">Wan 2.1 (\$0.04/s)</option>
       </select></div>
       <div class="chip"><select id="aspectRatio"><option value="9:16">9:16 Vertical</option><option value="16:9">16:9 Cinema</option><option value="1:1">1:1 Square</option></select></div>
       <div class="chip"><select id="resolution" onchange="calcCost()"><option value="720p" selected>720p HD</option><option value="1080p">1080p FHD</option></select></div>
@@ -292,12 +318,12 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="chip" id="sceneChip" style="display:none;"><select id="sceneCount" onchange="calcCost()"><option value="2">2 Episodes</option><option value="3" selected>3 Episodes</option><option value="4">4 Episodes</option><option value="5">5 Episodes</option></select></div>
       <div class="chip"><select id="camMove"><option value="">Auto Cam</option><option value="fpv drone dive">FPV Drone</option><option value="360 orbit camera">360 Orbit</option><option value="bullet time frozen sweep">Bullet Time</option><option value="smooth dolly in">Dolly In</option><option value="handheld tracking shot">Handheld Track</option><option value="low angle hero shot">Low Angle</option></select></div>
       <div class="chip"><select id="lensLight"><option value="">Auto Lens</option><option value="35mm anamorphic cinema lens">35mm Anamorphic</option><option value="IMAX 70mm film lens">IMAX 70mm</option><option value="85mm portrait bokeh lens">85mm Portrait</option></select></div>
-      <div class="chip" id="autoImgChip" onclick="toggleAutoImg()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Auto-Img: ON ($0.04)</div>
+      <div class="chip" id="autoImgChip" onclick="toggleAutoImg()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">ChatGPT Auto-Img: ON</div>
       <label class="chip" style="cursor:pointer;"><span id="imgLbl">+ Ref Img</span><input type="file" accept="image/*" style="display:none;" onchange="loadImg(event)"></label>
       <div class="chip" id="audioChip" onclick="toggleAudio()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Audio: ON</div>
     </div>
     <div id="imageChips" class="chip-grid" style="display:none;">
-      <div class="chip"><select id="imgModel" onchange="calcCost()"><option value="black-forest-labs/flux-1.1-pro" data-icost="0.04">Flux 1.1 Pro ($0.04)</option><option value="black-forest-labs/flux-schnell" data-icost="0.003">Flux Schnell ($0.003)</option><option value="ideogram-ai/ideogram-v3-turbo" data-icost="0.03">Ideogram v3 ($0.03)</option></select></div>
+      <div class="chip"><select id="imgModel" onchange="calcCost()"><option value="dall-e-3" data-icost="0.04">ChatGPT DALL-E 3 HD (\$0.04)</option><option value="gpt-image-1" data-icost="0.04">ChatGPT GPT-Image-1 (\$0.04)</option></select></div>
       <div class="chip"><select id="imgAspect"><option value="9:16">9:16 Portrait</option><option value="16:9">16:9 Landscape</option><option value="1:1">1:1 Square</option></select></div>
     </div>
     <div id="costStrip" class="cost-strip"></div>
@@ -319,7 +345,10 @@ let mode = 'pro', audioOn = true, autoImgOn = true, refImg = null, jobId = null,
 
 window.onload = function() {
   const k = localStorage.getItem('rep_api_key');
-  if (k) document.getElementById('apiKey').value = k; else document.getElementById('apiDrawer').style.display = 'block';
+  const ok = localStorage.getItem('oai_api_key');
+  if (k) document.getElementById('apiKey').value = k;
+  if (ok) document.getElementById('openaiKey').value = ok;
+  if (!k || !ok) document.getElementById('apiDrawer').style.display = 'block';
   updateWallet(); calcCost();
 };
 function showErr(m) { document.getElementById('alertText').innerText = m; document.getElementById('alertBox').style.display = 'flex'; }
@@ -338,7 +367,7 @@ function setMode(m) {
   document.getElementById('videoChips').style.display = m === 'image' ? 'none' : 'flex';
   document.getElementById('imageChips').style.display = m === 'image' ? 'flex' : 'none';
   document.getElementById('sceneChip').style.display = m === 'auto' ? 'inline-flex' : 'none';
-  document.getElementById('btnGen').innerText = m === 'image' ? 'Generate HD Image' : (m === 'pro' ? 'Generate PRO Movie Episodes' : 'Generate Video');
+  document.getElementById('btnGen').innerText = m === 'image' ? 'Generate ChatGPT Image' : (m === 'pro' ? 'Generate PRO Movie Episodes' : 'Generate Video');
   calcCost();
 }
 async function analyzeStoryPlan() {
@@ -407,7 +436,7 @@ function renderSheet() {
     upIn.onchange = function(ev) { uploadCharImg(idx, ev); };
     upLbl.appendChild(upIn);
     const aiBtn = document.createElement('button'); aiBtn.type = 'button'; aiBtn.className = 'mini-btn';
-    aiBtn.style.cssText = 'background:rgba(139,92,246,0.28);border-color:#8b5cf6;'; aiBtn.innerText = 'AI ($0.04)';
+    aiBtn.style.cssText = 'background:rgba(16,185,129,0.25);border-color:#10b981;'; aiBtn.innerText = 'ChatGPT Img';
     aiBtn.onclick = function() { generateCharImg(idx, aiBtn); };
     acts.appendChild(upLbl); acts.appendChild(aiBtn); card.appendChild(head); card.appendChild(prev); card.appendChild(acts); grid.appendChild(card);
   });
@@ -429,15 +458,15 @@ function uploadCharImg(idx, e) {
   r.readAsDataURL(f);
 }
 async function generateCharImg(idx, btn) {
-  const apiKey = document.getElementById('apiKey').value.trim();
-  if (!apiKey) return showErr('Save your API Token first!');
+  const openaiKey = document.getElementById('openaiKey').value.trim();
+  if (!openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your ChatGPT API Key (sk-...) first!'); }
   btn.disabled = true; btn.innerText = 'Drawing...';
   try {
     const prompt = 'Ultra-realistic 8k movie character portrait of ' + characterSheet[idx].name + ': ' + characterSheet[idx].visual + ', cinematic lighting, 35mm lens';
-    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'black-forest-labs/flux-1.1-pro', prompt: prompt, aspectRatio: document.getElementById('aspectRatio').value, apiKey: apiKey }) });
+    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'dall-e-3', prompt: prompt, aspectRatio: document.getElementById('aspectRatio').value, openaiKey: openaiKey }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error);
     characterSheet[idx].img = d.url; renderSheet();
-  } catch (e) { showErr(e.message); btn.disabled = false; btn.innerText = 'AI ($0.04)'; }
+  } catch (e) { showErr(e.message); btn.disabled = false; btn.innerText = 'ChatGPT Img'; }
 }
 function onModelChange() {
   if (document.getElementById('modelSelect').value.includes('veo')) {
@@ -447,7 +476,7 @@ function onModelChange() {
 }
 function toggleAutoImg() {
   autoImgOn = !autoImgOn; const c = document.getElementById('autoImgChip');
-  c.innerText = autoImgOn ? 'Auto-Img: ON ($0.04)' : 'Auto-Img: OFF';
+  c.innerText = autoImgOn ? 'ChatGPT Auto-Img: ON' : 'ChatGPT Auto-Img: OFF';
   c.style.borderColor = autoImgOn ? '#10b981' : 'rgba(255,255,255,0.1)'; c.style.color = autoImgOn ? '#6ee7b7' : '#94a3b8'; calcCost();
 }
 function toggleAudio() {
@@ -455,33 +484,47 @@ function toggleAudio() {
   c.innerText = audioOn ? 'Audio: ON' : 'Audio: OFF';
   c.style.borderColor = audioOn ? '#10b981' : 'rgba(255,255,255,0.1)'; c.style.color = audioOn ? '#6ee7b7' : '#94a3b8';
 }
-function saveKey() { const k = document.getElementById('apiKey').value.trim(); if (!k) return showErr('Enter token!'); localStorage.setItem('rep_api_key', k); document.getElementById('apiDrawer').style.display = 'none'; }
-function setBudget() { const v = prompt('Enter USD balance:'); if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateWallet(); } }
-function updateWallet() { const b = parseFloat(localStorage.getItem('rep_wallet_usd') || '0'); document.getElementById('walletShort').innerText = '$' + b.toFixed(2); document.getElementById('walletDisplay').innerText = '$' + b.toFixed(2) + ' (TZS ' + Math.round(b * TZS).toLocaleString() + ')'; }
+function saveKey() {
+  const k = document.getElementById('apiKey').value.trim();
+  const ok = document.getElementById('openaiKey').value.trim();
+  if (k) localStorage.setItem('rep_api_key', k);
+  if (ok) localStorage.setItem('oai_api_key', ok);
+  if (!k && !ok) return showErr('Enter at least one API key!');
+  document.getElementById('apiDrawer').style.display = 'none';
+}
+function setBudget() {
+  const v = prompt('Enter your current Replicate USD balance (e.g. 5.00):');
+  if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateWallet(); }
+}
+function updateWallet() {
+  const b = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
+  document.getElementById('walletShort').innerText = '$' + b.toFixed(2);
+  document.getElementById('walletDisplay').innerText = '$' + b.toFixed(2) + ' (TZS ' + Math.round(b * TZS).toLocaleString() + ')';
+}
 function calcCost() {
   const strip = document.getElementById('costStrip');
   if (mode === 'image') {
     const s = document.getElementById('imgModel'), c = parseFloat(s.options[s.selectedIndex].getAttribute('data-icost'));
-    strip.innerHTML = 'Image Cost: <b>$' + c + ' (~TZS ' + Math.round(c * TZS).toLocaleString() + ')</b>'; return { singleUsd: c };
+    strip.innerHTML = 'ChatGPT Image Est: <b>$' + c + ' (~TZS ' + Math.round(c * TZS).toLocaleString() + ')</b> (Billed on OpenAI)'; return { singleUsd: c };
   }
   const s = document.getElementById('modelSelect'), rate = parseFloat(s.options[s.selectedIndex].getAttribute('data-rate'));
   const dur = parseInt(document.getElementById('duration').value), mult = document.getElementById('resolution').value === '1080p' ? 1.5 : 1;
-  const singleUsd = rate * dur * mult, imgFee = (!refImg && !characterSheet.some(function(c) { return !!c.img; }) && autoImgOn) ? 0.04 : 0;
+  const singleUsd = rate * dur * mult;
   const mSel = document.getElementById('movieLen'), mLabels = { '3': '3 Eps', '6': '6 Eps (30s)', '12': '12 Eps (1m)', '24': '24 Eps (2m)' };
-  for (let i = 0; i < mSel.options.length; i++) { const n = parseInt(mSel.options[i].value), usd = (singleUsd * n + imgFee).toFixed(2); mSel.options[i].text = mLabels[mSel.options[i].value] + ' — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
+  for (let i = 0; i < mSel.options.length; i++) { const n = parseInt(mSel.options[i].value), usd = (singleUsd * n).toFixed(2); mSel.options[i].text = mLabels[mSel.options[i].value] + ' — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
   const sSel = document.getElementById('sceneCount');
-  for (let i = 0; i < sSel.options.length; i++) { const n = parseInt(sSel.options[i].value), usd = (singleUsd * n + imgFee).toFixed(2); sSel.options[i].text = n + ' Episodes — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
+  for (let i = 0; i < sSel.options.length; i++) { const n = parseInt(sSel.options[i].value), usd = (singleUsd * n).toFixed(2); sSel.options[i].text = n + ' Episodes — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
   if (mode === 'pro') {
-    const totalClips = parseInt(mSel.value), fullMovieUsd = (singleUsd * totalClips) + imgFee, budInput = document.getElementById('userBudget');
+    const totalClips = parseInt(mSel.value), fullMovieUsd = singleUsd * totalClips, budInput = document.getElementById('userBudget');
     if (!userEditedBudget) budInput.value = fullMovieUsd.toFixed(2);
     const myBud = parseFloat(budInput.value) || fullMovieUsd;
-    allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor((myBud - imgFee) / singleUsd)));
-    const actualUsd = (allowedProScenes * singleUsd) + imgFee;
-    strip.innerHTML = 'Ref Img: <b>$' + imgFee.toFixed(2) + '</b> + 1 Ep: <b>$' + singleUsd.toFixed(2) + '</b> | Full: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>Total for <b>First ' + allowedProScenes + ' Episodes</b>: <b>$' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
+    allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor(myBud / singleUsd)));
+    const actualUsd = allowedProScenes * singleUsd;
+    strip.innerHTML = 'Replicate Video (1 Ep: <b>$' + singleUsd.toFixed(2) + '</b>) | Full Movie: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>Replicate Cost for <b>First ' + allowedProScenes + ' Episodes</b>: <b>$' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
     return { singleUsd: singleUsd };
   }
-  const sc = mode === 'auto' ? parseInt(sSel.value) : 1, tot = (singleUsd * sc) + imgFee;
-  strip.innerHTML = 'Ref Img: <b>$' + imgFee.toFixed(2) + '</b> + ' + sc + ' Ep(s) | <b>Total: $' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
+  const sc = mode === 'auto' ? parseInt(sSel.value) : 1, tot = singleUsd * sc;
+  strip.innerHTML = 'Replicate Video (' + sc + ' Ep): <b>$' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
   return { singleUsd: singleUsd };
 }
 function loadImg(e) {
@@ -497,34 +540,42 @@ function loadImg(e) {
   }; r.readAsDataURL(f);
 }
 function clearImg() { refImg = null; document.getElementById('imgThumb').style.display = 'none'; document.getElementById('imgLbl').innerText = '+ Ref Img'; calcCost(); }
-function useGeneratedImage(url) { refImg = url; const th = document.getElementById('imgThumb'); th.src = url; th.style.display = 'block'; document.getElementById('imgLbl').innerText = 'AI Ref Ready'; setMode('pro'); calcCost(); }
+function useGeneratedImage(url) { refImg = url; const th = document.getElementById('imgThumb'); th.src = url; th.style.display = 'block'; document.getElementById('imgLbl').innerText = 'ChatGPT Ref Ready'; setMode('pro'); calcCost(); }
 async function startGen() {
   document.getElementById('alertBox').style.display = 'none';
-  const apiKey = document.getElementById('apiKey').value.trim(), text = document.getElementById('mainPrompt').value.trim();
-  if (!apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your API Token first!'); }
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const openaiKey = document.getElementById('openaiKey').value.trim();
+  const text = document.getElementById('mainPrompt').value.trim();
   if (!text) return showErr('Write your story or image prompt!');
+  if (mode === 'image' && !openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your ChatGPT API Key (sk-...) first!'); }
+  if (mode !== 'image' && !apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your Replicate API Token (r8_...) first!'); }
+  if (mode !== 'image' && !refImg && !characterSheet.some(function(c) { return !!c.img; }) && autoImgOn && !openaiKey) {
+    document.getElementById('apiDrawer').style.display = 'block';
+    return showErr('Save your ChatGPT API Key (sk-...) for Auto-Image, or turn ChatGPT Auto-Img OFF!');
+  }
+
   const btn = document.getElementById('btnGen'); btn.disabled = true; document.getElementById('resultsArea').innerHTML = '';
   if (mode === 'image') {
-    document.getElementById('progCard').style.display = 'block'; document.getElementById('progStep').innerText = 'Generating Image...';
+    document.getElementById('progCard').style.display = 'block'; document.getElementById('progStep').innerText = 'ChatGPT Generating Image...';
     document.getElementById('barFill').style.width = '50%'; document.getElementById('progPct').innerText = '50%';
     try {
-      const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, apiKey: apiKey }) });
+      const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, openaiKey: openaiKey }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error);
       document.getElementById('barFill').style.width = '100%'; document.getElementById('progPct').innerText = '100%'; document.getElementById('progStep').innerText = 'Ready!';
       const div = document.createElement('div'); div.className = 'media-card';
       const im = document.createElement('img'); im.src = d.url; im.className = 'out-img';
       const ub = document.createElement('button'); ub.className = 'act-btn'; ub.style.background = '#8b5cf6'; ub.innerText = 'Use in Video';
       ub.onclick = function() { useGeneratedImage(d.url); };
-      const dl = document.createElement('a'); dl.href = d.url; dl.download = 'IZE.jpg'; dl.target = '_blank'; dl.className = 'act-btn'; dl.innerText = 'Download';
+      const dl = document.createElement('a'); dl.href = d.url; dl.download = 'IZE_ChatGPT.png'; dl.target = '_blank'; dl.className = 'act-btn'; dl.innerText = 'Download Image';
       div.appendChild(im); div.appendChild(ub); div.appendChild(dl);
-      document.getElementById('resultsArea').appendChild(div); saveHist('AI Image', d.url, 'image');
+      document.getElementById('resultsArea').appendChild(div); saveHist('ChatGPT Image', d.url, 'image');
     } catch (e) { showErr(e.message); }
     btn.disabled = false; return;
   }
   const cost = calcCost(), count = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   document.getElementById('progCard').style.display = 'block'; t0 = Date.now(); clearInterval(clkT);
   clkT = setInterval(function() { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
-  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count: count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet: characterSheet, plannedEpisodes: plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey: apiKey, singleUsd: cost.singleUsd }) });
+  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count: count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet: characterSheet, plannedEpisodes: plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey: apiKey, openaiKey: openaiKey, singleUsd: cost.singleUsd }) });
   const d = await r.json(); jobId = d.jobId; pollJob(jobId);
 }
 function pollJob(id) {
@@ -533,24 +584,17 @@ function pollJob(id) {
     const r = await fetch('/api/job/' + id); if (!r.ok) { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; return; }
     const j = await r.json();
     document.getElementById('barFill').style.width = j.progress + '%'; document.getElementById('progPct').innerText = j.progress + '%'; document.getElementById('progStep').innerText = j.stepText;
-    if (j.autoImgUrl && !imgShown) { imgShown = true; const div = document.createElement('div'); div.className = 'media-card'; div.innerHTML = '<b style="color:#38bdf8;font-size:0.84rem;">Auto Ref Image</b><img src="' + j.autoImgUrl + '" class="out-img" style="margin-top:6px;">'; document.getElementById('resultsArea').appendChild(div); saveHist('Auto Ref', j.autoImgUrl, 'image'); }
+    if (j.autoImgUrl && !imgShown) { imgShown = true; const div = document.createElement('div'); div.className = 'media-card'; div.innerHTML = '<b style="color:#38bdf8;font-size:0.84rem;">ChatGPT Auto Ref Image</b><img src="' + j.autoImgUrl + '" class="out-img" style="margin-top:6px;">'; document.getElementById('resultsArea').appendChild(div); saveHist('ChatGPT Ref', j.autoImgUrl, 'image'); }
     while (shown < j.videos.length) {
       const v = j.videos[shown], div = document.createElement('div'); div.className = 'media-card';
       div.innerHTML = '<b style="color:#c4b5fd;font-size:0.86rem;">' + v.title + '</b><p style="font-size:0.75rem;color:var(--muted);">' + v.desc + '</p><video src="' + v.url + '" controls playsinline></video><a href="' + v.url + '" download target="_blank" class="act-btn">Download MP4</a>';
-      document.getElementById('resultsArea').appendChild(div); saveHist(v.title, v.url, 'video'); shown++;
+      document.getElementById('resultsArea').appendChild(div); saveHist(v.title, v.url, 'video');
+      let cur = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
+      if (cur > 0) { localStorage.setItem('rep_wallet_usd', Math.max(0, cur - v.cost).toFixed(2)); updateWallet(); }
+      shown++;
     }
     if (j.status === 'completed' || j.status === 'failed') { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; if (j.status === 'failed') showErr(j.error); }
   }, 2500);
 }
 async function cancelJob() { if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' }); }
-function saveHist(title, url, type) { const h = JSON.parse(localStorage.getItem('ize_hist') || '[]'); h.unshift({ title: title, url: url, type: type, date: new Date().toLocaleString() }); localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 30))); }
-function renderHist() {
-  const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
-  document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) { return '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' + (x.type === 'image' ? '<img src="' + x.url + '" class="out-img">' : '<video src="' + x.url + '" controls playsinline></video>') + '<a href="' + x.url + '" download target="_blank" class="act-btn">Download</a></div>'; }).join('') : '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>';
-}
-</script>
-</body>
-</html>`;
-
-app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('IZE Cinema Studio PRO is live on port 3000'));
+function saveHist(title, url, type) { const h = JSON.parse(localStorage.getItem
