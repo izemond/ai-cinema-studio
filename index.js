@@ -9,27 +9,20 @@ const billUrl = [104,116,116,112,115,58,47,47,114,101,112,108,105,99,97,116,101,
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
   if (!openaiKey) throw new Error('Weka kwanza ChatGPT / OpenAI API Key (sk-...) kwenye mipangilio ya juu!');
-  let size = '1024x1792';
-  if (aspectRatio === '16:9') size = '1792x1024';
-  else if (aspectRatio === '1:1') size = '1024x1024';
-
-  const mdl = modelName || 'dall-e-3';
-  const body = { model: mdl, prompt: prompt, n: 1, size: size };
+  const mdl = modelName || 'gpt-image-1';
+  let size = aspectRatio === '16:9' ? '1536x1024' : (aspectRatio === '1:1' ? '1024x1024' : '1024x1536');
+  if (mdl === 'dall-e-3') size = aspectRatio === '16:9' ? '1792x1024' : (aspectRatio === '1:1' ? '1024x1024' : '1024x1792');
+  const body = { model: mdl, prompt, n: 1, size };
   if (mdl === 'dall-e-3') body.response_format = 'b64_json';
-
   const res = await fetch(oaiHost + '/v1/images/generations', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + openaiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
   const data = await res.json();
-  if (!res.ok) {
-    const msg = (data.error && data.error.message) ? data.error.message : JSON.stringify(data);
-    throw new Error('ChatGPT Image Error: ' + msg);
-  }
+  if (!res.ok) throw new Error('ChatGPT API Error: ' + ((data.error && data.error.message) || JSON.stringify(data)));
   const item = data.data[0];
-  if (item.b64_json) return 'data:image/png;base64,' + item.b64_json;
-  return item.url;
+  return item.b64_json ? 'data:image/png;base64,' + item.b64_json : item.url;
 }
 
 async function callReplicate(model, input, apiKey, job) {
@@ -43,7 +36,6 @@ async function callReplicate(model, input, apiKey, job) {
     const errMsg = pred.detail || pred.title || JSON.stringify(pred);
     if (res.status === 401) throw new Error('Invalid Replicate Token (401).');
     if (res.status === 402) throw new Error('Insufficient Replicate Credit (402). Lower budget or top up.');
-    if (res.status === 422) throw new Error('Model Rejected Input (422): ' + errMsg);
     throw new Error('Replicate Error (' + res.status + '): ' + errMsg);
   }
   while (pred.status !== 'succeeded' && pred.status !== 'failed' && pred.status !== 'canceled') {
@@ -62,13 +54,11 @@ function localAnalyzeStory(story, episodeCount) {
   const matches = story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || [];
   const freq = {};
   matches.forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
-
   const roles = [
     { key: /mafia|crime lord|mzee|boss|villain/i, name: 'Mafia Boss', visual: 'Wealthy crime boss in a dark tailored suit inside a surveillance room' },
     { key: /police|polisi|tactical|officer|askari/i, name: 'Tactical Police', visual: 'Armed tactical police unit on a city rooftop at night' },
     { key: /woman|girl|msichana|lady/i, name: 'Lead Woman', visual: 'Striking young woman in cinematic streetwear' }
   ];
-
   const characters = [];
   Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 3).forEach(name => {
     characters.push({ name, visual: 'Cinematic portrait of ' + name + ', 8k film still, 35mm lens: ' + story.slice(0, 140) });
@@ -93,16 +83,10 @@ function localAnalyzeStory(story, episodeCount) {
   return { characters, episodes };
 }
 
-app.post('/api/analyze-story', (req, res) => {
-  res.json(localAnalyzeStory(req.body.story || '', req.body.episodeCount || 3));
-});
-
+app.post('/api/analyze-story', (req, res) => res.json(localAnalyzeStory(req.body.story || '', req.body.episodeCount || 3)));
 app.post('/api/generate-image', async (req, res) => {
-  try {
-    const { model, prompt, aspectRatio, openaiKey } = req.body;
-    const url = await callOpenAIImage(prompt, aspectRatio, openaiKey, model);
-    res.json({ url });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  try { res.json({ url: await callOpenAIImage(req.body.prompt, req.body.aspectRatio, req.body.openaiKey, req.body.model) }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/start-job', async (req, res) => {
@@ -117,9 +101,8 @@ app.post('/api/start-job', async (req, res) => {
       const sheet = Array.isArray(characterSheet) ? characterSheet : [];
       let fallbackImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
       if (!fallbackImg && autoImage) {
-        job.stepText = 'ChatGPT AI creating Reference Image...';
-        job.progress = 12;
-        fallbackImg = await callOpenAIImage('Cinematic 8k movie still frame: ' + (idea || prompt), aspectRatio, openaiKey, 'dall-e-3');
+        job.stepText = 'ChatGPT AI creating Reference Image...'; job.progress = 12;
+        fallbackImg = await callOpenAIImage('Cinematic 8k movie still frame: ' + (idea || prompt), aspectRatio, openaiKey, 'gpt-image-1');
         job.autoImgUrl = fallbackImg;
       }
       const buildInput = (txt, img) => {
@@ -162,7 +145,6 @@ app.post('/api/start-job', async (req, res) => {
 
 app.get('/api/job/:id', (req, res) => jobs[req.params.id] ? res.json(jobs[req.params.id]) : res.status(404).json({ error: 'Expired' }));
 app.post('/api/job/:id/cancel', (req, res) => { if (jobs[req.params.id]) jobs[req.params.id].cancelled = true; res.json({ ok: true }); });
-
 const HTML_UI = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -181,6 +163,7 @@ const HTML_UI = `<!DOCTYPE html>
   .tab{background:transparent;border:none;color:var(--muted);padding:7px 2px;border-radius:8px;font-size:0.74rem;font-weight:700;cursor:pointer}
   .tab.active{background:var(--accent);color:#fff}
   .tab.pro-active{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}
+  .tab.gpt-active{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
   textarea.main-in{width:100%;background:transparent;border:none;color:#fff;font-size:0.94rem;min-height:85px;resize:none;outline:none;margin-bottom:8px}
   .sheet-btn{width:100%;background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(139,92,246,0.22));border:1px solid rgba(6,182,212,0.65);color:#67e8f9;padding:9px 12px;border-radius:11px;font-size:0.8rem;font-weight:800;cursor:pointer;margin-bottom:10px}
   .sheet-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
@@ -188,7 +171,7 @@ const HTML_UI = `<!DOCTYPE html>
   .char-head{display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800}
   .char-preview{width:100%;height:90px;border-radius:8px;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;color:#64748b;font-size:0.72rem;overflow:hidden}
   .char-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-  .mini-btn{background:rgba(255,255,255,0.08);border:1px solid var(--border);color:#fff;padding:6px 4px;border-radius:7px;font-size:0.7rem;font-weight:700;text-align:center;cursor:pointer}
+  .mini-btn{background:rgba(255,255,255,0.08);border:1px solid var(--border);color:#fff;padding:6px 4px;border-radius:7px;font-size:0.68rem;font-weight:700;text-align:center;cursor:pointer}
   .plan-box{background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.35);border-radius:12px;padding:10px;margin-bottom:12px;display:none}
   .ep-row-card{background:rgba(0,0,0,0.45);border:1px solid var(--border);border-radius:10px;padding:9px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;gap:8px}
   .ep-summary{flex:1;min-width:0}
@@ -200,15 +183,17 @@ const HTML_UI = `<!DOCTYPE html>
   .modal-textarea{width:100%;background:rgba(0,0,0,0.5);border:1px solid var(--border);border-radius:10px;color:#fff;font-size:0.92rem;line-height:1.5;padding:11px;min-height:165px;outline:none;margin:10px 0}
   .chip-grid{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--border);margin-bottom:11px}
   .chip{background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:9px;padding:6px 8px;display:inline-flex;align-items:center;gap:4px;font-size:0.74rem}
-  .chip select{background:transparent;border:none;color:#fff;font-size:0.74rem;font-weight:600;outline:none;max-width:175px}
+  .chip select{background:transparent;border:none;color:#fff;font-size:0.74rem;font-weight:600;outline:none;max-width:185px}
   .chip select option{background:#0f172a}
   .pro-panel{background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);border-radius:12px;padding:10px;margin-bottom:11px;display:block}
   .pro-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:0.78rem}
   .pro-input{background:rgba(0,0,0,0.5);border:1px solid rgba(245,158,11,0.4);color:#fcd34d;padding:6px 8px;border-radius:8px;font-weight:700}
   .cost-strip{background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:9px 11px;font-size:0.77rem;color:#6ee7b7;margin-bottom:11px;line-height:1.45}
   .gen-btn{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:12px;border-radius:12px;font-size:0.92rem;font-weight:700;cursor:pointer}
-  .gen-btn:disabled{opacity:0.5}
+  .gen-btn:disabled,.gpt-btn:disabled{opacity:0.5}
+  .gpt-btn{width:100%;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:12px;border-radius:12px;font-size:0.92rem;font-weight:700;cursor:pointer}
   .alert{background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.5);color:#fca5a5;border-radius:12px;padding:10px;margin-bottom:12px;font-size:0.8rem;display:none;justify-content:space-between}
+  .toast{background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#a7f3d0;border-radius:12px;padding:10px;margin-bottom:12px;font-size:0.8rem;display:none;text-align:center;font-weight:700}
   .progress-card{background:var(--card);border:1px solid rgba(139,92,246,0.4);border-radius:14px;padding:12px;margin-bottom:12px;display:none}
   .bar-track{width:100%;height:9px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;margin:7px 0}
   .bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#8b5cf6,#10b981);transition:width 0.4s}
@@ -216,6 +201,14 @@ const HTML_UI = `<!DOCTYPE html>
   video,img.out-img{width:100%;border-radius:9px;background:#000;display:block}
   .act-btn{display:block;text-align:center;background:rgba(255,255,255,0.09);color:#fff;padding:9px;border-radius:9px;text-decoration:none;font-size:0.82rem;font-weight:600;margin-top:8px;border:none;width:100%;cursor:pointer}
   input.token-in{width:100%;background:rgba(0,0,0,0.45);border:1px solid var(--border);color:#fff;padding:9px;border-radius:9px;margin-bottom:7px}
+  .flow-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .flow-card{background:#111622;border:1px solid rgba(255,255,255,0.12);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .flow-media{width:100%;aspect-ratio:9/14;background:#000;object-fit:cover;display:block}
+  .flow-body{padding:9px;display:flex;flex-direction:column;gap:5px;flex:1}
+  .flow-tag{font-size:0.7rem;font-weight:800;color:#38bdf8;display:flex;justify-content:space-between}
+  .flow-prompt{font-size:0.71rem;color:#cbd5e1;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;background:rgba(0,0,0,0.35);padding:5px 7px;border-radius:7px}
+  .flow-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:auto}
+  .flow-btn{background:rgba(255,255,255,0.08);border:1px solid var(--border);color:#fff;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
 </style>
 </head>
 <body>
@@ -226,24 +219,22 @@ const HTML_UI = `<!DOCTYPE html>
     <button class="pill-btn" onclick="toggleHistory()">History</button>
   </div>
 </div>
-
 <div id="alertBox" class="alert"><span id="alertText"></span><b onclick="this.parentElement.style.display='none'" style="cursor:pointer;">✕</b></div>
-
+<div id="toastBox" class="toast"></div>
 <div id="apiDrawer" class="media-card" style="display:none;">
-  <div style="font-size:0.74rem;color:#c4b5fd;font-weight:700;margin-bottom:4px;">1. Replicate API Token (Video Models)</div>
+  <div style="font-size:0.75rem;color:#c4b5fd;font-weight:700;margin-bottom:4px;">1. Replicate API Token (Video Models)</div>
   <input type="password" id="apiKey" class="token-in" placeholder="Paste r8_... Replicate token">
-  <div style="font-size:0.74rem;color:#6ee7b7;font-weight:700;margin-bottom:4px;">2. ChatGPT / OpenAI API Key (Image AI Only)</div>
+  <div style="font-size:0.75rem;color:#6ee7b7;font-weight:700;margin-bottom:4px;">2. ChatGPT / OpenAI API Key (Image Models)</div>
   <input type="password" id="openaiKey" class="token-in" placeholder="Paste sk-... OpenAI ChatGPT API key">
   <button onclick="saveKey()" style="width:100%;background:#10b981;color:#fff;border:none;border-radius:9px;padding:9px;font-weight:700;margin-bottom:9px;cursor:pointer;">Save API Keys</button>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;">
     <span>Replicate Bal: <b id="walletDisplay" style="color:#34d399;">$0.00</b></span>
     <div>
-      <a href="${billUrl}" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:700;">Check Rep Bal</a>
+      <a href="\${billUrl}" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:700;">Check Rep Bal</a>
       <button onclick="setBudget()" style="background:#334155;color:#fff;border:none;padding:4px 8px;border-radius:6px;cursor:pointer;">Sync $</button>
     </div>
   </div>
 </div>
-
 <div id="epModal" class="modal-overlay">
   <div class="modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -261,7 +252,6 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
   </div>
 </div>
-
 <div id="studioView">
   <div class="prompt-box">
     <div class="tabs">
@@ -271,7 +261,7 @@ const HTML_UI = `<!DOCTYPE html>
       <button class="tab" id="tImg" onclick="setMode('image')">ChatGPT Img</button>
     </div>
     <div style="display:flex;gap:8px;">
-      <textarea id="mainPrompt" class="main-in" placeholder="Write your story here, then tap 'Read Story & Open Sheet — FREE' below..."></textarea>
+      <textarea id="mainPrompt" class="main-in" placeholder="Write your story or ChatGPT image prompt here..."></textarea>
       <img id="imgThumb" style="width:52px;height:52px;border-radius:9px;object-fit:cover;display:none;" onclick="clearImg()">
     </div>
     <div id="sheetSection">
@@ -323,13 +313,12 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="chip" id="audioChip" onclick="toggleAudio()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Audio: ON</div>
     </div>
     <div id="imageChips" class="chip-grid" style="display:none;">
-      <div class="chip"><select id="imgModel" onchange="calcCost()"><option value="dall-e-3" data-icost="0.04">ChatGPT DALL-E 3 HD (\$0.04)</option><option value="gpt-image-1" data-icost="0.04">ChatGPT GPT-Image-1 (\$0.04)</option></select></div>
+      <div class="chip"><select id="imgModel" onchange="calcCost()"><option value="gpt-image-1" data-icost="0.04">ChatGPT GPT-Image-1 (\$0.04)</option><option value="dall-e-3" data-icost="0.04">ChatGPT DALL-E 3 HD (\$0.04)</option></select></div>
       <div class="chip"><select id="imgAspect"><option value="9:16">9:16 Portrait</option><option value="16:9">16:9 Landscape</option><option value="1:1">1:1 Square</option></select></div>
     </div>
     <div id="costStrip" class="cost-strip"></div>
     <button id="btnGen" class="gen-btn" onclick="startGen()">Generate PRO Movie Episodes</button>
   </div>
-
   <div id="progCard" class="progress-card">
     <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:700;"><span id="progStep">Starting...</span><span id="progPct" style="color:#34d399;">0%</span></div>
     <div class="bar-track"><div id="barFill" class="bar-fill"></div></div>
@@ -338,20 +327,18 @@ const HTML_UI = `<!DOCTYPE html>
   <div id="resultsArea"></div>
 </div>
 <div id="historyView" style="display:none;"></div>
-
 <script>
 const TZS = 2650;
 let mode = 'pro', audioOn = true, autoImgOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 3, userEditedBudget = false, characterSheet = [], plannedEpisodes = [], editingEpIndex = -1;
-
 window.onload = function() {
-  const k = localStorage.getItem('rep_api_key');
-  const ok = localStorage.getItem('oai_api_key');
+  const k = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
   if (k) document.getElementById('apiKey').value = k;
   if (ok) document.getElementById('openaiKey').value = ok;
   if (!k || !ok) document.getElementById('apiDrawer').style.display = 'block';
   updateWallet(); calcCost();
 };
 function showErr(m) { document.getElementById('alertText').innerText = m; document.getElementById('alertBox').style.display = 'flex'; }
+function showToast(m) { const t = document.getElementById('toastBox'); t.innerText = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3500); }
 function toggleEl(id) { const e = document.getElementById(id); e.style.display = e.style.display === 'none' ? 'block' : 'none'; }
 function toggleHistory() {
   const h = document.getElementById('historyView'), s = document.getElementById('studioView'), show = h.style.display === 'none';
@@ -360,14 +347,16 @@ function toggleHistory() {
 }
 function setMode(m) {
   mode = m;
-  ['tPro','tAuto','tSingle','tImg'].forEach(function(id) { document.getElementById(id).className = 'tab'; });
-  document.getElementById(m === 'pro' ? 'tPro' : m === 'auto' ? 'tAuto' : m === 'manual' ? 'tSingle' : 'tImg').className = m === 'pro' ? 'tab pro-active' : 'tab active';
+  ['tPro','tAuto','tSingle','tImg'].forEach(id => document.getElementById(id).className = 'tab');
+  document.getElementById(m === 'pro' ? 'tPro' : m === 'auto' ? 'tAuto' : m === 'manual' ? 'tSingle' : 'tImg').className = m === 'pro' ? 'tab pro-active' : (m === 'image' ? 'tab gpt-active' : 'tab active');
   document.getElementById('proPanel').style.display = m === 'pro' ? 'block' : 'none';
   document.getElementById('sheetSection').style.display = (m === 'pro' || m === 'auto') ? 'block' : 'none';
   document.getElementById('videoChips').style.display = m === 'image' ? 'none' : 'flex';
   document.getElementById('imageChips').style.display = m === 'image' ? 'flex' : 'none';
   document.getElementById('sceneChip').style.display = m === 'auto' ? 'inline-flex' : 'none';
-  document.getElementById('btnGen').innerText = m === 'image' ? 'Generate ChatGPT Image' : (m === 'pro' ? 'Generate PRO Movie Episodes' : 'Generate Video');
+  const btn = document.getElementById('btnGen');
+  btn.className = m === 'image' ? 'gpt-btn' : 'gen-btn';
+  btn.innerText = m === 'image' ? 'Generate Image via ChatGPT API' : (m === 'pro' ? 'Generate PRO Movie Episodes' : 'Generate Video');
   calcCost();
 }
 async function analyzeStoryPlan() {
@@ -377,10 +366,10 @@ async function analyzeStoryPlan() {
   const epCount = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   const btn = document.getElementById('btnSheet'); btn.disabled = true; btn.innerText = 'Reading Story (FREE)...';
   try {
-    const r = await fetch('/api/analyze-story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ story: story, episodeCount: epCount }) });
+    const r = await fetch('/api/analyze-story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ story, episodeCount: epCount }) });
     const d = await r.json();
-    characterSheet = (d.characters || []).map(function(c) { return { name: c.name, visual: c.visual, img: null }; });
-    plannedEpisodes = (d.episodes || []).map(function(ep) { return { character: ep.character || '', scene: ep.scene || '' }; });
+    characterSheet = (d.characters || []).map(c => ({ name: c.name, visual: c.visual, img: null }));
+    plannedEpisodes = (d.episodes || []).map(ep => ({ character: ep.character || '', scene: ep.scene || '' }));
     renderSheet(); renderPlan();
   } catch (e) { showErr(e.message); }
   btn.disabled = false;
@@ -390,12 +379,12 @@ function renderPlan() {
   const box = document.getElementById('planBox'), list = document.getElementById('planList');
   if (!plannedEpisodes.length) { box.style.display = 'none'; return; }
   box.style.display = 'block'; list.innerHTML = '';
-  plannedEpisodes.forEach(function(ep, idx) {
+  plannedEpisodes.forEach((ep, idx) => {
     const row = document.createElement('div'); row.className = 'ep-row-card';
     const sum = document.createElement('div'); sum.className = 'ep-summary';
     sum.innerHTML = '<div class="ep-summary-title">Episode ' + (idx + 1) + ' • Lead: ' + (ep.character || 'Auto') + '</div><div class="ep-summary-snippet">' + ep.scene + '</div>';
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'prev-btn'; btn.innerText = 'Preview / Edit';
-    btn.onclick = function() { openEpModal(idx); };
+    btn.onclick = () => openEpModal(idx);
     row.appendChild(sum); row.appendChild(btn); list.appendChild(row);
   });
 }
@@ -405,7 +394,7 @@ function openEpModal(idx) {
   document.getElementById('modalTitle').innerText = 'Episode ' + (idx + 1) + ' — Preview & Edit';
   document.getElementById('modalTextarea').value = ep.scene;
   const sel = document.getElementById('modalCharSelect'); sel.innerHTML = '';
-  characterSheet.forEach(function(c) {
+  characterSheet.forEach(c => {
     const opt = document.createElement('option'); opt.value = c.name; opt.text = c.name;
     if (ep.character === c.name) opt.selected = true;
     sel.appendChild(opt);
@@ -423,7 +412,7 @@ function saveEpModal() {
 }
 function renderSheet() {
   const grid = document.getElementById('sheetGrid'); grid.innerHTML = '';
-  characterSheet.forEach(function(c, idx) {
+  characterSheet.forEach((c, idx) => {
     const card = document.createElement('div'); card.className = 'char-card';
     const head = document.createElement('div'); head.className = 'char-head';
     head.innerHTML = '<span>' + (idx + 1) + '. ' + c.name + '</span>' + (c.img ? '<span style="color:#34d399;">Ready</span>' : '');
@@ -433,11 +422,11 @@ function renderSheet() {
     const acts = document.createElement('div'); acts.className = 'char-actions';
     const upLbl = document.createElement('label'); upLbl.className = 'mini-btn'; upLbl.innerText = 'Upload (Free)';
     const upIn = document.createElement('input'); upIn.type = 'file'; upIn.accept = 'image/*'; upIn.style.display = 'none';
-    upIn.onchange = function(ev) { uploadCharImg(idx, ev); };
+    upIn.onchange = ev => uploadCharImg(idx, ev);
     upLbl.appendChild(upIn);
     const aiBtn = document.createElement('button'); aiBtn.type = 'button'; aiBtn.className = 'mini-btn';
-    aiBtn.style.cssText = 'background:rgba(16,185,129,0.25);border-color:#10b981;'; aiBtn.innerText = 'ChatGPT Img';
-    aiBtn.onclick = function() { generateCharImg(idx, aiBtn); };
+    aiBtn.style.cssText = 'background:rgba(16,185,129,0.25);border-color:#10b981;color:#a7f3d0;'; aiBtn.innerText = 'ChatGPT Img';
+    aiBtn.onclick = () => generateCharImg(idx, aiBtn);
     acts.appendChild(upLbl); acts.appendChild(aiBtn); card.appendChild(head); card.appendChild(prev); card.appendChild(acts); grid.appendChild(card);
   });
   calcCost();
@@ -445,13 +434,16 @@ function renderSheet() {
 function uploadCharImg(idx, e) {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = function(ev) {
+  r.onload = ev => {
     const im = new Image();
-    im.onload = function() {
+    im.onload = () => {
       const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
       if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
       c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
-      characterSheet[idx].img = c.toDataURL('image/jpeg', 0.92); renderSheet();
+      const dataUrl = c.toDataURL('image/jpeg', 0.92);
+      characterSheet[idx].img = dataUrl;
+      saveHist(characterSheet[idx].name + ' Portrait', dataUrl, 'image', characterSheet[idx].visual);
+      renderSheet();
     };
     im.src = ev.target.result;
   };
@@ -459,13 +451,15 @@ function uploadCharImg(idx, e) {
 }
 async function generateCharImg(idx, btn) {
   const openaiKey = document.getElementById('openaiKey').value.trim();
-  if (!openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your ChatGPT API Key (sk-...) first!'); }
-  btn.disabled = true; btn.innerText = 'Drawing...';
+  if (!openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza ChatGPT API Key (sk-...)!'); }
+  btn.disabled = true; btn.innerText = 'ChatGPT...';
   try {
     const prompt = 'Ultra-realistic 8k movie character portrait of ' + characterSheet[idx].name + ': ' + characterSheet[idx].visual + ', cinematic lighting, 35mm lens';
-    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'dall-e-3', prompt: prompt, aspectRatio: document.getElementById('aspectRatio').value, openaiKey: openaiKey }) });
+    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-image-1', prompt, aspectRatio: document.getElementById('aspectRatio').value, openaiKey }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error);
-    characterSheet[idx].img = d.url; renderSheet();
+    characterSheet[idx].img = d.url;
+    saveHist(characterSheet[idx].name + ' (ChatGPT)', d.url, 'image', prompt);
+    renderSheet();
   } catch (e) { showErr(e.message); btn.disabled = false; btn.innerText = 'ChatGPT Img'; }
 }
 function onModelChange() {
@@ -485,52 +479,52 @@ function toggleAudio() {
   c.style.borderColor = audioOn ? '#10b981' : 'rgba(255,255,255,0.1)'; c.style.color = audioOn ? '#6ee7b7' : '#94a3b8';
 }
 function saveKey() {
-  const k = document.getElementById('apiKey').value.trim();
-  const ok = document.getElementById('openaiKey').value.trim();
+  const k = document.getElementById('apiKey').value.trim(), ok = document.getElementById('openaiKey').value.trim();
   if (k) localStorage.setItem('rep_api_key', k);
   if (ok) localStorage.setItem('oai_api_key', ok);
   if (!k && !ok) return showErr('Enter at least one API key!');
   document.getElementById('apiDrawer').style.display = 'none';
+  showToast('API Keys Saved!');
 }
 function setBudget() {
-  const v = prompt('Enter your current Replicate USD balance (e.g. 5.00):');
+  const v = prompt('Enter your current Replicate USD balance (e.g. 1.05):');
   if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateWallet(); }
 }
 function updateWallet() {
   const b = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
   document.getElementById('walletShort').innerText = '$' + b.toFixed(2);
-  document.getElementById('walletDisplay').innerText = '$' + b.toFixed(2) + ' (TZS ' + Math.round(b * TZS).toLocaleString() + ')';
+  document.getElementById('walletDisplay').innerText = '\$' + b.toFixed(2) + ' (TZS ' + Math.round(b * TZS).toLocaleString() + ')';
 }
 function calcCost() {
   const strip = document.getElementById('costStrip');
   if (mode === 'image') {
     const s = document.getElementById('imgModel'), c = parseFloat(s.options[s.selectedIndex].getAttribute('data-icost'));
-    strip.innerHTML = 'ChatGPT Image Est: <b>$' + c + ' (~TZS ' + Math.round(c * TZS).toLocaleString() + ')</b> (Billed on OpenAI)'; return { singleUsd: c };
+    strip.innerHTML = 'ChatGPT API Image: <b>\$' + c + ' (~TZS ' + Math.round(c * TZS).toLocaleString() + ')</b> (OpenAI API Key)'; return { singleUsd: c };
   }
   const s = document.getElementById('modelSelect'), rate = parseFloat(s.options[s.selectedIndex].getAttribute('data-rate'));
   const dur = parseInt(document.getElementById('duration').value), mult = document.getElementById('resolution').value === '1080p' ? 1.5 : 1;
   const singleUsd = rate * dur * mult;
   const mSel = document.getElementById('movieLen'), mLabels = { '3': '3 Eps', '6': '6 Eps (30s)', '12': '12 Eps (1m)', '24': '24 Eps (2m)' };
-  for (let i = 0; i < mSel.options.length; i++) { const n = parseInt(mSel.options[i].value), usd = (singleUsd * n).toFixed(2); mSel.options[i].text = mLabels[mSel.options[i].value] + ' — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
+  for (let i = 0; i < mSel.options.length; i++) { const n = parseInt(mSel.options[i].value), usd = (singleUsd * n).toFixed(2); mSel.options[i].text = mLabels[mSel.options[i].value] + ' — \$' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
   const sSel = document.getElementById('sceneCount');
-  for (let i = 0; i < sSel.options.length; i++) { const n = parseInt(sSel.options[i].value), usd = (singleUsd * n).toFixed(2); sSel.options[i].text = n + ' Episodes — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
+  for (let i = 0; i < sSel.options.length; i++) { const n = parseInt(sSel.options[i].value), usd = (singleUsd * n).toFixed(2); sSel.options[i].text = n + ' Episodes — \$' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
   if (mode === 'pro') {
     const totalClips = parseInt(mSel.value), fullMovieUsd = singleUsd * totalClips, budInput = document.getElementById('userBudget');
     if (!userEditedBudget) budInput.value = fullMovieUsd.toFixed(2);
     const myBud = parseFloat(budInput.value) || fullMovieUsd;
     allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor(myBud / singleUsd)));
     const actualUsd = allowedProScenes * singleUsd;
-    strip.innerHTML = 'Replicate Video (1 Ep: <b>$' + singleUsd.toFixed(2) + '</b>) | Full Movie: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>Replicate Cost for <b>First ' + allowedProScenes + ' Episodes</b>: <b>$' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
-    return { singleUsd: singleUsd };
+    strip.innerHTML = 'Replicate Video (1 Ep: <b>\$' + singleUsd.toFixed(2) + '</b>) | Full Movie: <b>\(' + fullMovieUsd.toFixed(2) + '</b><br>Replicate Cost for <b>First ' + allowedProScenes + ' Episodes</b>: <b>\)' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
+    return { singleUsd };
   }
   const sc = mode === 'auto' ? parseInt(sSel.value) : 1, tot = singleUsd * sc;
-  strip.innerHTML = 'Replicate Video (' + sc + ' Ep): <b>$' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
-  return { singleUsd: singleUsd };
+  strip.innerHTML = 'Replicate Video (' + sc + ' Ep): <b>\$' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
+  return { singleUsd };
 }
 function loadImg(e) {
   const f = e.target.files[0]; if (!f) return; const r = new FileReader();
-  r.onload = function(ev) {
-    const im = new Image(); im.onload = function() {
+  r.onload = ev => {
+    const im = new Image(); im.onload = () => {
       const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
       if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
       c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
@@ -543,61 +537,42 @@ function clearImg() { refImg = null; document.getElementById('imgThumb').style.d
 function useGeneratedImage(url) { refImg = url; const th = document.getElementById('imgThumb'); th.src = url; th.style.display = 'block'; document.getElementById('imgLbl').innerText = 'ChatGPT Ref Ready'; setMode('pro'); calcCost(); }
 async function startGen() {
   document.getElementById('alertBox').style.display = 'none';
-  const apiKey = document.getElementById('apiKey').value.trim();
-  const openaiKey = document.getElementById('openaiKey').value.trim();
-  const text = document.getElementById('mainPrompt').value.trim();
-  if (!text) return showErr('Write your story or image prompt!');
-  if (mode === 'image' && !openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your ChatGPT API Key (sk-...) first!'); }
-  if (mode !== 'image' && !apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your Replicate API Token (r8_...) first!'); }
-  if (mode !== 'image' && !refImg && !characterSheet.some(function(c) { return !!c.img; }) && autoImgOn && !openaiKey) {
+  const apiKey = document.getElementById('apiKey').value.trim(), openaiKey = document.getElementById('openaiKey').value.trim(), text = document.getElementById('mainPrompt').value.trim();
+  if (!text) return showErr('Write your story or image prompt first!');
+  if (mode === 'image' && !openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza ChatGPT API Key (sk-...)!'); }
+  if (mode !== 'image' && !apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza Replicate API Token (r8_...)!'); }
+  if (mode !== 'image' && !refImg && !characterSheet.some(c => !!c.img) && autoImgOn && !openaiKey) {
     document.getElementById('apiDrawer').style.display = 'block';
-    return showErr('Save your ChatGPT API Key (sk-...) for Auto-Image, or turn ChatGPT Auto-Img OFF!');
+    return showErr('Weka ChatGPT API Key (sk-...) kwa ajili ya Auto-Image, au zima ChatGPT Auto-Img!');
   }
-
   const btn = document.getElementById('btnGen'); btn.disabled = true; document.getElementById('resultsArea').innerHTML = '';
   if (mode === 'image') {
     document.getElementById('progCard').style.display = 'block'; document.getElementById('progStep').innerText = 'ChatGPT Generating Image...';
     document.getElementById('barFill').style.width = '50%'; document.getElementById('progPct').innerText = '50%';
     try {
-      const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, openaiKey: openaiKey }) });
+      const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, openaiKey }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error);
-      document.getElementById('barFill').style.width = '100%'; document.getElementById('progPct').innerText = '100%'; document.getElementById('progStep').innerText = 'Ready!';
+      document.getElementById('barFill').style.width = '100%'; document.getElementById('progPct').innerText = '100%'; document.getElementById('progStep').innerText = 'ChatGPT Image Ready!';
       const div = document.createElement('div'); div.className = 'media-card';
       const im = document.createElement('img'); im.src = d.url; im.className = 'out-img';
       const ub = document.createElement('button'); ub.className = 'act-btn'; ub.style.background = '#8b5cf6'; ub.innerText = 'Use in Video';
-      ub.onclick = function() { useGeneratedImage(d.url); };
+      ub.onclick = () => useGeneratedImage(d.url);
       const dl = document.createElement('a'); dl.href = d.url; dl.download = 'IZE_ChatGPT.png'; dl.target = '_blank'; dl.className = 'act-btn'; dl.innerText = 'Download Image';
       div.appendChild(im); div.appendChild(ub); div.appendChild(dl);
-      document.getElementById('resultsArea').appendChild(div); saveHist('ChatGPT Image', d.url, 'image');
+      document.getElementById('resultsArea').appendChild(div);
+      saveHist('ChatGPT Image', d.url, 'image', text);
     } catch (e) { showErr(e.message); }
     btn.disabled = false; return;
   }
   const cost = calcCost(), count = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   document.getElementById('progCard').style.display = 'block'; t0 = Date.now(); clearInterval(clkT);
-  clkT = setInterval(function() { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
-  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count: count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet: characterSheet, plannedEpisodes: plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey: apiKey, openaiKey: openaiKey, singleUsd: cost.singleUsd }) });
+  clkT = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
+  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet, plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey, openaiKey, singleUsd: cost.singleUsd }) });
   const d = await r.json(); jobId = d.jobId; pollJob(jobId);
 }
 function pollJob(id) {
   clearInterval(pollT); let shown = 0, imgShown = false;
-  pollT = setInterval(async function() {
+  pollT = setInterval(async () => {
     const r = await fetch('/api/job/' + id); if (!r.ok) { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; return; }
     const j = await r.json();
-    document.getElementById('barFill').style.width = j.progress + '%'; document.getElementById('progPct').innerText = j.progress + '%'; document.getElementById('progStep').innerText = j.stepText;
-    if (j.autoImgUrl && !imgShown) { imgShown = true; const div = document.createElement('div'); div.className = 'media-card'; div.innerHTML = '<b style="color:#38bdf8;font-size:0.84rem;">ChatGPT Auto Ref Image</b><img src="' + j.autoImgUrl + '" class="out-img" style="margin-top:6px;">'; document.getElementById('resultsArea').appendChild(div); saveHist('ChatGPT Ref', j.autoImgUrl, 'image'); }
-    while (shown < j.videos.length) {
-      const v = j.videos[shown], div = document.createElement('div'); div.className = 'media-card';
-      div.innerHTML = '<b style="color:#c4b5fd;font-size:0.86rem;">' + v.title + '</b><p style="font-size:0.75rem;color:var(--muted);">' + v.desc + '</p><video src="' + v.url + '" controls playsinline></video><a href="' + v.url + '" download target="_blank" class="act-btn">Download MP4</a>';
-      document.getElementById('resultsArea').appendChild(div); saveHist(v.title, v.url, 'video');
-      let cur = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
-      if (cur > 0) { localStorage.setItem('rep_wallet_usd', Math.max(0, cur - v.cost).toFixed(2)); updateWallet(); }
-      shown++;
-    }
-    if (j.status === 'completed' || j.status === 'failed') { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; if (j.status === 'failed') showErr(j.error); }
-  }, 2500);
-}
-async function cancelJob() { if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' }); }
-function saveHist(title, url, type) { const h = JSON.parse(localStorage.getItem('ize_hist') || '[]'); h.unshift({ title: title, url: url, type: type, date: new Date().toLocaleString() }); localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 30))); }
-function renderHist() {
-  const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
-  document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) { return '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' + (x.type === 'image' ? '<img src="' + x.url +
+    document.getElementById('barFill').style.width = j.progress + '%'; document.getElementBy
