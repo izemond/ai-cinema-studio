@@ -21,7 +21,7 @@ async function callReplicate(model, input, apiKey, job) {
   if (!res.ok) {
     const errMsg = pred.detail || pred.title || JSON.stringify(pred);
     if (res.status === 401) throw new Error('Invalid API Token (401).');
-    if (res.status === 402) throw new Error('Insufficient Replicate Credit (402).');
+    if (res.status === 402) throw new Error('Insufficient Replicate Credit (402). Please top up your Replicate balance to generate media.');
     if (res.status === 422) throw new Error('Model Rejected Input (422): ' + errMsg);
     throw new Error('Replicate Error (' + res.status + '): ' + errMsg);
   }
@@ -35,26 +35,68 @@ async function callReplicate(model, input, apiKey, job) {
   return Array.isArray(pred.output) ? pred.output[0] : pred.output;
 }
 
-function extractJsonObject(raw) {
-  const joined = Array.isArray(raw) ? raw.join('') : String(raw);
-  const start = joined.indexOf('{');
-  const end = joined.lastIndexOf('}');
-  if (start === -1 || end === -1) throw new Error('AI Storyboard format error. Please try scanning again.');
-  return JSON.parse(joined.slice(start, end + 1));
+function localAnalyzeStory(story, episodeCount) {
+  const count = Math.max(1, parseInt(episodeCount) || 3);
+  const stopWords = new Set(['The','This','That','These','Those','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her','Their','Armed','Action','Paris','Boma','Kwa','Lakini','Hapo','Siku','Muda','Watu','Vijana','Nchi']);
+  const matches = story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || [];
+  const freq = {};
+  matches.forEach(w => { if (!stopWords.has(w)) freq[w] = (freq[w] || 0) + 1; });
+
+  const roleKeywords = [
+    { key: /mafia|crime lord|mzee|boss|villain/i, name: 'Mafia Boss', visual: 'Wealthy older crime syndicate boss in a sharp dark tailored suit inside a high-tech surveillance room, dramatic moody lighting' },
+    { key: /police|polisi|tactical|officer|askari/i, name: 'Tactical Police', visual: 'Armed special tactical police unit in dark armor gear on a city rooftop at night, cinematic lighting' },
+    { key: /woman|girl|msichana|lady|queen/i, name: 'Lead Woman', visual: 'Striking young woman in cinematic streetwear, expressive face, dramatic natural lighting' }
+  ];
+
+  const characters = [];
+  Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 3).forEach(name => {
+    characters.push({
+      name: name,
+      visual: 'Cinematic movie character portrait of ' + name + ', hyper-realistic 8k film still, dramatic lighting, 35mm lens, matching story: ' + story.slice(0, 160)
+    });
+  });
+
+  roleKeywords.forEach(rk => {
+    if (characters.length < 4 && rk.key.test(story) && !characters.some(c => c.name.toLowerCase() === rk.name.toLowerCase())) {
+      characters.push({ name: rk.name, visual: rk.visual });
+    }
+  });
+
+  if (!characters.length) {
+    characters.push({ name: 'Main Hero', visual: 'Cinematic lead character portrait based on: ' + story.slice(0, 180) });
+  }
+
+  const rawSentences = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 8);
+  const episodes = [];
+  const camPresets = ['dynamic handheld tracking shot', 'wide cinematic establishing shot', 'dramatic low angle hero shot', 'fast FPV action camera sweep', 'close-up emotional reaction shot'];
+
+  for (let i = 0; i < count; i++) {
+    let chunk = '';
+    if (rawSentences.length >= count) {
+      const startIdx = Math.floor((i * rawSentences.length) / count);
+      const endIdx = Math.floor(((i + 1) * rawSentences.length) / count);
+      chunk = rawSentences.slice(startIdx, Math.max(startIdx + 1, endIdx)).join('. ');
+    } else {
+      const base = rawSentences[i % Math.max(1, rawSentences.length)] || story;
+      const phases = ['Opening scene introducing the setting and tension: ', 'Rising action and confrontation: ', 'Climactic high-stakes stunt and turning point: ', 'Dramatic aftermath and next move: '];
+      chunk = (phases[i % phases.length]) + base;
+    }
+
+    const foundChar = characters.find(c => new RegExp('\\b' + c.name + '\\b', 'i').test(chunk)) || characters[0];
+    episodes.push({
+      character: foundChar.name,
+      scene: chunk + '. Cinematic live-action movie scene, ' + camPresets[i % camPresets.length] + ', realistic sound effects and foley, 24fps.'
+    });
+  }
+
+  return { characters, episodes };
 }
 
-app.post('/api/analyze-story', async (req, res) => {
+app.post('/api/analyze-story', (req, res) => {
   try {
-    const { story, episodeCount, apiKey } = req.body;
-    const count = parseInt(episodeCount) || 3;
-    const llmPrompt = 'You are an expert film director. Analyze this story and do two things:\n' +
-      '1. Extract main characters (1 to 5) with "name" and "visual" (detailed portrait description).\n' +
-      '2. Break the story into exactly ' + count + ' sequential visual episodes in English with camera movement and sound cues, assigning the main "character" name for each episode.\n' +
-      'Return ONLY a valid JSON object in this exact structure: {"characters":[{"name":"MASAI","visual":"..."}],"episodes":[{"character":"MASAI","scene":"..."}]}\n' +
-      'Story: ' + story;
-    const raw = await callReplicate('openai/gpt-4o-mini', { prompt: llmPrompt, max_tokens: 2200 }, apiKey, null);
-    const parsed = extractJsonObject(raw);
-    res.json({ characters: parsed.characters || [], episodes: parsed.episodes || [] });
+    const { story, episodeCount } = req.body;
+    const result = localAnalyzeStory(story || '', episodeCount || 3);
+    res.json(result);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -117,19 +159,7 @@ app.post('/api/start-job', async (req, res) => {
         job.videos.push({ title: 'Generated Shot', desc: prompt, url, cost: singleUsd });
       } else {
         const sceneNum = parseInt(count) || 3;
-        let scenes = Array.isArray(plannedEpisodes) && plannedEpisodes.length ? plannedEpisodes.slice(0, sceneNum) : [];
-
-        if (!scenes.length) {
-          job.stepText = 'AI Director scripting ' + sceneNum + ' episodes...';
-          job.progress = 18;
-          const charNames = sheet.map(c => c.name).join(', ');
-          const llmPrompt = 'You are a film director. Break this story into ' + sceneNum + ' sequential visual scenes in English with camera and sound cues. ' +
-            (charNames ? 'Use these exact character names: ' + charNames + '. ' : '') +
-            'Return ONLY a JSON object: {"episodes":[{"character":"NAME","scene":"..."}]}. Story: ' + idea;
-          const raw = await callReplicate('openai/gpt-4o-mini', { prompt: llmPrompt, max_tokens: 1800 }, apiKey, job);
-          const parsed = extractJsonObject(raw);
-          scenes = parsed.episodes || [];
-        }
+        let scenes = Array.isArray(plannedEpisodes) && plannedEpisodes.length ? plannedEpisodes.slice(0, sceneNum) : localAnalyzeStory(idea, sceneNum).episodes;
 
         for (let i = 0; i < scenes.length; i++) {
           if (job.cancelled) break;
@@ -174,8 +204,8 @@ const HTML_UI = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>IZE Cinema</title>
-<link rel="icon" href="${ICON_SVG}">
-<link rel="apple-touch-icon" href="${ICON_SVG}">
+<link rel="icon" href="\${ICON_SVG}">
+<link rel="apple-touch-icon" href="\${ICON_SVG}">
 <style>
   :root { --bg:#07090e; --card:#111622; --border:rgba(255,255,255,0.1); --accent:#8b5cf6; --text:#f8fafc; --muted:#94a3b8; }
   * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif; }
@@ -258,18 +288,18 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
 
     <div style="display:flex;gap:8px;">
-      <textarea id="mainPrompt" class="main-in" placeholder="Write your story here, then tap 'Read Story & Open Sheet' below to review the AI plan & add character photos..."></textarea>
+      <textarea id="mainPrompt" class="main-in" placeholder="Write your story here, then tap 'Read Story & Open Sheet (FREE)' below..."></textarea>
       <img id="imgThumb" style="width:52px;height:52px;border-radius:9px;object-fit:cover;display:none;" onclick="clearImg()">
     </div>
 
     <div id="sheetSection">
       <button type="button" id="btnSheet" class="sheet-btn" onclick="analyzeStoryPlan()">
-        Read Story &amp; Open Sheet (<span id="sheetCount">0</span>)
+        Read Story &amp; Open Sheet — FREE (<span id="sheetCount">0</span>)
       </button>
       <div id="sheetGrid" class="sheet-grid"></div>
       <div id="planBox" class="plan-box">
         <div class="plan-title">
-          <span>AI Story Plan (Tap any text to edit)</span>
+          <span>Story Plan (Tap any episode to edit)</span>
           <span onclick="plannedEpisodes=[]; document.getElementById('planBox').style.display='none';" style="color:#f87171;cursor:pointer;">Clear</span>
         </div>
         <div id="planList"></div>
@@ -288,7 +318,7 @@ const HTML_UI = `<!DOCTYPE html>
         </select>
       </div>
       <div class="pro-row" style="margin-bottom:0;">
-        <span>My Budget ($ USD):</span>
+        <span>My Budget (\$ USD):</span>
         <div style="display:flex;gap:5px;align-items:center;">
           <input type="number" id="userBudget" class="pro-input" style="width:85px;" value="2.00" step="0.1" min="0.1" oninput="userEditedBudget=true; calcCost()">
           <button type="button" onclick="userEditedBudget=false; calcCost()" style="background:#f59e0b;color:#000;border:none;border-radius:7px;padding:6px 8px;font-size:0.72rem;font-weight:800;cursor:pointer;">Auto</button>
@@ -299,12 +329,12 @@ const HTML_UI = `<!DOCTYPE html>
     <div id="videoChips" class="chip-grid">
       <div class="chip">
         <select id="modelSelect" onchange="onModelChange()">
-          <option value="kwaivgi/kling-v3" data-rate="0.12">Kling 3.0 ($0.12/s)</option>
-          <option value="google/veo-3.1" data-rate="0.15">Veo 3.1 ($0.15/s)</option>
-          <option value="kwaivgi/kling-v2.6" data-rate="0.10">Kling 2.6 ($0.10/s)</option>
-          <option value="bytedance/seedance-2.0" data-rate="0.08">Seedance 2 ($0.08/s)</option>
-          <option value="minimax/video-01" data-rate="0.06">MiniMax 01 ($0.06/s)</option>
-          <option value="wan-video/wan-2.1-t2v-720p" data-rate="0.04">Wan 2.1 ($0.04/s)</option>
+          <option value="kwaivgi/kling-v3" data-rate="0.12">Kling 3.0 (\$0.12/s)</option>
+          <option value="google/veo-3.1" data-rate="0.15">Veo 3.1 (\$0.15/s)</option>
+          <option value="kwaivgi/kling-v2.6" data-rate="0.10">Kling 2.6 (\$0.10/s)</option>
+          <option value="bytedance/seedance-2.0" data-rate="0.08">Seedance 2 (\$0.08/s)</option>
+          <option value="minimax/video-01" data-rate="0.06">MiniMax 01 (\$0.06/s)</option>
+          <option value="wan-video/wan-2.1-t2v-720p" data-rate="0.04">Wan 2.1 (\$0.04/s)</option>
         </select>
       </div>
       <div class="chip">
@@ -360,7 +390,7 @@ const HTML_UI = `<!DOCTYPE html>
           <option value="14mm ultra-wide lens">14mm Wide</option>
         </select>
       </div>
-      <div class="chip" id="autoImgChip" onclick="toggleAutoImg()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Auto-Img: ON ($0.04)</div>
+      <div class="chip" id="autoImgChip" onclick="toggleAutoImg()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Auto-Img: ON (\$0.04)</div>
       <label class="chip" style="cursor:pointer;">
         <span id="imgLbl">+ Ref Img</span>
         <input type="file" accept="image/*" style="display:none;" onchange="loadImg(event)">
@@ -371,10 +401,10 @@ const HTML_UI = `<!DOCTYPE html>
     <div id="imageChips" class="chip-grid" style="display:none;">
       <div class="chip">
         <select id="imgModel" onchange="calcCost()">
-          <option value="black-forest-labs/flux-1.1-pro" data-icost="0.04">Flux 1.1 Pro ($0.04)</option>
-          <option value="black-forest-labs/flux-schnell" data-icost="0.003">Flux Schnell ($0.003)</option>
-          <option value="ideogram-ai/ideogram-v3-turbo" data-icost="0.03">Ideogram v3 ($0.03)</option>
-          <option value="google/imagen-3" data-icost="0.03">Google Imagen 3 ($0.03)</option>
+          <option value="black-forest-labs/flux-1.1-pro" data-icost="0.04">Flux 1.1 Pro (\$0.04)</option>
+          <option value="black-forest-labs/flux-schnell" data-icost="0.003">Flux Schnell (\$0.003)</option>
+          <option value="ideogram-ai/ideogram-v3-turbo" data-icost="0.03">Ideogram v3 (\$0.03)</option>
+          <option value="google/imagen-3" data-icost="0.03">Google Imagen 3 (\$0.03)</option>
         </select>
       </div>
       <div class="chip">
@@ -461,20 +491,18 @@ function setMode(m) {
 
 async function analyzeStoryPlan() {
   document.getElementById('alertBox').style.display = 'none';
-  const apiKey = document.getElementById('apiKey').value.trim();
   const story = document.getElementById('mainPrompt').value.trim();
-  if (!apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Save your API Token first!'); }
-  if (!story) return showErr('Write your story first so AI can read it!');
+  if (!story) return showErr('Write your story first so the app can read it!');
 
   const epCount = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   const btn = document.getElementById('btnSheet');
   btn.disabled = true;
-  btn.innerText = 'Reading Story & Building Plan...';
+  btn.innerText = 'Reading Story (FREE)...';
   try {
     const r = await fetch('/api/analyze-story', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ story: story, episodeCount: epCount, apiKey: apiKey })
+      body: JSON.stringify({ story: story, episodeCount: epCount })
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
@@ -490,7 +518,7 @@ async function analyzeStoryPlan() {
     showErr(e.message);
   }
   btn.disabled = false;
-  btn.innerHTML = 'Read Story &amp; Open Sheet (<span id="sheetCount">' + characterSheet.length + '</span>)';
+  btn.innerHTML = 'Read Story &amp; Open Sheet — FREE (<span id="sheetCount">' + characterSheet.length + '</span>)';
 }
 
 function renderPlan() {
@@ -552,7 +580,7 @@ function renderSheet() {
 
     const upLbl = document.createElement('label');
     upLbl.className = 'mini-btn';
-    upLbl.innerText = 'Upload';
+    upLbl.innerText = 'Upload (Free)';
     const upIn = document.createElement('input');
     upIn.type = 'file';
     upIn.accept = 'image/*';
@@ -565,7 +593,7 @@ function renderSheet() {
     aiBtn.className = 'mini-btn';
     aiBtn.style.background = 'rgba(139,92,246,0.28)';
     aiBtn.style.borderColor = '#8b5cf6';
-    aiBtn.innerText = 'AI Create';
+    aiBtn.innerText = 'AI (\$0.04)';
     aiBtn.onclick = function() { generateCharImg(idx, aiBtn); };
 
     acts.appendChild(upLbl);
@@ -620,7 +648,7 @@ async function generateCharImg(idx, btn) {
   } catch (e) {
     showErr(e.message);
     btn.disabled = false;
-    btn.innerText = 'AI Create';
+    btn.innerText = 'AI (\$0.04)';
   }
 }
 
@@ -637,7 +665,7 @@ function onModelChange() {
 function toggleAutoImg() {
   autoImgOn = !autoImgOn;
   const c = document.getElementById('autoImgChip');
-  c.innerText = autoImgOn ? 'Auto-Img: ON ($0.04)' : 'Auto-Img: OFF';
+  c.innerText = autoImgOn ? 'Auto-Img: ON (\$0.04)' : 'Auto-Img: OFF';
   c.style.borderColor = autoImgOn ? '#10b981' : 'rgba(255,255,255,0.1)';
   c.style.color = autoImgOn ? '#6ee7b7' : '#94a3b8';
   calcCost();
@@ -918,12 +946,4 @@ function renderHist() {
   document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) {
     return '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' +
       (x.type === 'image' ? '<img src="' + x.url + '" class="out-img">' : '<video src="' + x.url + '" controls playsinline></video>') +
-      '<a href="' + x.url + '" download target="_blank" class="act-btn">Download</a></div>';
-  }).join('') : '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>';
-}
-</script>
-</body>
-</html>`;
-
-app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('IZE Cinema Studio PRO + Story Editor is live on port 3000'));
+      '<a href="' + x.url + '"
