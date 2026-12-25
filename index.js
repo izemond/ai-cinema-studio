@@ -1,11 +1,11 @@
 const express = require('express');
+const fs = require('fs');
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 
 const jobs = {};
 const repHost = 'https://replicate.com';
 const oaiHost = 'https://openai.com';
-const billUrl = 'https://replicate.com';
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
   if (!openaiKey) throw new Error('Weka kwanza ChatGPT API Key (sk-...)!');
@@ -140,7 +140,12 @@ app.post('/api/start-job', async (req, res) => {
 app.get('/api/job/:id', (req, res) => jobs[req.params.id] ? res.json(jobs[req.params.id]) : res.status(404).json({ error: 'Expired' }));
 app.post('/api/job/:id/cancel', (req, res) => { if (jobs[req.params.id]) jobs[req.params.id].cancelled = true; res.json({ ok: true }); });
 
-const HTML_UI = `<!DOCTYPE html>
+const HTML_PAGE = fs.readFileSync(__filename, 'utf8').split('/*__HTML_START__*/')[1];
+app.get('/', (req, res) => res.send(HTML_PAGE));
+app.listen(3000, () => console.log('IZE Cinema Live on 3000'));
+
+/*__HTML_START__*/
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -245,7 +250,7 @@ const HTML_UI = `<!DOCTYPE html>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;">
     <span>Replicate Bal: <b id="walletDisplay" style="color:#34d399;">$0.00</b></span>
     <div>
-      <a href="${billUrl}" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:700;">Check Rep Bal</a>
+      <a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:700;">Check Rep Bal</a>
       <button onclick="setBudget()" style="background:#334155;color:#fff;border:none;padding:4px 8px;border-radius:6px;cursor:pointer;">Sync $</button>
     </div>
   </div>
@@ -594,18 +599,12 @@ async function startGen() {
       document.getElementById('resultsArea').appendChild(div);
       saveHist('ChatGPT Image', d.url, 'image', text);
     } catch (e) { showErr(e.message); }
-    btn.disabled = false;
-    return;
+    btn.disabled = false; return;
   }
   const cost = calcCost();
   const count = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
-  document.getElementById('progCard').style.display = 'block';
-  t0 = Date.now();
-  clearInterval(clkT);
-  clkT = setInterval(function() {
-    const s = Math.floor((Date.now() - t0) / 1000);
-    document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
-  }, 1000);
+  document.getElementById('progCard').style.display = 'block'; t0 = Date.now(); clearInterval(clkT);
+  clkT = setInterval(function() { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
   const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count: count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet: characterSheet, plannedEpisodes: plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey: apiKey, openaiKey: openaiKey, singleUsd: cost.singleUsd }) });
   const d = await r.json(); jobId = d.jobId; pollJob(jobId);
 }
@@ -614,9 +613,7 @@ function pollJob(id) {
   pollT = setInterval(async function() {
     const r = await fetch('/api/job/' + id); if (!r.ok) { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; return; }
     const j = await r.json();
-    document.getElementById('barFill').style.width = j.progress + '%';
-    document.getElementById('progPct').innerText = j.progress + '%';
-    document.getElementById('progStep').innerText = j.stepText;
+    document.getElementById('barFill').style.width = j.progress + '%'; document.getElementById('progPct').innerText = j.progress + '%'; document.getElementById('progStep').innerText = j.stepText;
     if (j.autoImgUrl && !imgShown) { imgShown = true; const div = document.createElement('div'); div.className = 'media-card'; div.innerHTML = '<b style="color:#38bdf8;font-size:0.84rem;">ChatGPT Auto Ref Image</b><img src="' + j.autoImgUrl + '" class="out-img" style="margin-top:6px;">'; document.getElementById('resultsArea').appendChild(div); saveHist('ChatGPT Ref', j.autoImgUrl, 'image', document.getElementById('mainPrompt').value.trim()); }
     while (shown < j.videos.length) {
       const v = j.videos[shown], div = document.createElement('div'); div.className = 'media-card';
@@ -659,7 +656,4 @@ function renderHist() {
 }
 </script>
 </body>
-</html>`;
-
-app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('IZE Cinema Studio PRO is live on port 3000'));
+</html>
