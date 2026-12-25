@@ -8,7 +8,7 @@ const oaiHost = [104,116,116,112,115,58,47,47,97,112,105,46,111,112,101,110,97,1
 const billUrl = [104,116,116,112,115,58,47,47,114,101,112,108,105,99,97,116,101,46,99,111,109,47,97,99,99,111,117,110,116,47,98,105,108,108,105,110,103].map(c => String.fromCharCode(c)).join('');
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
-  if (!openaiKey) throw new Error('Please save your OpenAI (ChatGPT) API Key (sk-...) first!');
+  if (!openaiKey) throw new Error('Weka kwanza ChatGPT / OpenAI API Key (sk-...) kwenye mipangilio ya juu!');
   let size = '1024x1792';
   if (aspectRatio === '16:9') size = '1792x1024';
   else if (aspectRatio === '1:1') size = '1024x1024';
@@ -200,7 +200,7 @@ const HTML_UI = `<!DOCTYPE html>
   .modal-textarea{width:100%;background:rgba(0,0,0,0.5);border:1px solid var(--border);border-radius:10px;color:#fff;font-size:0.92rem;line-height:1.5;padding:11px;min-height:165px;outline:none;margin:10px 0}
   .chip-grid{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--border);margin-bottom:11px}
   .chip{background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:9px;padding:6px 8px;display:inline-flex;align-items:center;gap:4px;font-size:0.74rem}
-  .chip select{background:transparent;border:none;color:#fff;font-size:0.74rem;font-weight:600;outline:none;max-width:165px}
+  .chip select{background:transparent;border:none;color:#fff;font-size:0.74rem;font-weight:600;outline:none;max-width:175px}
   .chip select option{background:#0f172a}
   .pro-panel{background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35);border-radius:12px;padding:10px;margin-bottom:11px;display:block}
   .pro-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:0.78rem}
@@ -230,11 +230,11 @@ const HTML_UI = `<!DOCTYPE html>
 <div id="alertBox" class="alert"><span id="alertText"></span><b onclick="this.parentElement.style.display='none'" style="cursor:pointer;">✕</b></div>
 
 <div id="apiDrawer" class="media-card" style="display:none;">
-  <div style="font-size:0.74rem;color:#c4b5fd;font-weight:700;margin-bottom:4px;">1. Replicate API Token (For Video Models)</div>
+  <div style="font-size:0.74rem;color:#c4b5fd;font-weight:700;margin-bottom:4px;">1. Replicate API Token (Video Models)</div>
   <input type="password" id="apiKey" class="token-in" placeholder="Paste r8_... Replicate token">
-  <div style="font-size:0.74rem;color:#6ee7b7;font-weight:700;margin-bottom:4px;">2. ChatGPT / OpenAI API Key (For Image AI Only)</div>
+  <div style="font-size:0.74rem;color:#6ee7b7;font-weight:700;margin-bottom:4px;">2. ChatGPT / OpenAI API Key (Image AI Only)</div>
   <input type="password" id="openaiKey" class="token-in" placeholder="Paste sk-... OpenAI ChatGPT API key">
-  <button onclick="saveKey()" style="width:100%;background:#10b981;color:#fff;border:none;border-radius:9px;padding:9px;font-weight:700;margin-bottom:9px;cursor:pointer;">Save Both API Keys</button>
+  <button onclick="saveKey()" style="width:100%;background:#10b981;color:#fff;border:none;border-radius:9px;padding:9px;font-weight:700;margin-bottom:9px;cursor:pointer;">Save API Keys</button>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;">
     <span>Replicate Bal: <b id="walletDisplay" style="color:#34d399;">$0.00</b></span>
     <div>
@@ -597,4 +597,7 @@ function pollJob(id) {
   }, 2500);
 }
 async function cancelJob() { if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' }); }
-function saveHist(title, url, type) { const h = JSON.parse(localStorage.getItem
+function saveHist(title, url, type) { const h = JSON.parse(localStorage.getItem('ize_hist') || '[]'); h.unshift({ title: title, url: url, type: type, date: new Date().toLocaleString() }); localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 30))); }
+function renderHist() {
+  const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
+  document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) { return '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' + (x.type === 'image' ? '<img src="' + x.url +
