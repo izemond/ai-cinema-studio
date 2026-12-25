@@ -3,12 +3,12 @@ const app = express();
 app.use(express.json({ limit: '50mb' }));
 
 const jobs = {};
-const repHost = [104,116,116,112,115,58,47,47,97,112,105,46,114,101,112,108,105,99,97,116,101,46,99,111,109].map(c => String.fromCharCode(c)).join('');
-const oaiHost = [104,116,116,112,115,58,47,47,97,112,105,46,111,112,101,110,97,105,46,99,111,109].map(c => String.fromCharCode(c)).join('');
-const billUrl = [104,116,116,112,115,58,47,47,114,101,112,108,105,99,97,116,101,46,99,111,109,47,97,99,99,111,117,110,116,47,98,105,108,108,105,110,103].map(c => String.fromCharCode(c)).join('');
+const repHost = 'https://replicate.com';
+const oaiHost = 'https://openai.com';
+const billUrl = 'https://replicate.com';
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
-  if (!openaiKey) throw new Error('Weka kwanza ChatGPT / OpenAI API Key (sk-...) kwenye mipangilio ya juu!');
+  if (!openaiKey) throw new Error('Weka kwanza ChatGPT API Key (sk-...)!');
   const mdl = modelName || 'gpt-image-1';
   let size = aspectRatio === '16:9' ? '1536x1024' : (aspectRatio === '1:1' ? '1024x1024' : '1024x1536');
   if (mdl === 'dall-e-3') size = aspectRatio === '16:9' ? '1792x1024' : (aspectRatio === '1:1' ? '1024x1024' : '1024x1792');
@@ -20,7 +20,7 @@ async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
     body: JSON.stringify(body)
   });
   const data = await res.json();
-  if (!res.ok) throw new Error('ChatGPT API Error: ' + ((data.error && data.error.message) || JSON.stringify(data)));
+  if (!res.ok) throw new Error('ChatGPT Error: ' + ((data.error && data.error.message) || JSON.stringify(data)));
   const item = data.data[0];
   return item.b64_json ? 'data:image/png;base64,' + item.b64_json : item.url;
 }
@@ -32,12 +32,7 @@ async function callReplicate(model, input, apiKey, job) {
     body: JSON.stringify({ input })
   });
   let pred = await res.json();
-  if (!res.ok) {
-    const errMsg = pred.detail || pred.title || JSON.stringify(pred);
-    if (res.status === 401) throw new Error('Invalid Replicate Token (401).');
-    if (res.status === 402) throw new Error('Insufficient Replicate Credit (402). Lower budget or top up.');
-    throw new Error('Replicate Error (' + res.status + '): ' + errMsg);
-  }
+  if (!res.ok) throw new Error('Replicate (' + res.status + '): ' + (pred.detail || pred.title || JSON.stringify(pred)));
   while (pred.status !== 'succeeded' && pred.status !== 'failed' && pred.status !== 'canceled') {
     if (job && job.cancelled) throw new Error('Stopped by user.');
     await new Promise(r => setTimeout(r, 3500));
@@ -55,30 +50,29 @@ function localAnalyzeStory(story, episodeCount) {
   const freq = {};
   matches.forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
   const roles = [
-    { key: /mafia|crime lord|mzee|boss|villain/i, name: 'Mafia Boss', visual: 'Wealthy crime boss in a dark tailored suit inside a surveillance room' },
-    { key: /police|polisi|tactical|officer|askari/i, name: 'Tactical Police', visual: 'Armed tactical police unit on a city rooftop at night' },
+    { key: /mafia|crime lord|mzee|boss|villain/i, name: 'Mafia Boss', visual: 'Wealthy crime boss in dark suit inside surveillance room' },
+    { key: /police|polisi|tactical|officer|askari/i, name: 'Tactical Police', visual: 'Armed tactical police unit on city rooftop at night' },
     { key: /woman|girl|msichana|lady/i, name: 'Lead Woman', visual: 'Striking young woman in cinematic streetwear' }
   ];
   const characters = [];
   Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 3).forEach(name => {
-    characters.push({ name, visual: 'Cinematic portrait of ' + name + ', 8k film still, 35mm lens: ' + story.slice(0, 140) });
+    characters.push({ name, visual: 'Cinematic portrait of ' + name + ', 8k film still: ' + story.slice(0, 130) });
   });
   roles.forEach(rk => {
     if (characters.length < 4 && rk.key.test(story) && !characters.some(c => c.name.toLowerCase() === rk.name.toLowerCase())) {
       characters.push({ name: rk.name, visual: rk.visual });
     }
   });
-  if (!characters.length) characters.push({ name: 'Main Hero', visual: 'Cinematic hero portrait: ' + story.slice(0, 150) });
-
+  if (!characters.length) characters.push({ name: 'Main Hero', visual: 'Cinematic hero portrait: ' + story.slice(0, 140) });
   const sents = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 8);
   const cams = ['handheld tracking shot', 'wide cinematic shot', 'low angle hero shot', 'FPV action sweep', 'close-up shot'];
   const episodes = [];
   for (let i = 0; i < count; i++) {
     let chunk = sents.length >= count
       ? sents.slice(Math.floor((i * sents.length) / count), Math.max(Math.floor((i * sents.length) / count) + 1, Math.floor(((i + 1) * sents.length) / count))).join('. ')
-      : (['Opening scene: ', 'Confrontation: ', 'High-stakes action stunt: ', 'Turning point: '][i % 4]) + (sents[i % Math.max(1, sents.length)] || story);
+      : (['Opening scene: ', 'Confrontation: ', 'High-stakes stunt: ', 'Turning point: '][i % 4]) + (sents[i % Math.max(1, sents.length)] || story);
     const found = characters.find(c => new RegExp('\\b' + c.name + '\\b', 'i').test(chunk)) || characters[0];
-    episodes.push({ character: found.name, scene: chunk + '. Live-action cinema, ' + cams[i % cams.length] + ', realistic foley sound, 24fps.' });
+    episodes.push({ character: found.name, scene: chunk + '. Live-action cinema, ' + cams[i % cams.length] + ', realistic sound, 24fps.' });
   }
   return { characters, episodes };
 }
@@ -101,8 +95,8 @@ app.post('/api/start-job', async (req, res) => {
       const sheet = Array.isArray(characterSheet) ? characterSheet : [];
       let fallbackImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
       if (!fallbackImg && autoImage) {
-        job.stepText = 'ChatGPT AI creating Reference Image...'; job.progress = 12;
-        fallbackImg = await callOpenAIImage('Cinematic 8k movie still frame: ' + (idea || prompt), aspectRatio, openaiKey, 'gpt-image-1');
+        job.stepText = 'ChatGPT creating Ref Image...'; job.progress = 12;
+        fallbackImg = await callOpenAIImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, openaiKey, 'gpt-image-1');
         job.autoImgUrl = fallbackImg;
       }
       const buildInput = (txt, img) => {
@@ -363,24 +357,15 @@ function refreshKeyUI() {
   const k = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
   const kIn = document.getElementById('apiKey'), kBadge = document.getElementById('repSavedBadge');
   const oIn = document.getElementById('openaiKey'), oBadge = document.getElementById('oaiSavedBadge');
-  if (k) { kIn.value = k; kIn.style.display = 'none'; kBadge.style.display = 'flex'; }
-  else { kIn.style.display = 'block'; kBadge.style.display = 'none'; }
-  if (ok) { oIn.value = ok; oIn.style.display = 'none'; oBadge.style.display = 'flex'; }
-  else { oIn.style.display = 'block'; oBadge.style.display = 'none'; }
+  if (k) { kIn.value = k; kIn.style.display = 'none'; kBadge.style.display = 'flex'; } else { kIn.style.display = 'block'; kBadge.style.display = 'none'; }
+  if (ok) { oIn.value = ok; oIn.style.display = 'none'; oBadge.style.display = 'flex'; } else { oIn.style.display = 'block'; oBadge.style.display = 'none'; }
 }
 function editKey(which) {
-  if (which === 'rep') {
-    document.getElementById('apiKey').value = '';
-    document.getElementById('apiKey').style.display = 'block';
-    document.getElementById('repSavedBadge').style.display = 'none';
-  } else {
-    document.getElementById('openaiKey').value = '';
-    document.getElementById('openaiKey').style.display = 'block';
-    document.getElementById('oaiSavedBadge').style.display = 'none';
-  }
+  if (which === 'rep') { document.getElementById('apiKey').value = ''; document.getElementById('apiKey').style.display = 'block'; document.getElementById('repSavedBadge').style.display = 'none'; }
+  else { document.getElementById('openaiKey').value = ''; document.getElementById('openaiKey').style.display = 'block'; document.getElementById('oaiSavedBadge').style.display = 'none'; }
 }
 function showErr(m) { document.getElementById('alertText').innerText = m; document.getElementById('alertBox').style.display = 'flex'; }
-function showToast(m) { const t = document.getElementById('toastBox'); t.innerText = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3500); }
+function showToast(m) { const t = document.getElementById('toastBox'); t.innerText = m; t.style.display = 'block'; setTimeout(function() { t.style.display = 'none'; }, 3500); }
 function toggleEl(id) { const e = document.getElementById(id); e.style.display = e.style.display === 'none' ? 'block' : 'none'; }
 function toggleHistory() {
   const h = document.getElementById('historyView'), s = document.getElementById('studioView'), show = h.style.display === 'none';
@@ -389,7 +374,7 @@ function toggleHistory() {
 }
 function setMode(m) {
   mode = m;
-  ['tPro','tAuto','tSingle','tImg'].forEach(id => document.getElementById(id).className = 'tab');
+  ['tPro','tAuto','tSingle','tImg'].forEach(function(id) { document.getElementById(id).className = 'tab'; });
   document.getElementById(m === 'pro' ? 'tPro' : m === 'auto' ? 'tAuto' : m === 'manual' ? 'tSingle' : 'tImg').className = m === 'pro' ? 'tab pro-active' : (m === 'image' ? 'tab gpt-active' : 'tab active');
   document.getElementById('proPanel').style.display = m === 'pro' ? 'block' : 'none';
   document.getElementById('sheetSection').style.display = (m === 'pro' || m === 'auto') ? 'block' : 'none';
@@ -408,10 +393,10 @@ async function analyzeStoryPlan() {
   const epCount = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   const btn = document.getElementById('btnSheet'); btn.disabled = true; btn.innerText = 'Reading Story (FREE)...';
   try {
-    const r = await fetch('/api/analyze-story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ story, episodeCount: epCount }) });
+    const r = await fetch('/api/analyze-story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ story: story, episodeCount: epCount }) });
     const d = await r.json();
-    characterSheet = (d.characters || []).map(c => ({ name: c.name, visual: c.visual, img: null }));
-    plannedEpisodes = (d.episodes || []).map(ep => ({ character: ep.character || '', scene: ep.scene || '' }));
+    characterSheet = (d.characters || []).map(function(c) { return { name: c.name, visual: c.visual, img: null }; });
+    plannedEpisodes = (d.episodes || []).map(function(ep) { return { character: ep.character || '', scene: ep.scene || '' }; });
     renderSheet(); renderPlan();
   } catch (e) { showErr(e.message); }
   btn.disabled = false;
@@ -421,12 +406,12 @@ function renderPlan() {
   const box = document.getElementById('planBox'), list = document.getElementById('planList');
   if (!plannedEpisodes.length) { box.style.display = 'none'; return; }
   box.style.display = 'block'; list.innerHTML = '';
-  plannedEpisodes.forEach((ep, idx) => {
+  plannedEpisodes.forEach(function(ep, idx) {
     const row = document.createElement('div'); row.className = 'ep-row-card';
     const sum = document.createElement('div'); sum.className = 'ep-summary';
     sum.innerHTML = '<div class="ep-summary-title">Episode ' + (idx + 1) + ' • Lead: ' + (ep.character || 'Auto') + '</div><div class="ep-summary-snippet">' + ep.scene + '</div>';
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'prev-btn'; btn.innerText = 'Preview / Edit';
-    btn.onclick = () => openEpModal(idx);
+    btn.onclick = function() { openEpModal(idx); };
     row.appendChild(sum); row.appendChild(btn); list.appendChild(row);
   });
 }
@@ -436,7 +421,7 @@ function openEpModal(idx) {
   document.getElementById('modalTitle').innerText = 'Episode ' + (idx + 1) + ' — Preview & Edit';
   document.getElementById('modalTextarea').value = ep.scene;
   const sel = document.getElementById('modalCharSelect'); sel.innerHTML = '';
-  characterSheet.forEach(c => {
+  characterSheet.forEach(function(c) {
     const opt = document.createElement('option'); opt.value = c.name; opt.text = c.name;
     if (ep.character === c.name) opt.selected = true;
     sel.appendChild(opt);
@@ -454,7 +439,7 @@ function saveEpModal() {
 }
 function renderSheet() {
   const grid = document.getElementById('sheetGrid'); grid.innerHTML = '';
-  characterSheet.forEach((c, idx) => {
+  characterSheet.forEach(function(c, idx) {
     const card = document.createElement('div'); card.className = 'char-card';
     const head = document.createElement('div'); head.className = 'char-head';
     head.innerHTML = '<span>' + (idx + 1) + '. ' + c.name + '</span>' + (c.img ? '<span style="color:#34d399;">Ready</span>' : '');
@@ -464,11 +449,11 @@ function renderSheet() {
     const acts = document.createElement('div'); acts.className = 'char-actions';
     const upLbl = document.createElement('label'); upLbl.className = 'mini-btn'; upLbl.innerText = 'Upload (Free)';
     const upIn = document.createElement('input'); upIn.type = 'file'; upIn.accept = 'image/*'; upIn.style.display = 'none';
-    upIn.onchange = ev => uploadCharImg(idx, ev);
+    upIn.onchange = function(ev) { uploadCharImg(idx, ev); };
     upLbl.appendChild(upIn);
     const aiBtn = document.createElement('button'); aiBtn.type = 'button'; aiBtn.className = 'mini-btn';
     aiBtn.style.cssText = 'background:rgba(16,185,129,0.25);border-color:#10b981;color:#a7f3d0;'; aiBtn.innerText = 'ChatGPT Img';
-    aiBtn.onclick = () => generateCharImg(idx, aiBtn);
+    aiBtn.onclick = function() { generateCharImg(idx, aiBtn); };
     acts.appendChild(upLbl); acts.appendChild(aiBtn); card.appendChild(head); card.appendChild(prev); card.appendChild(acts); grid.appendChild(card);
   });
   calcCost();
@@ -476,9 +461,9 @@ function renderSheet() {
 function uploadCharImg(idx, e) {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = ev => {
+  r.onload = function(ev) {
     const im = new Image();
-    im.onload = () => {
+    im.onload = function() {
       const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
       if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
       c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
@@ -497,7 +482,7 @@ async function generateCharImg(idx, btn) {
   btn.disabled = true; btn.innerText = 'ChatGPT...';
   try {
     const prompt = 'Ultra-realistic 8k movie character portrait of ' + characterSheet[idx].name + ': ' + characterSheet[idx].visual + ', cinematic lighting, 35mm lens';
-    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-image-1', prompt, aspectRatio: document.getElementById('aspectRatio').value, openaiKey }) });
+    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-image-1', prompt: prompt, aspectRatio: document.getElementById('aspectRatio').value, openaiKey: openaiKey }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error);
     characterSheet[idx].img = d.url;
     saveHist(characterSheet[idx].name + ' (ChatGPT)', d.url, 'image', prompt);
@@ -558,16 +543,16 @@ function calcCost() {
     allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor(myBud / singleUsd)));
     const actualUsd = allowedProScenes * singleUsd;
     strip.innerHTML = 'Replicate Video (1 Ep: <b>$' + singleUsd.toFixed(2) + '</b>) | Full Movie: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>Replicate Cost for <b>First ' + allowedProScenes + ' Episodes</b>: <b>$' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
-    return { singleUsd };
+    return { singleUsd: singleUsd };
   }
   const sc = mode === 'auto' ? parseInt(sSel.value) : 1, tot = singleUsd * sc;
   strip.innerHTML = 'Replicate Video (' + sc + ' Ep): <b>$' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
-  return { singleUsd };
+  return { singleUsd: singleUsd };
 }
 function loadImg(e) {
   const f = e.target.files[0]; if (!f) return; const r = new FileReader();
-  r.onload = ev => {
-    const im = new Image(); im.onload = () => {
+  r.onload = function(ev) {
+    const im = new Image(); im.onload = function() {
       const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
       if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
       c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
@@ -586,36 +571,88 @@ async function startGen() {
   if (!text) return showErr('Write your story or image prompt first!');
   if (mode === 'image' && !openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza ChatGPT API Key (sk-...)!'); }
   if (mode !== 'image' && !apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza Replicate API Token (r8_...)!'); }
-  if (mode !== 'image' && !refImg && !characterSheet.some(c => !!c.img) && autoImgOn && !openaiKey) {
+  if (mode !== 'image' && !refImg && !characterSheet.some(function(c) { return !!c.img; }) && autoImgOn && !openaiKey) {
     document.getElementById('apiDrawer').style.display = 'block';
     return showErr('Weka ChatGPT API Key (sk-...) kwa ajili ya Auto-Image, au zima ChatGPT Auto-Img!');
   }
-  
-h.unshift({ title, url, type, prompt: prompt || '', date: new Date().toLocaleDateString() });
-localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 40)));
+  const btn = document.getElementById('btnGen'); btn.disabled = true; document.getElementById('resultsArea').innerHTML = '';
+  if (mode === 'image') {
+    document.getElementById('progCard').style.display = 'block'; document.getElementById('progStep').innerText = 'ChatGPT Generating Image...';
+    document.getElementById('barFill').style.width = '50%'; document.getElementById('progPct').innerText = '50%';
+    try {
+      const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, openaiKey: openaiKey }) });
+      const d = await r.json(); if (!r.ok) throw new Error(d.error);
+      document.getElementById('barFill').style.width = '100%'; document.getElementById('progPct').innerText = '100%'; document.getElementById('progStep').innerText = 'ChatGPT Image Ready!';
+      const div = document.createElement('div'); div.className = 'media-card';
+      const im = document.createElement('img'); im.src = d.url; im.className = 'out-img';
+      const ub = document.createElement('button'); ub.className = 'act-btn'; ub.style.background = '#8b5cf6'; ub.innerText = 'Use in Video';
+      ub.onclick = function() { useGeneratedImage(d.url); };
+      const dl = document.createElement('a'); dl.href = d.url; dl.download = 'IZE_ChatGPT.png'; dl.target = '_blank'; dl.className = 'act-btn'; dl.innerText = 'Download Image';
+      div.appendChild(im); div.appendChild(ub); div.appendChild(dl);
+      document.getElementById('resultsArea').appendChild(div);
+      saveHist('ChatGPT Image', d.url, 'image', text);
+    } catch (e) { showErr(e.message); }
+    btn.disabled = false; return;
+  }
+  const cost = calcCost();
+  const count = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
+  document.getElementById('progCard').style.display = 'block'; t0 = Date.now(); clearInterval(clkT);
+  clkT = setInterval(function() { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
+  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count: count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet: characterSheet, plannedEpisodes: plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey: apiKey, openaiKey: openaiKey, singleUsd: cost.singleUsd }) });
+  const d = await r.json(); jobId = d.jobId; pollJob(jobId);
+}
+function pollJob(id) {
+  clearInterval(pollT); let shown = 0, imgShown = false;
+  pollT = setInterval(async function() {
+    const r = await fetch('/api/job/' + id); if (!r.ok) { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; return; }
+    const j = await r.json();
+    document.getElementById('barFill').style.width = j.progress + '%';
+    document.getElementById('progPct').innerText = j.progress + '%';
+    document.getElementById('progStep').innerText = j.stepText;
+    if (j.autoImgUrl && !imgShown) { imgShown = true; const div = document.createElement('div'); div.className = 'media-card'; div.innerHTML = '<b style="color:#38bdf8;font-size:0.84rem;">ChatGPT Auto Ref Image</b><img src="' + j.autoImgUrl + '" class="out-img" style="margin-top:6px;">'; document.getElementById('resultsArea').appendChild(div); saveHist('ChatGPT Ref', j.autoImgUrl, 'image', document.getElementById('mainPrompt').value.trim()); }
+    while (shown < j.videos.length) {
+      const v = j.videos[shown], div = document.createElement('div'); div.className = 'media-card';
+      div.innerHTML = '<b style="color:#c4b5fd;font-size:0.86rem;">' + v.title + '</b><p style="font-size:0.75rem;color:var(--muted);">' + v.desc + '</p><video src="' + v.url + '" controls playsinline></video><a href="' + v.url + '" download target="_blank" class="act-btn">Download MP4</a>';
+      document.getElementById('resultsArea').appendChild(div); saveHist(v.title, v.url, 'video', v.desc);
+      let cur = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
+      if (cur > 0) { localStorage.setItem('rep_wallet_usd', Math.max(0, cur - v.cost).toFixed(2)); updateWallet(); }
+      shown++;
+    }
+    if (j.status === 'completed' || j.status === 'failed') { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; if (j.status === 'failed') showErr(j.error); }
+  }, 2500);
+}
+async function cancelJob() { if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' }); }
+function saveHist(title, url, type, prompt) {
+  const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
+  h.unshift({ title: title, url: url, type: type, prompt: prompt || '', date: new Date().toLocaleDateString() });
+  localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 40)));
 }
 function copyHistPrompt(idx) {
-const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
-if (h[idx] && navigator.clipboard) { navigator.clipboard.writeText(h[idx].prompt).catch(() => {}); showToast('Prompt copied!'); }
+  const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
+  if (h[idx] && navigator.clipboard) { navigator.clipboard.writeText(h[idx].prompt).catch(function() {}); showToast('Prompt copied!'); }
 }
 function renderHist() {
-const view = document.getElementById('historyView'), h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
-if (!h.length) { view.innerHTML = 'No history yet.'; return; }
-view.innerHTML = 'Gallery & Prompts (' + h.length + ')Clear All';
-const grid = document.getElementById('flowGrid');
-h.forEach((x, idx) => {
-const card = document.createElement('div'); card.className = 'flow-card';
-if (x.type === 'image') { const im = document.createElement('img'); im.src = x.url; im.className = 'flow-media'; im.onerror = () => { im.style.display='none'; }; card.appendChild(im); }
-else { const vid = document.createElement('video'); vid.src = x.url; vid.className = 'flow-media'; vid.controls = true; vid.playsInline = true; card.appendChild(vid); }
-const body = document.createElement('div'); body.className = 'flow-body';
-body.innerHTML = '' + x.title + '' + x.date + '' + (x.prompt || 'No prompt saved') + '';
-const acts = document.createElement('div'); acts.className = 'flow-actions';
-const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'flow-btn'; cp.innerText = 'Copy Prompt';
-cp.onclick = () => copyHistPrompt(idx);
-const dl = document.createElement('a'); dl.href = x.url; dl.download = 'IZE_media'; dl.target = '_blank'; dl.className = 'flow-btn'; dl.innerText = 'Save';
-acts.appendChild(cp); acts.appendChild(dl); body.appendChild(acts); card.appendChild(body); grid.appendChild(card);
-});
+  const view = document.getElementById('historyView'), h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
+  if (!h.length) { view.innerHTML = '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>'; return; }
+  view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><strong style="font-size:0.95rem;color:#c4b5fd;">Gallery &amp; Prompts (' + h.length + ')</strong><button onclick="localStorage.removeItem(\'ize_hist\');renderHist();" style="background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#fca5a5;padding:4px 9px;border-radius:8px;font-size:0.72rem;">Clear All</button></div><div class="flow-grid" id="flowGrid"></div>';
+  const grid = document.getElementById('flowGrid');
+  h.forEach(function(x, idx) {
+    const card = document.createElement('div'); card.className = 'flow-card';
+    if (x.type === 'image') { const im = document.createElement('img'); im.src = x.url; im.className = 'flow-media'; im.onerror = function() { im.style.display='none'; }; card.appendChild(im); }
+    else { const vid = document.createElement('video'); vid.src = x.url; vid.className = 'flow-media'; vid.controls = true; vid.playsInline = true; card.appendChild(vid); }
+    const body = document.createElement('div'); body.className = 'flow-body';
+    body.innerHTML = '<div class="flow-tag"><span>' + x.title + '</span><span>' + x.date + '</span></div><div class="flow-prompt">' + (x.prompt || 'No prompt saved') + '</div>';
+    const acts = document.createElement('div'); acts.className = 'flow-actions';
+    const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'flow-btn'; cp.innerText = 'Copy Prompt';
+    cp.onclick = function() { copyHistPrompt(idx); };
+    const dl = document.createElement('a'); dl.href = x.url; dl.download = 'IZE_media'; dl.target = '_blank'; dl.className = 'flow-btn'; dl.innerText = 'Save';
+    acts.appendChild(cp); acts.appendChild(dl); body.appendChild(acts); card.appendChild(body); grid.appendChild(card);
+  });
 }
+</script>
+</body>
+</html>`;
 
-`;app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('IZE Cinema Studio PRO + ChatGPT Image API & Flow History is live on port 3000'));
+app.get('/', (req, res) => res.send(HTML_UI));
+app.listen(3000, () => console.log('IZE Cinema Studio PRO is live on port 3000'));
+
