@@ -48,13 +48,23 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, camMove, lensLight, apiKey, singleUsd } = req.body;
-  jobs[jobId] = { id: jobId, status: 'running', progress: 8, stepText: 'Initializing...', videos: [], error: null, cancelled: false };
+  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, camMove, lensLight, apiKey, singleUsd } = req.body;
+  jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
 
   (async () => {
     const job = jobs[jobId];
     try {
+      let activeRefImg = imageBase64 || null;
+
+      if (!activeRefImg && autoImage) {
+        job.stepText = 'Auto-generating Character & Scene Reference Image...';
+        job.progress = 10;
+        const imgPrompt = 'Cinematic movie still frame, hyper-realistic 8k film photography: ' + (idea || prompt);
+        activeRefImg = await callReplicate('black-forest-labs/flux-1.1-pro', { prompt: imgPrompt, aspect_ratio: aspectRatio, output_format: 'jpg' }, apiKey, job);
+        job.autoImgUrl = activeRefImg;
+      }
+
       const buildPrompt = (txt) => {
         let f = txt;
         if (camMove) f += ', camera: ' + camMove;
@@ -69,35 +79,35 @@ app.post('/api/start-job', async (req, res) => {
         const inp = { prompt: p, aspect_ratio: aspectRatio, duration: d };
         if (resolution && !model.includes('minimax')) inp.resolution = resolution;
         if (model.includes('seedance') || model.includes('kling') || model.includes('veo')) inp.generate_audio = !!enableAudio;
-        if (imageBase64) {
-          if (model.includes('minimax')) inp.first_frame_image = imageBase64;
-          else if (model.includes('seedance') || model.includes('veo')) inp.image = imageBase64;
-          else inp.start_image = imageBase64;
+        if (activeRefImg) {
+          if (model.includes('minimax')) inp.first_frame_image = activeRefImg;
+          else if (model.includes('seedance') || model.includes('veo')) inp.image = activeRefImg;
+          else inp.start_image = activeRefImg;
         }
         return inp;
       };
 
       if (mode === 'manual') {
         job.stepText = 'Rendering cinematic shot...';
-        job.progress = 20;
+        job.progress = 30;
         const url = await callReplicate(model, buildInput(buildPrompt(prompt)), apiKey, job);
         job.videos.push({ title: 'Generated Shot', desc: prompt, url, cost: singleUsd });
       } else {
         const sceneNum = parseInt(count) || 3;
-        job.stepText = 'AI Director scripting ' + sceneNum + ' scenes...';
-        job.progress = 12;
+        job.stepText = 'AI Director scripting ' + sceneNum + ' episodes...';
+        job.progress = 18;
         const llmPrompt = 'You are a film director. Break this story into ' + sceneNum + ' sequential visual scenes in English with camera and sound cues. Return ONLY a raw JSON array of strings. Story: ' + idea;
-        const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 1500 }, apiKey, job);
+        const raw = await callReplicate('meta/meta-llama-3-70b-instruct', { prompt: llmPrompt, max_tokens: 1800 }, apiKey, job);
         const joined = Array.isArray(raw) ? raw.join('') : raw;
         const cleaned = joined.replace(/```json|```/g, '').trim();
         const scenes = JSON.parse(cleaned);
 
         for (let i = 0; i < scenes.length; i++) {
           if (job.cancelled) break;
-          job.stepText = 'Rendering Scene ' + (i + 1) + ' of ' + scenes.length + '...';
-          job.progress = Math.round(18 + ((i / scenes.length) * 78));
+          job.stepText = 'Rendering Episode ' + (i + 1) + ' of ' + scenes.length + '...';
+          job.progress = Math.round(25 + ((i / scenes.length) * 72));
           const url = await callReplicate(model, buildInput(buildPrompt(scenes[i])), apiKey, job);
-          job.videos.push({ title: 'Episode/Scene ' + (i + 1) + ' / ' + scenes.length, desc: scenes[i], url, cost: singleUsd });
+          job.videos.push({ title: 'Episode ' + (i + 1) + ' / ' + scenes.length, desc: scenes[i], url, cost: singleUsd });
         }
       }
       job.progress = 100;
@@ -122,27 +132,6 @@ app.post('/api/job/:id/cancel', (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/merge', async (req, res) => {
-  try {
-    const { urls } = req.body;
-    const ts = Date.now();
-    const listFile = path.join(__dirname, 'outputs/list_' + ts + '.txt');
-    const outFile = 'merged_' + ts + '.mp4';
-    let txt = '';
-    for (let i = 0; i < urls.length; i++) {
-      const vr = await fetch(urls[i]);
-      const p = path.join(__dirname, 'outputs/part_' + ts + '_' + i + '.mp4');
-      fs.writeFileSync(p, Buffer.from(await vr.arrayBuffer()));
-      txt += "file '" + p + "'\n";
-    }
-    fs.writeFileSync(listFile, txt);
-    exec('ffmpeg -f concat -safe 0 -i "' + listFile + '" -c copy "' + path.join(__dirname, 'outputs', outFile) + '"', (err) => {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json({ mergedUrl: '/outputs/' + outFile });
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
 const HTML_UI = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -165,12 +154,12 @@ const HTML_UI = `<!DOCTYPE html>
   textarea { width:100%; background:transparent; border:none; color:#fff; font-size:0.94rem; min-height:85px; resize:none; outline:none; margin-bottom:8px; }
   .chip-grid { display:flex; flex-wrap:wrap; gap:6px; padding-top:10px; border-top:1px solid var(--border); margin-bottom:11px; }
   .chip { background:rgba(255,255,255,0.06); border:1px solid var(--border); border-radius:9px; padding:6px 8px; display:inline-flex; align-items:center; gap:4px; font-size:0.74rem; }
-  .chip select, .chip input { background:transparent; border:none; color:#fff; font-size:0.74rem; font-weight:600; outline:none; max-width:135px; }
+  .chip select, .chip input { background:transparent; border:none; color:#fff; font-size:0.74rem; font-weight:600; outline:none; max-width:165px; }
   .chip select option { background:#0f172a; }
-  .pro-panel { background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:10px; margin-bottom:11px; display:none; }
+  .pro-panel { background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35); border-radius:12px; padding:10px; margin-bottom:11px; display:block; }
   .pro-row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; font-size:0.78rem; }
-  .pro-input { background:rgba(0,0,0,0.5); border:1px solid rgba(245,158,11,0.4); color:#fcd34d; padding:6px 8px; border-radius:8px; width:95px; font-weight:700; }
-  .cost-strip { background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:8px 10px; font-size:0.76rem; color:#6ee7b7; margin-bottom:11px; line-height:1.4; }
+  .pro-input { background:rgba(0,0,0,0.5); border:1px solid rgba(245,158,11,0.4); color:#fcd34d; padding:6px 8px; border-radius:8px; font-weight:700; }
+  .cost-strip { background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:9px 11px; font-size:0.77rem; color:#6ee7b7; margin-bottom:11px; line-height:1.45; }
   .gen-btn { width:100%; background:linear-gradient(135deg,#8b5cf6,#6366f1); color:#fff; border:none; padding:12px; border-radius:12px; font-size:0.92rem; font-weight:700; cursor:pointer; }
   .gen-btn:disabled { opacity:0.5; }
   .alert { background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.5); color:#fca5a5; border-radius:12px; padding:10px; margin-bottom:12px; font-size:0.8rem; display:none; justify-content:space-between; }
@@ -223,19 +212,23 @@ const HTML_UI = `<!DOCTYPE html>
       <img id="imgThumb" style="width:52px;height:52px;border-radius:9px;object-fit:cover;display:none;" onclick="clearImg()">
     </div>
 
-    <div id="proPanel" class="pro-panel" style="display:block;">
+    <div id="proPanel" class="pro-panel">
       <div class="pro-row">
-        <span>Target Movie Length:</span>
-        <select id="movieLen" class="pro-input" style="width:125px;" onchange="calcCost()">
-          <option value="6">30 Sec (6 clips)</option>
-          <option value="12" selected>1 Min (12 clips)</option>
-          <option value="24">2 Mins (24 clips)</option>
-          <option value="60">5 Mins (60 clips)</option>
+        <span>Movie Episodes:</span>
+        <select id="movieLen" class="pro-input" style="width:185px;" onchange="userEditedBudget=false; calcCost()">
+          <option value="3">3 Episodes</option>
+          <option value="6" selected>6 Episodes (30s)</option>
+          <option value="12">12 Episodes (1 Min)</option>
+          <option value="24">24 Episodes (2 Mins)</option>
+          <option value="60">60 Episodes (5 Mins)</option>
         </select>
       </div>
       <div class="pro-row" style="margin-bottom:0;">
-        <span>My Max Budget ($ USD):</span>
-        <input type="number" id="userBudget" class="pro-input" value="2.00" step="0.5" min="0.2" oninput="calcCost()">
+        <span>My Budget ($ USD):</span>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <input type="number" id="userBudget" class="pro-input" style="width:85px;" value="2.00" step="0.1" min="0.1" oninput="userEditedBudget=true; calcCost()">
+          <button type="button" onclick="userEditedBudget=false; calcCost()" style="background:#f59e0b;color:#000;border:none;border-radius:7px;padding:6px 8px;font-size:0.72rem;font-weight:800;cursor:pointer;">Auto</button>
+        </div>
       </div>
     </div>
 
@@ -274,9 +267,12 @@ const HTML_UI = `<!DOCTYPE html>
       </div>
       <div class="chip" id="sceneChip" style="display:none;">
         <select id="sceneCount" onchange="calcCost()">
-          <option value="3">3 Scenes</option>
-          <option value="4">4 Scenes</option>
-          <option value="5">5 Scenes</option>
+          <option value="2">2 Episodes</option>
+          <option value="3" selected>3 Episodes</option>
+          <option value="4">4 Episodes</option>
+          <option value="5">5 Episodes</option>
+          <option value="8">8 Episodes</option>
+          <option value="10">10 Episodes</option>
         </select>
       </div>
       <div class="chip">
@@ -300,8 +296,9 @@ const HTML_UI = `<!DOCTYPE html>
           <option value="14mm ultra-wide lens">14mm Wide</option>
         </select>
       </div>
+      <div class="chip" id="autoImgChip" onclick="toggleAutoImg()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Auto-Img: ON ($0.04)</div>
       <label class="chip" style="cursor:pointer;">
-        <span id="imgLbl">+ Ref Image</span>
+        <span id="imgLbl">+ Upload Img</span>
         <input type="file" accept="image/*" style="display:none;" onchange="loadImg(event)">
       </label>
       <div class="chip" id="audioChip" onclick="toggleAudio()" style="cursor:pointer;border-color:#10b981;color:#6ee7b7;">Audio: ON</div>
@@ -348,7 +345,7 @@ const HTML_UI = `<!DOCTYPE html>
 
 <script>
 const TZS = 2650;
-let mode = 'pro', audioOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 2;
+let mode = 'pro', audioOn = true, autoImgOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 2, userEditedBudget = false;
 
 window.onload = function() {
   const k = localStorage.getItem('rep_api_key');
@@ -405,6 +402,15 @@ function onModelChange() {
   calcCost();
 }
 
+function toggleAutoImg() {
+  autoImgOn = !autoImgOn;
+  const c = document.getElementById('autoImgChip');
+  c.innerText = autoImgOn ? 'Auto-Img: ON ($0.04)' : 'Auto-Img: OFF';
+  c.style.borderColor = autoImgOn ? '#10b981' : 'rgba(255,255,255,0.1)';
+  c.style.color = autoImgOn ? '#6ee7b7' : '#94a3b8';
+  calcCost();
+}
+
 function toggleAudio() {
   audioOn = !audioOn;
   const c = document.getElementById('audioChip');
@@ -439,7 +445,7 @@ function calcCost() {
   if (mode === 'image') {
     const s = document.getElementById('imgModel');
     const c = parseFloat(s.options[s.selectedIndex].getAttribute('data-icost'));
-    strip.innerHTML = 'Image Cost: <b>$' + c + ' (~TZS ' + Math.round(c * TZS) + ')</b>';
+    strip.innerHTML = 'Image Cost: <b>$' + c + ' (~TZS ' + Math.round(c * TZS).toLocaleString() + ')</b>';
     return { singleUsd: c };
   }
   const s = document.getElementById('modelSelect');
@@ -447,21 +453,41 @@ function calcCost() {
   const dur = parseInt(document.getElementById('duration').value);
   const mult = document.getElementById('resolution').value === '1080p' ? 1.5 : 1;
   const singleUsd = rate * dur * mult;
+  const imgFee = (!refImg && autoImgOn) ? 0.04 : 0;
+
+  const mSel = document.getElementById('movieLen');
+  const mLabels = { '3': '3 Eps', '6': '6 Eps (30s)', '12': '12 Eps (1m)', '24': '24 Eps (2m)', '60': '60 Eps (5m)' };
+  for (let i = 0; i < mSel.options.length; i++) {
+    const opt = mSel.options[i];
+    const n = parseInt(opt.value);
+    const usd = (singleUsd * n + imgFee).toFixed(2);
+    opt.text = mLabels[opt.value] + ' — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')';
+  }
+
+  const sSel = document.getElementById('sceneCount');
+  for (let i = 0; i < sSel.options.length; i++) {
+    const opt = sSel.options[i];
+    const n = parseInt(opt.value);
+    const usd = (singleUsd * n + imgFee).toFixed(2);
+    opt.text = n + ' Episodes — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')';
+  }
 
   if (mode === 'pro') {
-    const totalClips = parseInt(document.getElementById('movieLen').value);
-    const fullMovieUsd = singleUsd * totalClips;
-    const myBud = parseFloat(document.getElementById('userBudget').value) || singleUsd;
-    allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor(myBud / singleUsd)));
-    const actualUsd = allowedProScenes * singleUsd;
-    strip.innerHTML = 'Full Movie (' + totalClips + ' clips): <b>$' + fullMovieUsd.toFixed(2) + ' (TZS ' + Math.round(fullMovieUsd * TZS).toLocaleString() + ')</b><br>' +
-      'Your Budget ($' + myBud.toFixed(2) + ') will generate: <b>First ' + allowedProScenes + ' Episodes ($' + actualUsd.toFixed(2) + ')</b>';
-    return { singleUsd };
+    const totalClips = parseInt(mSel.value);
+    const fullMovieUsd = (singleUsd * totalClips) + imgFee;
+    const budInput = document.getElementById('userBudget');
+    if (!userEditedBudget) budInput.value = fullMovieUsd.toFixed(2);
+    const myBud = parseFloat(budInput.value) || fullMovieUsd;
+    allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor((myBud - imgFee) / singleUsd)));
+    const actualUsd = (allowedProScenes * singleUsd) + imgFee;
+    strip.innerHTML = 'Auto-Image: <b>$' + imgFee.toFixed(2) + '</b> + 1 Ep: <b>$' + singleUsd.toFixed(2) + '</b> | Full Movie: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>' +
+      'Total Cost for <b>First ' + allowedProScenes + ' Episodes</b>: <b>$' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
+    return { singleUsd: singleUsd };
   }
-  const sc = mode === 'auto' ? parseInt(document.getElementById('sceneCount').value) : 1;
-  const tot = singleUsd * sc;
-  strip.innerHTML = 'Est. Cost: <b>$' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
-  return { singleUsd };
+  const sc = mode === 'auto' ? parseInt(sSel.value) : 1;
+  const tot = (singleUsd * sc) + imgFee;
+  strip.innerHTML = 'Auto-Image: <b>$' + imgFee.toFixed(2) + '</b> + ' + sc + ' Ep(s) | <b>Total Cost: $' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
+  return { singleUsd: singleUsd };
 }
 
 function loadImg(e) {
@@ -483,7 +509,8 @@ function loadImg(e) {
       const th = document.getElementById('imgThumb');
       th.src = refImg;
       th.style.display = 'block';
-      document.getElementById('imgLbl').innerText = 'Image Ready';
+      document.getElementById('imgLbl').innerText = 'Uploaded';
+      calcCost();
     };
     im.src = ev.target.result;
   };
@@ -493,7 +520,8 @@ function loadImg(e) {
 function clearImg() {
   refImg = null;
   document.getElementById('imgThumb').style.display = 'none';
-  document.getElementById('imgLbl').innerText = '+ Ref Image';
+  document.getElementById('imgLbl').innerText = '+ Upload Img';
+  calcCost();
 }
 
 function useGeneratedImage(url) {
@@ -503,6 +531,7 @@ function useGeneratedImage(url) {
   th.style.display = 'block';
   document.getElementById('imgLbl').innerText = 'AI Ref Ready';
   setMode('pro');
+  calcCost();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -586,6 +615,7 @@ async function startGen() {
       duration: document.getElementById('duration').value,
       enableAudio: audioOn,
       imageBase64: refImg,
+      autoImage: autoImgOn,
       camMove: document.getElementById('camMove').value,
       lensLight: document.getElementById('lensLight').value,
       apiKey: apiKey,
@@ -599,7 +629,7 @@ async function startGen() {
 
 function pollJob(id) {
   clearInterval(pollT);
-  let shown = 0;
+  let shown = 0, imgShown = false;
   pollT = setInterval(async function() {
     const r = await fetch('/api/job/' + id);
     if (!r.ok) {
@@ -613,6 +643,15 @@ function pollJob(id) {
     document.getElementById('progPct').innerText = j.progress + '%';
     document.getElementById('progStep').innerText = j.stepText;
 
+    if (j.autoImgUrl && !imgShown) {
+      imgShown = true;
+      const div = document.createElement('div');
+      div.className = 'media-card';
+      div.innerHTML = '<b style="color:#38bdf8;font-size:0.84rem;">Auto-Generated Reference Image</b><img src="' + j.autoImgUrl + '" class="out-img" style="margin-top:6px;">';
+      document.getElementById('resultsArea').appendChild(div);
+      saveHist('Auto Ref Image', j.autoImgUrl, 'image');
+    }
+
     while (shown < j.videos.length) {
       const v = j.videos[shown];
       const div = document.createElement('div');
@@ -622,11 +661,6 @@ function pollJob(id) {
         '<a href="' + v.url + '" download="IZE_vid.mp4" target="_blank" class="act-btn">Download MP4</a>';
       document.getElementById('resultsArea').appendChild(div);
       saveHist(v.title, v.url, 'video');
-      let cur = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
-      if (cur > 0) {
-        localStorage.setItem('rep_wallet_usd', Math.max(0, cur - v.cost).toFixed(2));
-        updateWallet();
-      }
       shown++;
     }
     if (j.status === 'completed' || j.status === 'failed') {
@@ -638,16 +672,12 @@ function pollJob(id) {
   }, 2500);
 }
 
-async function cancelJob() {
-  if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' });
-}
-
+async function cancelJob() { if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' }); }
 function saveHist(title, url, type) {
   const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
   h.unshift({ title: title, url: url, type: type, date: new Date().toLocaleString() });
   localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 30)));
 }
-
 function renderHist() {
   const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
   document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) {
