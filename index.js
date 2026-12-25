@@ -68,8 +68,14 @@ app.post('/api/start-job', async (req, res) => {
       };
 
       const buildInput = (p) => {
-        const inp = { prompt: p, aspect_ratio: aspectRatio, duration: parseInt(duration) };
-        if (resolution) inp.resolution = resolution;
+        let d = parseInt(duration) || 5;
+        if (model.includes('veo')) {
+          d = d <= 4 ? 4 : (d <= 6 ? 6 : 8);
+        } else if (model.includes('kling') || model.includes('seedance')) {
+          d = d <= 5 ? 5 : 10;
+        }
+        const inp = { prompt: p, aspect_ratio: aspectRatio, duration: d };
+        if (resolution && !model.includes('minimax')) inp.resolution = resolution;
         if (model.includes('seedance') || model.includes('kling') || model.includes('veo')) inp.generate_audio = !!enableAudio;
         if (imageBase64) {
           if (model.includes('minimax')) inp.first_frame_image = imageBase64;
@@ -167,7 +173,7 @@ const HTML_UI = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>AI Cinema Studio Pro</title>
+<title>IZE Cinema Studio</title>
 <style>
   :root {
     --bg: #07090e;
@@ -190,11 +196,12 @@ const HTML_UI = `<!DOCTYPE html>
     min-height: 100vh;
   }
   .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.12rem; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
   .brand-icon {
-    width: 34px; height: 34px; border-radius: 10px;
-    background: linear-gradient(135deg, #8b5cf6, #ec4899);
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #8b5cf6, #06b6d4);
     display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 0.85rem; letter-spacing: 0.05em; color: #fff;
     box-shadow: 0 4px 15px var(--accent-glow);
   }
   .pill-btn {
@@ -288,10 +295,8 @@ const HTML_UI = `<!DOCTYPE html>
 
 <div class="header">
   <div class="brand">
-    <div class="brand-icon">
-      <svg style="width:18px;height:18px;color:#fff;" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-    </div>
-    <span>AI Cinema Studio</span>
+    <div class="brand-icon">IZE</div>
+    <span>IZE Cinema Studio</span>
   </div>
   <div style="display:flex; gap:6px; align-items:center;">
     <button class="pill-btn" onclick="toggleDrawer('apiDrawer')">
@@ -305,7 +310,6 @@ const HTML_UI = `<!DOCTYPE html>
   </div>
 </div>
 
-<!-- Warning & Error Report Banner -->
 <div id="alertBanner" class="alert-banner">
   <svg style="width:18px;height:18px;margin-top:2px;" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
   <div style="flex:1;">
@@ -359,10 +363,10 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="chip">
         <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
         <select id="modelSelect" onchange="handleModelChange()">
-          <option value="bytedance/seedance-2.0" data-rate="0.08">Seedance 2.0 ($0.08/s)</option>
+          <option value="google/veo-3.1" data-rate="0.15">Google Veo 3.1 ($0.15/s)</option>
           <option value="kwaivgi/kling-v3" data-rate="0.12">Kling 3.0 ($0.12/s)</option>
           <option value="kwaivgi/kling-v2.6" data-rate="0.10">Kling 2.6 Pro ($0.10/s)</option>
-          <option value="google/veo-3.1" data-rate="0.15">Google Veo 3.1 ($0.15/s)</option>
+          <option value="bytedance/seedance-2.0" data-rate="0.08">Seedance 2.0 ($0.08/s)</option>
           <option value="minimax/video-01" data-rate="0.06">MiniMax 01 ($0.06/s)</option>
           <option value="wan-video/wan-2.1-t2v-720p" data-rate="0.04">Wan 2.1 ($0.04/s)</option>
           <option value="luma/ray-2-720p" data-rate="0.09">Luma Ray 2 ($0.09/s)</option>
@@ -385,16 +389,19 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="chip">
         <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
         <select id="resolution" onchange="calculateCost()">
-          <option value="480p">480p Fast</option>
           <option value="720p" selected>720p HD</option>
           <option value="1080p">1080p Full HD</option>
+          <option value="480p">480p Fast</option>
         </select>
       </div>
 
       <div class="chip">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         <select id="duration" onchange="calculateCost()">
-          <option value="5">5s</option>
+          <option value="4">4s (Veo)</option>
+          <option value="5" selected>5s</option>
+          <option value="6">6s (Veo)</option>
+          <option value="8">8s (Veo)</option>
           <option value="10">10s</option>
         </select>
       </div>
@@ -502,8 +509,8 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
 
     <div class="cost-strip">
-      <span id="costEstText">Est. Cost: $1.21 (~TZS 3,207)</span>
-      <span style="font-size:0.72rem; opacity:0.85;">Full HD Ref & Alert System ON</span>
+      <span id="costEstText">Est. Cost: $2.26 (~TZS 5,989)</span>
+      <span style="font-size:0.72rem; opacity:0.85;">IZE Smart Duration & Alerts ON</span>
     </div>
 
     <button id="btnGenerate" class="gen-btn" onclick="startGeneration()">
@@ -608,13 +615,18 @@ function getSelectedModel() {
 function handleModelChange() {
   const val = document.getElementById('modelSelect').value;
   document.getElementById('customModelRow').style.display = val === 'CUSTOM' ? 'block' : 'none';
+  if (val.includes('veo')) {
+    const durSel = document.getElementById('duration');
+    if (durSel.value === '5') durSel.value = '6';
+    if (durSel.value === '10') durSel.value = '8';
+  }
   calculateCost();
 }
 
 async function saveAndLoadModels() {
   const key = document.getElementById('apiKey').value.trim();
   if (!key) return showAlert('Warning: Empty Token', 'Please enter your Replicate API Token starting with r8_.', true);
-  if (!key.startsWith('r8_')) showAlert('Warning: Unusual Token Format', 'Replicate tokens usually start with "r8_". Double-check if you get an authentication error.', true);
+  if (!key.startsWith('r8_')) showAlert('Warning: Unusual Token Format', 'Replicate tokens usually start with "r8_".', true);
   else hideAlert();
 
   localStorage.setItem('rep_api_key', key);
@@ -642,9 +654,7 @@ async function fetchLiveModels() {
         '<option value="' + m.full_name + '" data-rate="0.08">' + m.full_name + '</option>'
       ).join('');
     }
-  } catch (e) {
-    showAlert('Server Warning', 'Could not reach local server to load live models.', true);
-  }
+  } catch (e) {}
 }
 
 function setBudget() {
@@ -741,11 +751,6 @@ async function startGeneration() {
   if (!model) return showAlert('No Model Selected', 'Please select a video model or enter a valid custom model ID.', true);
 
   const cost = calculateCost();
-  const loggedBal = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
-  if (loggedBal > 0 && cost.totalUsd > loggedBal) {
-    showAlert('Low Balance Warning', 'Estimated cost ($' + cost.totalUsd.toFixed(2) + ') exceeds your logged balance ($' + loggedBal.toFixed(2) + '). Generation will still attempt to run if you have funds on Replicate.', true);
-  }
-
   document.getElementById('btnGenerate').disabled = true;
   document.getElementById('resultsArea').innerHTML = '';
   document.getElementById('progressCard').style.display = 'block';
@@ -782,7 +787,7 @@ async function startGeneration() {
     pollJob(activeJobId);
   } catch (err) {
     document.getElementById('btnGenerate').disabled = false;
-    showAlert('Connection Failed', 'Could not connect to local server. Ensure Termux is running.', false);
+    showAlert('Connection Failed', 'Could not reach server. Please check your internet connection.', false);
   }
 }
 
@@ -883,7 +888,7 @@ function addVideoCard(title, desc, url, prepend) {
   div.innerHTML = '<div style="font-weight:700; font-size:0.9rem; color:#c4b5fd; margin-bottom:4px;">' + title + '</div>' +
     '<div style="font-size:0.78rem; color:var(--muted); margin-bottom:8px;">' + desc + '</div>' +
     '<video src="' + url + '" controls playsinline></video>' +
-    '<a href="' + url + '" download="cinema_' + Date.now() + '.mp4" target="_blank" class="dl-btn">Download MP4</a>';
+    '<a href="' + url + '" download="IZE_' + Date.now() + '.mp4" target="_blank" class="dl-btn">Download MP4</a>';
   const area = document.getElementById('resultsArea');
   if (prepend) area.prepend(div); else area.appendChild(div);
 }
@@ -915,4 +920,4 @@ function renderHistory() {
 </html>`;
 
 app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('AI Cinema Studio Pro (Modern UI + Alerts) is live on port 3000'));
+app.listen(3000, () => console.log('IZE Cinema Studio is live on port 3000'));
