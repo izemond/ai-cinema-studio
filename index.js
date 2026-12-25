@@ -331,7 +331,7 @@ function toggleHistory() {
 }
 function setMode(m) {
   mode = m;
-  ['tPro','tAuto','tSingle','tImg'].forEach(id => document.getElementById(id).className = 'tab');
+  ['tPro','tAuto','tSingle','tImg'].forEach(function(id) { document.getElementById(id).className = 'tab'; });
   document.getElementById(m === 'pro' ? 'tPro' : m === 'auto' ? 'tAuto' : m === 'manual' ? 'tSingle' : 'tImg').className = m === 'pro' ? 'tab pro-active' : 'tab active';
   document.getElementById('proPanel').style.display = m === 'pro' ? 'block' : 'none';
   document.getElementById('sheetSection').style.display = (m === 'pro' || m === 'auto') ? 'block' : 'none';
@@ -348,10 +348,10 @@ async function analyzeStoryPlan() {
   const epCount = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   const btn = document.getElementById('btnSheet'); btn.disabled = true; btn.innerText = 'Reading Story (FREE)...';
   try {
-    const r = await fetch('/api/analyze-story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ story, episodeCount: epCount }) });
+    const r = await fetch('/api/analyze-story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ story: story, episodeCount: epCount }) });
     const d = await r.json();
-    characterSheet = (d.characters || []).map(c => ({ name: c.name, visual: c.visual, img: null }));
-    plannedEpisodes = (d.episodes || []).map(ep => ({ character: ep.character || '', scene: ep.scene || '' }));
+    characterSheet = (d.characters || []).map(function(c) { return { name: c.name, visual: c.visual, img: null }; });
+    plannedEpisodes = (d.episodes || []).map(function(ep) { return { character: ep.character || '', scene: ep.scene || '' }; });
     renderSheet(); renderPlan();
   } catch (e) { showErr(e.message); }
   btn.disabled = false;
@@ -361,12 +361,12 @@ function renderPlan() {
   const box = document.getElementById('planBox'), list = document.getElementById('planList');
   if (!plannedEpisodes.length) { box.style.display = 'none'; return; }
   box.style.display = 'block'; list.innerHTML = '';
-  plannedEpisodes.forEach((ep, idx) => {
+  plannedEpisodes.forEach(function(ep, idx) {
     const row = document.createElement('div'); row.className = 'ep-row-card';
     const sum = document.createElement('div'); sum.className = 'ep-summary';
     sum.innerHTML = '<div class="ep-summary-title">Episode ' + (idx + 1) + ' • Lead: ' + (ep.character || 'Auto') + '</div><div class="ep-summary-snippet">' + ep.scene + '</div>';
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'prev-btn'; btn.innerText = 'Preview / Edit';
-    btn.onclick = () => openEpModal(idx);
+    btn.onclick = function() { openEpModal(idx); };
     row.appendChild(sum); row.appendChild(btn); list.appendChild(row);
   });
 }
@@ -376,7 +376,7 @@ function openEpModal(idx) {
   document.getElementById('modalTitle').innerText = 'Episode ' + (idx + 1) + ' — Preview & Edit';
   document.getElementById('modalTextarea').value = ep.scene;
   const sel = document.getElementById('modalCharSelect'); sel.innerHTML = '';
-  characterSheet.forEach(c => {
+  characterSheet.forEach(function(c) {
     const opt = document.createElement('option'); opt.value = c.name; opt.text = c.name;
     if (ep.character === c.name) opt.selected = true;
     sel.appendChild(opt);
@@ -394,7 +394,7 @@ function saveEpModal() {
 }
 function renderSheet() {
   const grid = document.getElementById('sheetGrid'); grid.innerHTML = '';
-  characterSheet.forEach((c, idx) => {
+  characterSheet.forEach(function(c, idx) {
     const card = document.createElement('div'); card.className = 'char-card';
     const head = document.createElement('div'); head.className = 'char-head';
     head.innerHTML = '<span>' + (idx + 1) + '. ' + c.name + '</span>' + (c.img ? '<span style="color:#34d399;">Ready</span>' : '');
@@ -404,11 +404,11 @@ function renderSheet() {
     const acts = document.createElement('div'); acts.className = 'char-actions';
     const upLbl = document.createElement('label'); upLbl.className = 'mini-btn'; upLbl.innerText = 'Upload (Free)';
     const upIn = document.createElement('input'); upIn.type = 'file'; upIn.accept = 'image/*'; upIn.style.display = 'none';
-    upIn.onchange = ev => uploadCharImg(idx, ev);
+    upIn.onchange = function(ev) { uploadCharImg(idx, ev); };
     upLbl.appendChild(upIn);
     const aiBtn = document.createElement('button'); aiBtn.type = 'button'; aiBtn.className = 'mini-btn';
     aiBtn.style.cssText = 'background:rgba(139,92,246,0.28);border-color:#8b5cf6;'; aiBtn.innerText = 'AI ($0.04)';
-    aiBtn.onclick = () => generateCharImg(idx, aiBtn);
+    aiBtn.onclick = function() { generateCharImg(idx, aiBtn); };
     acts.appendChild(upLbl); acts.appendChild(aiBtn); card.appendChild(head); card.appendChild(prev); card.appendChild(acts); grid.appendChild(card);
   });
   calcCost();
@@ -416,9 +416,9 @@ function renderSheet() {
 function uploadCharImg(idx, e) {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = ev => {
+  r.onload = function(ev) {
     const im = new Image();
-    im.onload = () => {
+    im.onload = function() {
       const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
       if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
       c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
@@ -434,7 +434,7 @@ async function generateCharImg(idx, btn) {
   btn.disabled = true; btn.innerText = 'Drawing...';
   try {
     const prompt = 'Ultra-realistic 8k movie character portrait of ' + characterSheet[idx].name + ': ' + characterSheet[idx].visual + ', cinematic lighting, 35mm lens';
-    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'black-forest-labs/flux-1.1-pro', prompt, aspectRatio: document.getElementById('aspectRatio').value, apiKey }) });
+    const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'black-forest-labs/flux-1.1-pro', prompt: prompt, aspectRatio: document.getElementById('aspectRatio').value, apiKey: apiKey }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error);
     characterSheet[idx].img = d.url; renderSheet();
   } catch (e) { showErr(e.message); btn.disabled = false; btn.innerText = 'AI ($0.04)'; }
@@ -466,7 +466,7 @@ function calcCost() {
   }
   const s = document.getElementById('modelSelect'), rate = parseFloat(s.options[s.selectedIndex].getAttribute('data-rate'));
   const dur = parseInt(document.getElementById('duration').value), mult = document.getElementById('resolution').value === '1080p' ? 1.5 : 1;
-  const singleUsd = rate * dur * mult, imgFee = (!refImg && !characterSheet.some(c => !!c.img) && autoImgOn) ? 0.04 : 0;
+  const singleUsd = rate * dur * mult, imgFee = (!refImg && !characterSheet.some(function(c) { return !!c.img; }) && autoImgOn) ? 0.04 : 0;
   const mSel = document.getElementById('movieLen'), mLabels = { '3': '3 Eps', '6': '6 Eps (30s)', '12': '12 Eps (1m)', '24': '24 Eps (2m)' };
   for (let i = 0; i < mSel.options.length; i++) { const n = parseInt(mSel.options[i].value), usd = (singleUsd * n + imgFee).toFixed(2); mSel.options[i].text = mLabels[mSel.options[i].value] + ' — $' + usd + ' (TZS ' + Math.round(usd * TZS).toLocaleString() + ')'; }
   const sSel = document.getElementById('sceneCount');
@@ -478,16 +478,16 @@ function calcCost() {
     allowedProScenes = Math.max(1, Math.min(totalClips, Math.floor((myBud - imgFee) / singleUsd)));
     const actualUsd = (allowedProScenes * singleUsd) + imgFee;
     strip.innerHTML = 'Ref Img: <b>$' + imgFee.toFixed(2) + '</b> + 1 Ep: <b>$' + singleUsd.toFixed(2) + '</b> | Full: <b>$' + fullMovieUsd.toFixed(2) + '</b><br>Total for <b>First ' + allowedProScenes + ' Episodes</b>: <b>$' + actualUsd.toFixed(2) + ' (TZS ' + Math.round(actualUsd * TZS).toLocaleString() + ')</b>';
-    return { singleUsd };
+    return { singleUsd: singleUsd };
   }
   const sc = mode === 'auto' ? parseInt(sSel.value) : 1, tot = (singleUsd * sc) + imgFee;
   strip.innerHTML = 'Ref Img: <b>$' + imgFee.toFixed(2) + '</b> + ' + sc + ' Ep(s) | <b>Total: $' + tot.toFixed(2) + ' (~TZS ' + Math.round(tot * TZS).toLocaleString() + ')</b>';
-  return { singleUsd };
+  return { singleUsd: singleUsd };
 }
 function loadImg(e) {
   const f = e.target.files[0]; if (!f) return; const r = new FileReader();
-  r.onload = ev => {
-    const im = new Image(); im.onload = () => {
+  r.onload = function(ev) {
+    const im = new Image(); im.onload = function() {
       const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
       if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
       c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
@@ -508,24 +508,28 @@ async function startGen() {
     document.getElementById('progCard').style.display = 'block'; document.getElementById('progStep').innerText = 'Generating Image...';
     document.getElementById('barFill').style.width = '50%'; document.getElementById('progPct').innerText = '50%';
     try {
-      const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, apiKey }) });
+      const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, apiKey: apiKey }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error);
       document.getElementById('barFill').style.width = '100%'; document.getElementById('progPct').innerText = '100%'; document.getElementById('progStep').innerText = 'Ready!';
       const div = document.createElement('div'); div.className = 'media-card';
-      div.innerHTML = '<img src="' + d.url + '" class="out-img"><button class="act-btn" style="background:#8b5cf6;" onclick="useGeneratedImage(\'' + d.url + '\')">Use in Video</button><a href="' + d.url + '" download target="_blank" class="act-btn">Download</a>';
+      const im = document.createElement('img'); im.src = d.url; im.className = 'out-img';
+      const ub = document.createElement('button'); ub.className = 'act-btn'; ub.style.background = '#8b5cf6'; ub.innerText = 'Use in Video';
+      ub.onclick = function() { useGeneratedImage(d.url); };
+      const dl = document.createElement('a'); dl.href = d.url; dl.download = 'IZE.jpg'; dl.target = '_blank'; dl.className = 'act-btn'; dl.innerText = 'Download';
+      div.appendChild(im); div.appendChild(ub); div.appendChild(dl);
       document.getElementById('resultsArea').appendChild(div); saveHist('AI Image', d.url, 'image');
     } catch (e) { showErr(e.message); }
     btn.disabled = false; return;
   }
   const cost = calcCost(), count = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
   document.getElementById('progCard').style.display = 'block'; t0 = Date.now(); clearInterval(clkT);
-  clkT = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
-  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet, plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey, singleUsd: cost.singleUsd }) });
+  clkT = setInterval(function() { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
+  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count: count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet: characterSheet, plannedEpisodes: plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey: apiKey, singleUsd: cost.singleUsd }) });
   const d = await r.json(); jobId = d.jobId; pollJob(jobId);
 }
 function pollJob(id) {
   clearInterval(pollT); let shown = 0, imgShown = false;
-  pollT = setInterval(async () => {
+  pollT = setInterval(async function() {
     const r = await fetch('/api/job/' + id); if (!r.ok) { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; return; }
     const j = await r.json();
     document.getElementById('barFill').style.width = j.progress + '%'; document.getElementById('progPct').innerText = j.progress + '%'; document.getElementById('progStep').innerText = j.stepText;
@@ -539,14 +543,14 @@ function pollJob(id) {
   }, 2500);
 }
 async function cancelJob() { if (jobId) await fetch('/api/job/' + jobId + '/cancel', { method: 'POST' }); }
-function saveHist(title, url, type) { const h = JSON.parse(localStorage.getItem('ize_hist') || '[]'); h.unshift({ title, url, type, date: new Date().toLocaleString() }); localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 30))); }
+function saveHist(title, url, type) { const h = JSON.parse(localStorage.getItem('ize_hist') || '[]'); h.unshift({ title: title, url: url, type: type, date: new Date().toLocaleString() }); localStorage.setItem('ize_hist', JSON.stringify(h.slice(0, 30))); }
 function renderHist() {
   const h = JSON.parse(localStorage.getItem('ize_hist') || '[]');
-  document.getElementById('historyView').innerHTML = h.length ? h.map(x => '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' + (x.type === 'image' ? '<img src="' + x.url + '" class="out-img">' : '<video src="' + x.url + '" controls playsinline></video>') + '<a href="' + x.url + '" download target="_blank" class="act-btn">Download</a></div>').join('') : '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>';
+  document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) { return '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' + (x.type === 'image' ? '<img src="' + x.url + '" class="out-img">' : '<video src="' + x.url + '" controls playsinline></video>') + '<a href="' + x.url + '" download target="_blank" class="act-btn">Download</a></div>'; }).join('') : '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>';
 }
 </script>
 </body>
 </html>`;
 
 app.get('/', (req, res) => res.send(HTML_UI));
-app.listen(3000, () => console.log('IZE Cinema Studio PRO + Preview Modal is live on port 3000'));
+app.listen(3000, () => console.log('IZE Cinema Studio PRO is live on port 3000'));
