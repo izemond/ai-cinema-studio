@@ -145,6 +145,7 @@ app.post('/api/start-job', async (req, res) => {
 
 app.get('/api/job/:id', (req, res) => jobs[req.params.id] ? res.json(jobs[req.params.id]) : res.status(404).json({ error: 'Expired' }));
 app.post('/api/job/:id/cancel', (req, res) => { if (jobs[req.params.id]) jobs[req.params.id].cancelled = true; res.json({ ok: true }); });
+
 const HTML_UI = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -200,7 +201,12 @@ const HTML_UI = `<!DOCTYPE html>
   .media-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px;margin-bottom:11px}
   video,img.out-img{width:100%;border-radius:9px;background:#000;display:block}
   .act-btn{display:block;text-align:center;background:rgba(255,255,255,0.09);color:#fff;padding:9px;border-radius:9px;text-decoration:none;font-size:0.82rem;font-weight:600;margin-top:8px;border:none;width:100%;cursor:pointer}
-  input.token-in{width:100%;background:rgba(0,0,0,0.45);border:1px solid var(--border);color:#fff;padding:9px;border-radius:9px;margin-bottom:7px}
+  .api-row{background:rgba(0,0,0,0.4);border:1px solid var(--border);border-radius:11px;padding:9px;margin-bottom:8px;display:flex;align-items:center;gap:9px}
+  .api-logo{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:900;font-size:0.85rem}
+  .rep-logo{background:#fff;color:#000}
+  .gpt-logo{background:#10a37f;color:#fff}
+  input.token-in{width:100%;background:transparent;border:none;color:#fff;font-size:0.82rem;outline:none}
+  .saved-badge{flex:1;font-size:0.78rem;color:#a7f3d0;font-weight:700;display:none;align-items:center;justify-content:space-between}
   .flow-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .flow-card{background:#111622;border:1px solid rgba(255,255,255,0.12);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
   .flow-media{width:100%;aspect-ratio:9/14;background:#000;object-fit:cover;display:block}
@@ -221,12 +227,27 @@ const HTML_UI = `<!DOCTYPE html>
 </div>
 <div id="alertBox" class="alert"><span id="alertText"></span><b onclick="this.parentElement.style.display='none'" style="cursor:pointer;">✕</b></div>
 <div id="toastBox" class="toast"></div>
+
 <div id="apiDrawer" class="media-card" style="display:none;">
-  <div style="font-size:0.75rem;color:#c4b5fd;font-weight:700;margin-bottom:4px;">1. Replicate API Token (Video Models)</div>
-  <input type="password" id="apiKey" class="token-in" placeholder="Paste r8_... Replicate token">
-  <div style="font-size:0.75rem;color:#6ee7b7;font-weight:700;margin-bottom:4px;">2. ChatGPT / OpenAI API Key (Image Models)</div>
-  <input type="password" id="openaiKey" class="token-in" placeholder="Paste sk-... OpenAI ChatGPT API key">
-  <button onclick="saveKey()" style="width:100%;background:#10b981;color:#fff;border:none;border-radius:9px;padding:9px;font-weight:700;margin-bottom:9px;cursor:pointer;">Save API Keys</button>
+  <div class="api-row">
+    <div class="api-logo rep-logo">R</div>
+    <input type="text" id="apiKey" class="token-in" placeholder="Paste Replicate Key (r8_...)">
+    <div id="repSavedBadge" class="saved-badge">
+      <span>Replicate Connected</span>
+      <button type="button" onclick="editKey('rep')" style="background:#334155;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:0.7rem;">Edit</button>
+    </div>
+  </div>
+  <div class="api-row">
+    <div class="api-logo gpt-logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M22.28 9.82a5.98 5.98 0 0 0-.51-4.91 6.05 6.05 0 0 0-6.51-2.9A6.06 6.06 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07z"/></svg>
+    </div>
+    <input type="text" id="openaiKey" class="token-in" placeholder="Paste ChatGPT OpenAI Key (sk-...)">
+    <div id="oaiSavedBadge" class="saved-badge">
+      <span>ChatGPT Connected</span>
+      <button type="button" onclick="editKey('oai')" style="background:#334155;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:0.7rem;">Edit</button>
+    </div>
+  </div>
+  <button id="btnSaveKeys" onclick="saveKey()" style="width:100%;background:#10b981;color:#fff;border:none;border-radius:9px;padding:9px;font-weight:700;margin-bottom:9px;cursor:pointer;">Save API Keys</button>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;">
     <span>Replicate Bal: <b id="walletDisplay" style="color:#34d399;">$0.00</b></span>
     <div>
@@ -235,6 +256,7 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
   </div>
 </div>
+
 <div id="epModal" class="modal-overlay">
   <div class="modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -252,6 +274,7 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
   </div>
 </div>
+
 <div id="studioView">
   <div class="prompt-box">
     <div class="tabs">
@@ -331,12 +354,31 @@ const HTML_UI = `<!DOCTYPE html>
 const TZS = 2650;
 let mode = 'pro', audioOn = true, autoImgOn = true, refImg = null, jobId = null, pollT = null, clkT = null, t0 = 0, allowedProScenes = 3, userEditedBudget = false, characterSheet = [], plannedEpisodes = [], editingEpIndex = -1;
 window.onload = function() {
+  refreshKeyUI();
   const k = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
-  if (k) document.getElementById('apiKey').value = k;
-  if (ok) document.getElementById('openaiKey').value = ok;
   if (!k || !ok) document.getElementById('apiDrawer').style.display = 'block';
   updateWallet(); calcCost();
 };
+function refreshKeyUI() {
+  const k = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
+  const kIn = document.getElementById('apiKey'), kBadge = document.getElementById('repSavedBadge');
+  const oIn = document.getElementById('openaiKey'), oBadge = document.getElementById('oaiSavedBadge');
+  if (k) { kIn.value = k; kIn.style.display = 'none'; kBadge.style.display = 'flex'; }
+  else { kIn.style.display = 'block'; kBadge.style.display = 'none'; }
+  if (ok) { oIn.value = ok; oIn.style.display = 'none'; oBadge.style.display = 'flex'; }
+  else { oIn.style.display = 'block'; oBadge.style.display = 'none'; }
+}
+function editKey(which) {
+  if (which === 'rep') {
+    document.getElementById('apiKey').value = '';
+    document.getElementById('apiKey').style.display = 'block';
+    document.getElementById('repSavedBadge').style.display = 'none';
+  } else {
+    document.getElementById('openaiKey').value = '';
+    document.getElementById('openaiKey').style.display = 'block';
+    document.getElementById('oaiSavedBadge').style.display = 'none';
+  }
+}
 function showErr(m) { document.getElementById('alertText').innerText = m; document.getElementById('alertBox').style.display = 'flex'; }
 function showToast(m) { const t = document.getElementById('toastBox'); t.innerText = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3500); }
 function toggleEl(id) { const e = document.getElementById(id); e.style.display = e.style.display === 'none' ? 'block' : 'none'; }
@@ -450,7 +492,7 @@ function uploadCharImg(idx, e) {
   r.readAsDataURL(f);
 }
 async function generateCharImg(idx, btn) {
-  const openaiKey = document.getElementById('openaiKey').value.trim();
+  const openaiKey = localStorage.getItem('oai_api_key') || document.getElementById('openaiKey').value.trim();
   if (!openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza ChatGPT API Key (sk-...)!'); }
   btn.disabled = true; btn.innerText = 'ChatGPT...';
   try {
@@ -483,6 +525,7 @@ function saveKey() {
   if (k) localStorage.setItem('rep_api_key', k);
   if (ok) localStorage.setItem('oai_api_key', ok);
   if (!k && !ok) return showErr('Enter at least one API key!');
+  refreshKeyUI();
   document.getElementById('apiDrawer').style.display = 'none';
   showToast('API Keys Saved!');
 }
@@ -537,7 +580,9 @@ function clearImg() { refImg = null; document.getElementById('imgThumb').style.d
 function useGeneratedImage(url) { refImg = url; const th = document.getElementById('imgThumb'); th.src = url; th.style.display = 'block'; document.getElementById('imgLbl').innerText = 'ChatGPT Ref Ready'; setMode('pro'); calcCost(); }
 async function startGen() {
   document.getElementById('alertBox').style.display = 'none';
-  const apiKey = document.getElementById('apiKey').value.trim(), openaiKey = document.getElementById('openaiKey').value.trim(), text = document.getElementById('mainPrompt').value.trim();
+  const apiKey = localStorage.getItem('rep_api_key') || document.getElementById('apiKey').value.trim();
+  const openaiKey = localStorage.getItem('oai_api_key') || document.getElementById('openaiKey').value.trim();
+  const text = document.getElementById('mainPrompt').value.trim();
   if (!text) return showErr('Write your story or image prompt first!');
   if (mode === 'image' && !openaiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza ChatGPT API Key (sk-...)!'); }
   if (mode !== 'image' && !apiKey) { document.getElementById('apiDrawer').style.display = 'block'; return showErr('Weka kwanza Replicate API Token (r8_...)!'); }
@@ -552,27 +597,4 @@ async function startGen() {
     try {
       const r = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: document.getElementById('imgModel').value, prompt: text, aspectRatio: document.getElementById('imgAspect').value, openaiKey }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error);
-      document.getElementById('barFill').style.width = '100%'; document.getElementById('progPct').innerText = '100%'; document.getElementById('progStep').innerText = 'ChatGPT Image Ready!';
-      const div = document.createElement('div'); div.className = 'media-card';
-      const im = document.createElement('img'); im.src = d.url; im.className = 'out-img';
-      const ub = document.createElement('button'); ub.className = 'act-btn'; ub.style.background = '#8b5cf6'; ub.innerText = 'Use in Video';
-      ub.onclick = () => useGeneratedImage(d.url);
-      const dl = document.createElement('a'); dl.href = d.url; dl.download = 'IZE_ChatGPT.png'; dl.target = '_blank'; dl.className = 'act-btn'; dl.innerText = 'Download Image';
-      div.appendChild(im); div.appendChild(ub); div.appendChild(dl);
-      document.getElementById('resultsArea').appendChild(div);
-      saveHist('ChatGPT Image', d.url, 'image', text);
-    } catch (e) { showErr(e.message); }
-    btn.disabled = false; return;
-  }
-  const cost = calcCost(), count = mode === 'pro' ? allowedProScenes : document.getElementById('sceneCount').value;
-  document.getElementById('progCard').style.display = 'block'; t0 = Date.now(); clearInterval(clkT);
-  clkT = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); document.getElementById('timerTxt').innerText = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }, 1000);
-  const r = await fetch('/api/start-job', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode === 'pro' ? 'auto' : mode, model: document.getElementById('modelSelect').value, prompt: text, idea: text, count, aspectRatio: document.getElementById('aspectRatio').value, resolution: document.getElementById('resolution').value, duration: document.getElementById('duration').value, enableAudio: audioOn, imageBase64: refImg, autoImage: autoImgOn, characterSheet, plannedEpisodes, camMove: document.getElementById('camMove').value, lensLight: document.getElementById('lensLight').value, apiKey, openaiKey, singleUsd: cost.singleUsd }) });
-  const d = await r.json(); jobId = d.jobId; pollJob(jobId);
-}
-function pollJob(id) {
-  clearInterval(pollT); let shown = 0, imgShown = false;
-  pollT = setInterval(async () => {
-    const r = await fetch('/api/job/' + id); if (!r.ok) { clearInterval(pollT); clearInterval(clkT); document.getElementById('btnGen').disabled = false; return; }
-    const j = await r.json();
-    document.getElementById('barFill').style.width = j.progress + '%'; document.getElementBy
+      document.getElementById('bar
