@@ -21,7 +21,7 @@ async function callReplicate(model, input, apiKey, job) {
   if (!res.ok) {
     const errMsg = pred.detail || pred.title || JSON.stringify(pred);
     if (res.status === 401) throw new Error('Invalid API Token (401).');
-    if (res.status === 402) throw new Error('Insufficient Replicate Credit (402). Please top up your Replicate balance to generate media.');
+    if (res.status === 402) throw new Error('Insufficient Replicate Credit (402). Lower your budget or top up Replicate.');
     if (res.status === 422) throw new Error('Model Rejected Input (422): ' + errMsg);
     throw new Error('Replicate Error (' + res.status + '): ' + errMsg);
   }
@@ -288,7 +288,7 @@ const HTML_UI = `<!DOCTYPE html>
     </div>
 
     <div style="display:flex;gap:8px;">
-      <textarea id="mainPrompt" class="main-in" placeholder="Write your story here, then tap 'Read Story & Open Sheet (FREE)' below..."></textarea>
+      <textarea id="mainPrompt" class="main-in" placeholder="Write your story here, then tap 'Read Story & Open Sheet — FREE' below..."></textarea>
       <img id="imgThumb" style="width:52px;height:52px;border-radius:9px;object-fit:cover;display:none;" onclick="clearImg()">
     </div>
 
@@ -320,7 +320,7 @@ const HTML_UI = `<!DOCTYPE html>
       <div class="pro-row" style="margin-bottom:0;">
         <span>My Budget (\$ USD):</span>
         <div style="display:flex;gap:5px;align-items:center;">
-          <input type="number" id="userBudget" class="pro-input" style="width:85px;" value="2.00" step="0.1" min="0.1" oninput="userEditedBudget=true; calcCost()">
+          <input type="number" id="userBudget" class="pro-input" style="width:85px;" value="1.00" step="0.1" min="0.1" oninput="userEditedBudget=true; calcCost()">
           <button type="button" onclick="userEditedBudget=false; calcCost()" style="background:#f59e0b;color:#000;border:none;border-radius:7px;padding:6px 8px;font-size:0.72rem;font-weight:800;cursor:pointer;">Auto</button>
         </div>
       </div>
@@ -946,4 +946,12 @@ function renderHist() {
   document.getElementById('historyView').innerHTML = h.length ? h.map(function(x) {
     return '<div class="media-card"><b style="color:#38bdf8;font-size:0.84rem;">' + x.title + '</b><div style="font-size:0.7rem;color:var(--muted);margin-bottom:6px;">' + x.date + '</div>' +
       (x.type === 'image' ? '<img src="' + x.url + '" class="out-img">' : '<video src="' + x.url + '" controls playsinline></video>') +
-      '<a href="' + x.url + '"
+      '<a href="' + x.url + '" download target="_blank" class="act-btn">Download</a></div>';
+  }).join('') : '<div class="media-card" style="text-align:center;color:var(--muted);">No history yet.</div>';
+}
+</script>
+</body>
+</html>`;
+
+app.get('/', (req, res) => res.send(HTML_UI));
+app.listen(3000, () => console.log('IZE Cinema Studio PRO + Free Story Engine is live on port 3000'));
