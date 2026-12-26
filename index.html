@@ -35,7 +35,7 @@
 <div class="hdr">
   <div class="brand"><div class="ico">IZE</div><span>IZE Cinema</span></div>
   <div>
-    <button class="pill" id="btnApi">API Keys</button>
+    <button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button>
     <button class="pill" id="btnHist">History</button>
   </div>
 </div>
@@ -57,7 +57,14 @@
     <input type="text" id="oaiKey" placeholder="Paste ChatGPT Key (sk-...) Optional" style="flex:1">
     <span id="oaiOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span>
   </div>
-  <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;">Save API Keys</button>
+  <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;margin-bottom:10px;">Save API Keys</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:#94a3b8;border-top:1px solid #334155;padding-top:9px;">
+    <span>Bal: <b id="balFull" style="color:#34d399;">$0.00</b></span>
+    <div>
+      <a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a>
+      <button id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;">Sync $</button>
+    </div>
+  </div>
 </div>
 
 <div id="studio">
@@ -92,7 +99,7 @@
       <div class="chip" id="audChip">Audio: ON</div>
     </div>
     <div id="imgChips" class="chips" style="display:none;">
-      <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini 2.0 Flash — FREE ($0.00)</option><option value="openai">ChatGPT GPT-Image-1 ($0.04)</option></select></div>
+      <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini / Flux — FREE ($0.00)</option><option value="openai">ChatGPT GPT-Image-1 ($0.04)</option></select></div>
       <div class="chip"><select id="imgAr"><option value="9:16">9:16 Portrait</option><option value="16:9">16:9 Landscape</option><option value="1:1">1:1 Square</option></select></div>
     </div>
     <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;"></div>
@@ -107,6 +114,18 @@
 let mode='pro', autoImg=true, audio=true, sheet=[], eps=[], pollT=null;
 const $ = id => document.getElementById(id);
 const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
+
+function updateBal() {
+  const b = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
+  $('bal').innerText = '$' + b.toFixed(2);
+  $('balFull').innerText = '$' + b.toFixed(2) + ' (TZS ' + Math.round(b * 2650).toLocaleString() + ')';
+}
+updateBal();
+
+$('btnSyncBal').onclick = () => {
+  const v = prompt('Weka salio lako la sasa la Replicate USD (mfano 1.50):');
+  if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateBal(); }
+};
 
 function syncKeys() {
   const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
@@ -137,7 +156,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   $('vidChips').style.display = mode==='image'?'none':'flex';
   $('imgChips').style.display = mode==='image'?'flex':'none';
   $('btnGen').className = mode==='image'?'gen tab gem':'gen';
-  $('btnGen').innerText = mode==='image'?'Generate Free Image (Gemini)':'Generate Video';
+  $('btnGen').innerText = mode==='image'?'Generate Free Image':'Generate Video';
   calc();
 });
 
@@ -147,8 +166,8 @@ $('audChip').onclick = () => { audio=!audio; $('audChip').innerText='Audio: '+(a
 function calc() {
   if (mode==='image') {
     const isGem = $('imgProvider').value==='gemini';
-    $('costTxt').innerText = isGem ? 'Gemini 2.0 Image: FREE ($0.00 / TZS 0)' : 'ChatGPT Image: $0.04 (~TZS 106)';
-    $('btnGen').innerText = isGem ? 'Generate Free Image (Gemini)' : 'Generate Image (ChatGPT)';
+    $('costTxt').innerText = isGem ? 'Free Image Mode: $0.00 (TZS 0)' : 'ChatGPT Image: $0.04 (~TZS 106)';
+    $('btnGen').innerText = isGem ? 'Generate Free Image' : 'Generate Image (ChatGPT)';
     return isGem ? 0 : 0.04;
   }
   const r = parseFloat($('model').selectedOptions[0].dataset.r), d = parseInt($('dur').value), s = r*d;
@@ -165,16 +184,15 @@ $('btnSheet').onclick = async () => {
   const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount:$('epLen').value }) });
   const d = await r.json(); sheet = d.characters||[]; eps = d.episodes||[];
   $('btnSheet').innerText = 'Read Story & Open Sheet — FREE ('+sheet.length+')';
-  $('sheetGrid').innerHTML = sheet.map((c,i) => `<div class="card"><b>${c.name}</b><br><button class="pill" style="margin-top:6px;width:100%;background:#1d4ed8;" onclick="genChar(${i})">Gemini Free Portrait</button>${c.img?`<img src="${c.img}" class="out">`:''}</div>`).join('');
+  $('sheetGrid').innerHTML = sheet.map((c,i) => `<div class="card"><b>${c.name}</b><br><button class="pill" style="margin-top:6px;width:100%;background:#1d4ed8;" onclick="genChar(${i})">Free Portrait</button>${c.img?`<img src="${c.img}" class="out">`:''}</div>`).join('');
   $('planList').innerHTML = eps.map((e,i) => `<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Ep ${i+1} (${e.character}):</b> ${e.scene}</div>`).join('');
 };
 
 window.genChar = async i => {
-  const gk = localStorage.getItem('gem_api_key'), ok = localStorage.getItem('oai_api_key');
-  if (!gk && !ok) return err('Weka kwanza Gemini Free Key (AIza...) kwenye API Keys!');
-  const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:gk?'gemini':'openai', prompt:sheet[i].visual, aspectRatio:$('ar').value, geminiKey:gk, openaiKey:ok }) });
+  const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
+  const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:'gemini', prompt:sheet[i].visual, aspectRatio:$('ar').value, geminiKey:gk, apiKey:rk, openaiKey:ok }) });
   const d = await r.json(); if (!r.ok) return err(d.error);
-  sheet[i].img = d.url; saveH(sheet[i].name + ' (Free)', d.url, 'image', sheet[i].visual);
+  sheet[i].img = d.url; saveH(sheet[i].name + ' (Portrait)', d.url, 'image', sheet[i].visual);
   $('btnSheet').click();
 };
 
@@ -184,14 +202,12 @@ $('btnGen').onclick = async () => {
   const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
   if (mode==='image') {
     const prov = $('imgProvider').value;
-    if (prov==='gemini' && !gk) return err('Weka Gemini Free API Key (AIza...) kwanza!');
-    if (prov==='openai' && !ok) return err('Weka ChatGPT API Key (sk-...) kwanza!');
-    $('progBox').style.display='block'; $('progTxt').innerText = prov==='gemini' ? 'Gemini Generating FREE Image...' : 'ChatGPT Generating Image...'; $('pct').innerText='50%';
-    const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:prov, prompt:text, aspectRatio:$('imgAr').value, geminiKey:gk, openaiKey:ok }) });
+    $('progBox').style.display='block'; $('progTxt').innerText = 'Generating Image...'; $('pct').innerText='50%';
+    const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:prov, prompt:text, aspectRatio:$('imgAr').value, geminiKey:gk, openaiKey:ok, apiKey:rk }) });
     const d = await r.json(); $('progBox').style.display='none';
     if (!r.ok) return err(d.error);
-    $('out').innerHTML = `<div class="box"><img src="${d.url}" class="out"><a href="${d.url}" download="IZE_Free.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Image</a></div>`;
-    saveH(prov==='gemini'?'Gemini Free Image':'ChatGPT Image', d.url, 'image', text); return;
+    $('out').innerHTML = `<div class="box"><img src="${d.url}" class="out"><a href="${d.url}" download="IZE_Img.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Image</a></div>`;
+    saveH('Generated Image', d.url, 'image', text); return;
   }
   if (!rk) return err('Weka Replicate API Key (r8_...) kwa ajili ya Video!');
   const s = calc(), count = mode==='pro' ? Math.max(1, Math.min(parseInt($('epLen').value), Math.floor(parseFloat($('budget').value||1)/s))) : 3;
@@ -202,8 +218,16 @@ $('btnGen').onclick = async () => {
   pollT = setInterval(async () => {
     const j = await (await fetch('/api/job/'+d.jobId)).json();
     $('progTxt').innerText = j.stepText; $('pct').innerText = j.progress+'%';
-    $('out').innerHTML = (j.autoImgUrl?`<div class="box"><b>Free Ref Image</b><img src="${j.autoImgUrl}" class="out"></div>`:'') + j.videos.map(v => `<div class="box"><b>${v.title}</b><video src="${v.url}" controls playsinline></video><a href="${v.url}" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download MP4</a></div>`).join('');
-    if (j.status==='completed'||j.status==='failed') { clearInterval(pollT); if (j.error) err(j.error); j.videos.forEach(v => saveH(v.title, v.url, 'video', v.desc)); }
+    $('out').innerHTML = (j.autoImgUrl?`<div class="box"><b>Ref Image</b><img src="${j.autoImgUrl}" class="out"></div>`:'') + j.videos.map(v => `<div class="box"><b>${v.title}</b><video src="${v.url}" controls playsinline></video><a href="${v.url}" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download MP4</a></div>`).join('');
+    if (j.status==='completed'||j.status==='failed') {
+      clearInterval(pollT);
+      if (j.error) err(j.error);
+      j.videos.forEach(v => {
+        saveH(v.title, v.url, 'video', v.desc);
+        const cur = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
+        if (cur > 0) { localStorage.setItem('rep_wallet_usd', Math.max(0, cur - (v.cost || s)).toFixed(2)); updateBal(); }
+      });
+    }
   }, 2500);
 };
 
