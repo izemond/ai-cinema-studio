@@ -12,20 +12,26 @@ const gemHost = 'https://googleapis.com';
 async function callGeminiImage(prompt, aspectRatio, geminiKey) {
   if (!geminiKey) throw new Error('Weka kwanza Gemini Free API Key (AIza...)!');
   const fullPrompt = prompt + ', aspect ratio ' + (aspectRatio || '9:16') + ', ultra-realistic 8k cinema still';
-  const res = await fetch(gemHost + '/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=' + encodeURIComponent(geminiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: fullPrompt }] }],
-      generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
-    })
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error('Gemini Error: ' + ((data.error && data.error.message) || JSON.stringify(data)));
-  const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-  const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
-  if (!imgPart) throw new Error('Gemini haikurudisha picha. Jaribu maelezo mengine au tumia ChatGPT Img.');
-  return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
+  const models = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+  let lastErr = 'Gemini haikurudisha picha.';
+  for (const mdl of models) {
+    const res = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(geminiKey), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: fullPrompt }] }],
+        generationConfig: { responseModalities: ['IMAGE'] }
+      })
+    });
+    const txt = await res.text();
+    let data = {};
+    try { data = JSON.parse(txt); } catch (e) { lastErr = 'HTTP ' + res.status; continue; }
+    if (!res.ok) { lastErr = (data.error && data.error.message) || txt.slice(0, 150); continue; }
+    const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+    if (imgPart) return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
+  }
+  throw new Error('Gemini Error: ' + lastErr);
 }
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
