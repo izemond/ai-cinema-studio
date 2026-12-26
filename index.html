@@ -98,16 +98,21 @@
       </div>
     </div>
     <div id="vidChips" class="chips">
-      <div class="chip"><select id="model"><option value="kwaivgi/kling-v3" data-r="0.12">Kling 3.0 ($0.12/s)</option><option value="google/veo-3.1" data-r="0.15">Veo 3.1 ($0.15/s)</option><option value="bytedance/seedance-2.0" data-r="0.08">Seedance 2 ($0.08/s)</option><option value="minimax/video-01" data-r="0.06">MiniMax ($0.06/s)</option></select></div>
-      <div class="chip"><select id="ar"><option value="9:16">9:16 Vertical</option><option value="16:9">16:9 Cinema</option><option value="1:1">1:1 Square</option></select></div>
-      <div class="chip"><select id="dur"><option value="5">5s</option><option value="6">6s</option><option value="8">8s</option><option value="10">10s</option></select></div>
+      <div class="chip"><select id="model">
+        <option value="kwaivgi/kling-v2.1" data-r="0.09">Kling 2.1 Pro ($0.09/s)</option>
+        <option value="google/veo-3" data-r="0.15">Veo 3 ($0.15/s)</option>
+        <option value="bytedance/seedance-1-pro" data-r="0.08">Seedance 1 Pro ($0.08/s)</option>
+        <option value="minimax/video-01" data-r="0.06">MiniMax 01 ($0.06/s)</option>
+      </select></div>
+      <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
+      <div class="chip"><select id="dur"><option value="5">5s</option><option value="6">6s</option><option value="8">8s</option><option value="10" selected>10s</option></select></div>
       <label class="chip" style="border-color:#8b5cf6;color:#ddd6fe;cursor:pointer;"><span id="refLbl">+ Ref Img</span><input type="file" id="refFile" accept="image/*" style="display:none;"></label>
-      <div class="chip" id="autoImg" style="border-color:#38bdf8;color:#7dd3fc;">Gemini Free Auto-Img: ON</div>
+      <div class="chip" id="autoImg" style="border-color:#38bdf8;color:#7dd3fc;">Free Auto-Img: OFF</div>
       <div class="chip" id="audChip">Audio: ON</div>
     </div>
     <div id="imgChips" class="chips" style="display:none;">
       <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini / Flux — FREE ($0.00)</option><option value="openai">ChatGPT GPT-Image-1 ($0.04)</option></select></div>
-      <div class="chip"><select id="imgAr"><option value="9:16">9:16 Portrait</option><option value="16:9">16:9 Landscape</option><option value="1:1">1:1 Square</option></select></div>
+      <div class="chip"><select id="imgAr"><option value="16:9">16:9 Landscape</option><option value="9:16">9:16 Portrait</option><option value="1:1">1:1 Square</option></select></div>
     </div>
     <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;"></div>
     <button id="btnGen" class="gen">Generate PRO Movie Episodes</button>
@@ -118,7 +123,7 @@
 <div id="hist" style="display:none;"></div>
 
 <script>
-let mode='pro', autoImg=true, audio=true, refImg=null, sheet=[], eps=[], pollT=null;
+let mode='pro', autoImg=false, audio=true, refImg=null, sheet=[], eps=[], pollT=null;
 const $ = id => document.getElementById(id);
 const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
 
@@ -185,7 +190,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   calc();
 });
 
-$('autoImg').onclick = () => { autoImg=!autoImg; $('autoImg').innerText='Gemini Free Auto-Img: '+(autoImg?'ON':'OFF'); };
+$('autoImg').onclick = () => { autoImg=!autoImg; $('autoImg').innerText='Free Auto-Img: '+(autoImg?'ON':'OFF'); };
 $('audChip').onclick = () => { audio=!audio; $('audChip').innerText='Audio: '+(audio?'ON':'OFF'); };
 
 function calc() {
