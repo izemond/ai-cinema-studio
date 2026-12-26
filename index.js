@@ -7,6 +7,26 @@ app.use(express.static(__dirname));
 const jobs = {};
 const repHost = 'https://replicate.com';
 const oaiHost = 'https://openai.com';
+const gemHost = 'https://googleapis.com';
+
+async function callGeminiImage(prompt, aspectRatio, geminiKey) {
+  if (!geminiKey) throw new Error('Weka kwanza Gemini Free API Key (AIza...)!');
+  const fullPrompt = prompt + ', aspect ratio ' + (aspectRatio || '9:16') + ', ultra-realistic 8k cinema still';
+  const res = await fetch(gemHost + '/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=' + encodeURIComponent(geminiKey), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: fullPrompt }] }],
+      generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error('Gemini Error: ' + ((data.error && data.error.message) || JSON.stringify(data)));
+  const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+  if (!imgPart) throw new Error('Gemini haikurudisha picha. Jaribu maelezo mengine au tumia ChatGPT Img.');
+  return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
+}
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
   if (!openaiKey) throw new Error('Weka kwanza ChatGPT API Key (sk-...)!');
@@ -66,13 +86,18 @@ function localAnalyzeStory(story, episodeCount) {
 
 app.post('/api/analyze-story', (req, res) => res.json(localAnalyzeStory(req.body.story || '', req.body.episodeCount || 3)));
 app.post('/api/generate-image', async (req, res) => {
-  try { res.json({ url: await callOpenAIImage(req.body.prompt, req.body.aspectRatio, req.body.openaiKey, req.body.model) }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
+  try {
+    const { provider, prompt, aspectRatio, openaiKey, geminiKey, model } = req.body;
+    const url = provider === 'gemini'
+      ? await callGeminiImage(prompt, aspectRatio, geminiKey)
+      : await callOpenAIImage(prompt, aspectRatio, openaiKey, model);
+    res.json({ url });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, camMove, lensLight, apiKey, openaiKey, singleUsd } = req.body;
+  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, camMove, lensLight, apiKey, openaiKey, geminiKey, singleUsd } = req.body;
   jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
   (async () => {
@@ -81,8 +106,14 @@ app.post('/api/start-job', async (req, res) => {
       const sheet = Array.isArray(characterSheet) ? characterSheet : [];
       let fallbackImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
       if (!fallbackImg && autoImage) {
-        job.stepText = 'ChatGPT creating Ref Image...'; job.progress = 12;
-        fallbackImg = await callOpenAIImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, openaiKey, 'gpt-image-1');
+        job.progress = 12;
+        if (geminiKey) {
+          job.stepText = 'Gemini Free creating Ref Image...';
+          fallbackImg = await callGeminiImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, geminiKey);
+        } else {
+          job.stepText = 'ChatGPT creating Ref Image...';
+          fallbackImg = await callOpenAIImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, openaiKey, 'gpt-image-1');
+        }
         job.autoImgUrl = fallbackImg;
       }
       const buildInput = (txt, img) => {
