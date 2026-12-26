@@ -170,37 +170,45 @@ app.post('/api/start-job', async (req, res) => {
 app.get('/api/job/:id', (req, res) => jobs[req.params.id] ? res.json(jobs[req.params.id]) : res.status(404).json({ error: 'Expired' }));
 app.post('/api/job/:id/cancel', (req, res) => { if (jobs[req.params.id]) jobs[req.params.id].cancelled = true; res.json({ ok: true }); });
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+
 app.post('/api/full-story', async (req, res) => {
   try {
     const { prompt, mode, timeVal, timeUnit, episodeCount, model, ratio } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || req.body.apiKey;
 
     const durationRule = mode === 'episode'
-      ? `Mtindo wa TAMTHILIA (DRAMA SERIES) yenye jumla ya EPISODE ${episodeCount}. Wewe kama AI Showrunner amua idadi ya scenes ndani ya kila episode ili story ikae sawa, iwe na hisia kali, na iache hamu (cliffhanger) kama tamthilia za kisasa.`
-      : `Mtindo wa VIDEO / FILAMU YA MUDA MAALUM wa ${timeVal} ${timeUnit === 'sec' ? 'Sekunde' : 'Masaa'}. Wewe kama AI Director amua idadi ya scenes zinazotosha vizuri ndani ya ${timeVal} ${timeUnit} ili story ivutie kuanzia mwanzo hadi mwisho.`;
+      ? `Format: DRAMA SERIES with ${episodeCount} Episodes. As an AI Showrunner, automatically determine the ideal number of scenes per episode to create gripping pacing, emotional depth, and strong cliffhangers.`
+      : `Format: TIMED FILM / VIDEO of ${timeVal} ${timeUnit === 'sec' ? 'Seconds' : 'Hours'}. As an AI Director, automatically determine the ideal number of scenes and pacing so the complete story fits naturally within ${timeVal} ${timeUnit}.`;
 
-    const fullPrompt = `Wewe ni mwandishi gwiji wa tamthilia na filamu (Master AI Drama Writer).
-Wazo la Mtumiaji: "${prompt}"
+    const fullPrompt = `You are a master film and drama screenwriter.
+User Story Idea: "${prompt}"
 ${durationRule}
-Mtindo wa Kamera: ${model || 'Kling 3.0 Pro'} (${ratio || '16:9'}).
+Visual Style: ${model || 'Kling 3.0 Pro'} (${ratio || '16:9'}).
 
-Andika STORY NZIMA KAMILI yenye:
-1. KICHWA CHA STORY / DRAMA
-2. WAHUSIKA WAKUU
-3. MPANGILIO WA SCENES & SCRIPT KAMILI YA MAZUNGUMZO (Dialogue) yenye mvuto wa hali ya juu.`;
+Write a COMPLETE FULL STORY SCRIPT including:
+1. TITLE
+2. MAIN CHARACTERS
+3. FULL SCENE-BY-SCENE BREAKDOWN & DIALOGUE with strong dramatic flow.`;
 
-    const gemUrl = `https://googleapis.com{apiKey}`;
+    const gemUrl = [
+      'https://',
+      'generativelanguage.',
+      'googleapis.com',
+      '/v1beta/models/gemini-2.5-flash:generateContent?key='
+    ].join('') + apiKey;
+
     const response = await fetch(gemUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }] })
     });
     const data = await response.json();
-    const story = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Imeshindikana kutengeneza story.';
+    const story = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Failed to generate full story.';
     res.json({ story, result: story });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
 
 app.listen(3000, () => console.log('IZE Cinema Live on 3000'));
