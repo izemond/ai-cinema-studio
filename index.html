@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>IZE Cinema</title>
+<style>
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+  body{background:#07090e;color:#f8fafc;margin:0;padding:14px;padding-bottom:80px}
+  .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem}
+  .ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#8b5cf6,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.8rem}
+  .pill{background:#1e293b;border:1px solid #334155;color:#fff;padding:6px 11px;border-radius:20px;font-size:0.78rem;font-weight:700}
+  .box{background:#111622;border:1px solid #312e81;border-radius:16px;padding:13px;margin-bottom:14px}
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#07090e;padding:4px;border-radius:11px;margin-bottom:10px}
+  .tab{background:none;border:none;color:#94a3b8;padding:7px 2px;border-radius:8px;font-size:0.74rem;font-weight:700}
+  .tab.on{background:#8b5cf6;color:#fff}
+  .tab.pro{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}
+  .tab.gpt{background:#10b981;color:#fff}
+  textarea{width:100%;background:none;border:none;color:#fff;font-size:0.95rem;min-height:85px;outline:none;resize:none}
+  .btn-sheet{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:8px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff}
+  select,input[type=number],input[type=text]{background:transparent;border:none;color:#fff;font-size:0.78rem;outline:none}
+  select option{background:#0f172a}
+  .gen{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800}
+  .api-row{display:flex;align-items:center;gap:8px;background:#090d16;border:1px solid #334155;padding:9px;border-radius:10px;margin-bottom:8px}
+  .logo{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
+  .err{background:#450a0a;border:1px solid #ef4444;color:#fca5a5;padding:10px;border-radius:10px;font-size:0.8rem;margin-bottom:10px;display:none}
+  video,img.out{width:100%;border-radius:10px;margin-top:8px;display:block}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="brand"><div class="ico">IZE</div><span>IZE Cinema</span></div>
+  <div>
+    <button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button>
+    <button class="pill" id="btnHist">History</button>
+  </div>
+</div>
+<div id="errBox" class="err"></div>
+
+<div id="apiBox" class="box" style="display:none;">
+  <div class="api-row">
+    <div class="logo" style="background:#fff;color:#000;">R</div>
+    <input type="text" id="repKey" placeholder="Paste Replicate Key (r8_...)" style="flex:1">
+    <span id="repOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span>
+  </div>
+  <div class="api-row">
+    <div class="logo" style="background:#10a37f;color:#fff;">AI</div>
+    <input type="text" id="oaiKey" placeholder="Paste ChatGPT API Key (sk-...)" style="flex:1">
+    <span id="oaiOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span>
+  </div>
+  <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;">Save API Keys</button>
+</div>
+
+<div id="studio">
+  <div class="box">
+    <div class="tabs">
+      <button class="tab pro" data-m="pro">PRO Movie</button>
+      <button class="tab" data-m="auto">Episode</button>
+      <button class="tab" data-m="manual">Single</button>
+      <button class="tab" data-m="image">ChatGPT Img</button>
+    </div>
+    <textarea id="prompt" placeholder="Write your story or ChatGPT image prompt here..."></textarea>
+    <div id="sheetWrap">
+      <button id="btnSheet" class="btn-sheet">Read Story & Open Sheet — FREE</button>
+      <div id="sheetGrid" class="grid2"></div>
+      <div id="planList"></div>
+    </div>
+    <div id="proWrap" class="card" style="margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:0.8rem;">
+        <span>Episodes:</span>
+        <select id="epLen"><option value="3">3 Episodes</option><option value="6">6 Episodes</option><option value="12">12 Episodes</option></select>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:0.8rem;">
+        <span>Budget ($):</span>
+        <input type="number" id="budget" value="1.00" step="0.1" style="width:70px;text-align:right;color:#fbbf24;font-weight:700;">
+      </div>
+    </div>
+    <div id="vidChips" class="chips">
+      <div class="chip"><select id="model"><option value="kwaivgi/kling-v3" data-r="0.12">Kling 3.0 ($0.12/s)</option><option value="google/veo-3.1" data-r="0.15">Veo 3.1 ($0.15/s)</option><option value="bytedance/seedance-2.0" data-r="0.08">Seedance 2 ($0.08/s)</option><option value="minimax/video-01" data-r="0.06">MiniMax ($0.06/s)</option></select></div>
+      <div class="chip"><select id="ar"><option value="9:16">9:16 Vertical</option><option value="16:9">16:9 Cinema</option><option value="1:1">1:1 Square</option></select></div>
+      <div class="chip"><select id="dur"><option value="5">5s</option><option value="6">6s</option><option value="8">8s</option><option value="10">10s</option></select></div>
+      <div class="chip" id="autoImg">ChatGPT Auto-Img: ON</div>
+      <div class="chip" id="audChip">Audio: ON</div>
+    </div>
+    <div id="imgChips" class="chips" style="display:none;">
+      <div class="chip"><select id="imgModel"><option value="gpt-image-1">ChatGPT GPT-Image-1 ($0.04)</option><option value="dall-e-3">ChatGPT DALL-E 3 ($0.04)</option></select></div>
+      <div class="chip"><select id="imgAr"><option value="9:16">9:16 Portrait</option><option value="16:9">16:9 Landscape</option><option value="1:1">1:1 Square</option></select></div>
+    </div>
+    <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;"></div>
+    <button id="btnGen" class="gen">Generate PRO Movie Episodes</button>
+  </div>
+  <div id="progBox" class="box" style="display:none;"><b id="progTxt">Starting...</b> (<span id="pct">0%</span>)</div>
+  <div id="out"></div>
+</div>
+<div id="hist" style="display:none;"></div>
+
+<script>
+let mode='pro', autoImg=true, audio=true, sheet=[], eps=[], pollT=null;
+const $ = id => document.getElementById(id);
+const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
+
+function syncKeys() {
+  const rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
+  if (rk) { $('repKey').style.display='none'; $('repOk').style.display='inline'; }
+  if (ok) { $('oaiKey').style.display='none'; $('oaiOk').style.display='inline'; }
+  if (!rk || !ok) $('apiBox').style.display='block';
+}
+syncKeys();
+
+$('btnApi').onclick = () => { $('apiBox').style.display = $('apiBox').style.display==='none'?'block':'none'; };
+$('repOk').onclick = () => { $('repKey').style.display='block'; $('repOk').style.display='none'; };
+$('oaiOk').onclick = () => { $('oaiKey').style.display='block'; $('oaiOk').style.display='none'; };
+$('btnSaveKeys').onclick = () => {
+  if ($('repKey').value.trim()) localStorage.setItem('rep_api_key', $('repKey').value.trim());
+  if ($('oaiKey').value.trim()) localStorage.setItem('oai_api_key', $('oaiKey').value.trim());
+  syncKeys(); $('apiBox').style.display='none';
+};
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  mode = b.dataset.m;
+  document.querySelectorAll('.tab').forEach(x => x.className='tab');
+  b.className = 'tab ' + (mode==='pro'?'pro':mode==='image'?'gpt':'on');
+  $('proWrap').style.display = mode==='pro'?'block':'none';
+  $('sheetWrap').style.display = (mode==='pro'||mode==='auto')?'block':'none';
+  $('vidChips').style.display = mode==='image'?'none':'flex';
+  $('imgChips').style.display = mode==='image'?'flex':'none';
+  $('btnGen').innerText = mode==='image'?'Generate Image via ChatGPT API':'Generate Video';
+  calc();
+});
+
+$('autoImg').onclick = () => { autoImg=!autoImg; $('autoImg').innerText='ChatGPT Auto-Img: '+(autoImg?'ON':'OFF'); };
+$('audChip').onclick = () => { audio=!audio; $('audChip').innerText='Audio: '+(audio?'ON':'OFF'); };
+
+function calc() {
+  if (mode==='image') { $('costTxt').innerText='ChatGPT Image: $0.04 (~TZS 106)'; return 0.04; }
+  const r = parseFloat($('model').selectedOptions[0].dataset.r), d = parseInt($('dur').value), s = r*d;
+  const n = mode==='pro' ? Math.max(1, Math.min(parseInt($('epLen').value), Math.floor(parseFloat($('budget').value||1)/s))) : 1;
+  $('costTxt').innerText = '1 Ep: $'+s.toFixed(2)+' | Total ('+n+' Ep): $'+(s*n).toFixed(2)+' (~TZS '+Math.round(s*n*2650).toLocaleString()+')';
+  return s;
+}
+$('model').onchange = calc; $('dur').onchange = calc; $('epLen').onchange = calc; $('budget').oninput = calc; calc();
+
+$('btnSheet').onclick = async () => {
+  $('errBox').style.display='none';
+  const story = $('prompt').value.trim(); if (!story) return err('Write your story first!');
+  $('btnSheet').innerText = 'Reading Story...';
+  const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount:$('epLen').value }) });
+  const d = await r.json(); sheet = d.characters||[]; eps = d.episodes||[];
+  $('btnSheet').innerText = 'Read Story & Open Sheet — FREE ('+sheet.length+')';
+  $('sheetGrid').innerHTML = sheet.map((c,i) => `<div class="card"><b>${c.name}</b><br><button class="pill" style="margin-top:6px;width:100%" onclick="genChar(${i})">ChatGPT Portrait</button>${c.img?`<img src="${c.img}" class="out">`:''}</div>`).join('');
+  $('planList').innerHTML = eps.map((e,i) => `<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Ep ${i+1} (${e.character}):</b> ${e.scene}</div>`).join('');
+};
+
+window.genChar = async i => {
+  const ok = localStorage.getItem('oai_api_key'); if (!ok) return err('Save ChatGPT API Key first!');
+  const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ model:'gpt-image-1', prompt:sheet[i].visual, aspectRatio:$('ar').value, openaiKey:ok }) });
+  const d = await r.json(); if (!r.ok) return err(d.error);
+  sheet[i].img = d.url; saveH(sheet[i].name, d.url, 'image', sheet[i].visual);
+  $('btnSheet').click();
+};
+
+$('btnGen').onclick = async () => {
+  $('errBox').style.display='none';
+  const text = $('prompt').value.trim(); if (!text) return err('Write prompt/story first!');
+  const rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
+  if (mode==='image') {
+    if (!ok) return err('Save ChatGPT API Key first!');
+    $('progBox').style.display='block'; $('progTxt').innerText='ChatGPT Generating Image...'; $('pct').innerText='50%';
+    const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ model:$('imgModel').value, prompt:text, aspectRatio:$('imgAr').value, openaiKey:ok }) });
+    const d = await r.json(); $('progBox').style.display='none';
+    if (!r.ok) return err(d.error);
+    $('out').innerHTML = `<div class="box"><img src="${d.url}" class="out"><a href="${d.url}" download="IZE.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download</a></div>`;
+    saveH('ChatGPT Image', d.url, 'image', text); return;
+  }
+  if (!rk) return err('Save Replicate API Key first!');
+  const s = calc(), count = mode==='pro' ? Math.max(1, Math.min(parseInt($('epLen').value), Math.floor(parseFloat($('budget').value||1)/s))) : 3;
+  $('progBox').style.display='block'; $('out').innerHTML='';
+  const r = await fetch('/api/start-job', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ mode:mode==='manual'?'manual':'auto', model:$('model').value, prompt:text, idea:text, count, aspectRatio:$('ar').value, duration:$('dur').value, enableAudio:audio, autoImage:autoImg, characterSheet:sheet, plannedEpisodes:eps, apiKey:rk, openaiKey:ok, singleUsd:s }) });
+  const d = await r.json();
+  clearInterval(pollT);
+  pollT = setInterval(async () => {
+    const j = await (await fetch('/api/job/'+d.jobId)).json();
+    $('progTxt').innerText = j.stepText; $('pct').innerText = j.progress+'%';
+    $('out').innerHTML = (j.autoImgUrl?`<div class="box"><b>Ref Image</b><img src="${j.autoImgUrl}" class="out"></div>`:'') + j.videos.map(v => `<div class="box"><b>${v.title}</b><video src="${v.url}" controls playsinline></video><a href="${v.url}" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download MP4</a></div>`).join('');
+    if (j.status==='completed'||j.status==='failed') { clearInterval(pollT); if (j.error) err(j.error); j.videos.forEach(v => saveH(v.title, v.url, 'video', v.desc)); }
+  }, 2500);
+};
+
+function saveH(title, url, type, prompt) {
+  const h = JSON.parse(localStorage.getItem('ize_hist')||'[]');
+  h.unshift({ title, url, type, prompt, date:new Date().toLocaleDateString() });
+  localStorage.setItem('ize_hist', JSON.stringify(h.slice(0,30)));
+}
+$('btnHist').onclick = () => {
+  const show = $('hist').style.display==='none';
+  $('hist').style.display = show?'block':'none'; $('studio').style.display = show?'none':'block';
+  if (!show) return;
+  const h = JSON.parse(localStorage.getItem('ize_hist')||'[]');
+  $('hist').innerHTML = `<div class="grid2">` + h.map((x,i) => `<div class="card">${x.type==='image'?`<img src="${x.url}" class="out" onerror="this.style.display='none'">`:`<video src="${x.url}" controls class="out"></video>`}<div style="font-size:0.72rem;color:#38bdf8;margin-top:5px;"><b>${x.title}</b></div><div style="font-size:0.7rem;color:#cbd5e1;margin:4px 0;">${(x.prompt||'').slice(0,70)}...</div><button class="pill" style="width:100%" onclick="navigator.clipboard.writeText(${JSON.stringify(x.prompt||'')})">Copy Prompt</button></div>`).join('') + `</div>`;
+};
+</script>
+</body>
+</html>
