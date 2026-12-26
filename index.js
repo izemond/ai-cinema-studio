@@ -10,36 +10,40 @@ const oaiHost = ['https://', 'openai.com'].join('');
 const gemHost = ['https://', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
 
-async function callGeminiImage(prompt, aspectRatio, geminiKey) {
-  if (!geminiKey) throw new Error('Weka kwanza Gemini Free API Key (AIza...)!');
+async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
   const fullPrompt = prompt + ', ultra-realistic 8k cinema still, 35mm film lens';
-
-  // 1. Jaribu Gemini 2.5 Flash Image rasmi ya Google AI Studio
+  if (geminiKey) {
+    try {
+      const r1 = await fetch(gemHost + '/v1beta/models/gemini-2.5-flash-image:generateContent?key=' + encodeURIComponent(geminiKey), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }], generationConfig: { responseModalities: ['IMAGE'] } })
+      });
+      if (r1.ok) {
+        const d1 = await r1.json();
+        const parts = (((d1.candidates || [])[0] || {}).content || {}).parts || [];
+        const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+        if (imgPart) return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
+      }
+    } catch (e) {}
+  }
   try {
-    const r1 = await fetch(gemHost + '/v1beta/models/gemini-2.5-flash-image:generateContent?key=' + encodeURIComponent(geminiKey), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: fullPrompt }] }],
-        generationConfig: { responseModalities: ['IMAGE'] }
-      })
-    });
-    if (r1.ok) {
-      const d1 = await r1.json();
-      const parts = (((d1.candidates || [])[0] || {}).content || {}).parts || [];
-      const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
-      if (imgPart) return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
+    const w = aspectRatio === '16:9' ? 1024 : (aspectRatio === '1:1' ? 1024 : 768);
+    const h = aspectRatio === '16:9' ? 576 : (aspectRatio === '1:1' ? 1024 : 1024);
+    const r2 = await fetch(polHost + encodeURIComponent(fullPrompt) + '?width=' + w + '&height=' + h + '&nologo=true&seed=' + Date.now());
+    const cType = r2.headers.get('content-type') || '';
+    if (r2.ok && cType.includes('image')) {
+      const buf = Buffer.from(await r2.arrayBuffer());
+      if (buf.length > 5000) return 'data:' + cType + ';base64,' + buf.toString('base64');
     }
   } catch (e) {}
-
-  // 2. Akiba ya Bure 100% (Flux Cinema Free)
-  const w = aspectRatio === '16:9' ? 1280 : (aspectRatio === '1:1' ? 1024 : 768);
-  const h = aspectRatio === '16:9' ? 768 : (aspectRatio === '1:1' ? 1024 : 1280);
-  const freeUrl = polHost + encodeURIComponent(fullPrompt) + '?width=' + w + '&height=' + h + '&nologo=true&seed=' + Date.now();
-  const r2 = await fetch(freeUrl);
-  if (!r2.ok) throw new Error('Free Image Server busy. Jaribu tena baada ya sekunde chache.');
-  const buf = Buffer.from(await r2.arrayBuffer());
-  return 'data:image/jpeg;base64,' + buf.toString('base64');
+  if (repKey) {
+    const url = await callReplicate('black-forest-labs/flux-schnell', { prompt: fullPrompt, aspect_ratio: aspectRatio || '9:16', output_format: 'jpg' }, repKey, null);
+    const r3 = await fetch(url);
+    const buf = Buffer.from(await r3.arrayBuffer());
+    return 'data:image/jpeg;base64,' + buf.toString('base64');
+  }
+  throw new Error('Weka Replicate Key (r8_...) au ChatGPT Key (sk-...)!');
 }
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
@@ -66,11 +70,13 @@ async function callReplicate(model, input, apiKey, job) {
     headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ input })
   });
-  let pred = await res.json();
+  const raw = await res.text();
+  let pred = {};
+  try { pred = JSON.parse(raw); } catch (e) { throw new Error('Model (' + model + ') haikupatikana kwenye Replicate (HTTP ' + res.status + '). Chagua modeli nyingine!'); }
   if (!res.ok) throw new Error('Replicate (' + res.status + '): ' + (pred.detail || pred.title || JSON.stringify(pred)));
   while (pred.status !== 'succeeded' && pred.status !== 'failed' && pred.status !== 'canceled') {
     if (job && job.cancelled) throw new Error('Stopped by user.');
-    await new Promise(r => setTimeout(r, 3500));
+    await new Promise(r => setTimeout(r, 3000));
     const st = await fetch(pred.urls.get, { headers: { 'Authorization': 'Bearer ' + apiKey } });
     pred = await st.json();
   }
@@ -101,9 +107,9 @@ function localAnalyzeStory(story, episodeCount) {
 app.post('/api/analyze-story', (req, res) => res.json(localAnalyzeStory(req.body.story || '', req.body.episodeCount || 3)));
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { provider, prompt, aspectRatio, openaiKey, geminiKey, model } = req.body;
+    const { provider, prompt, aspectRatio, openaiKey, geminiKey, apiKey, model } = req.body;
     const url = provider === 'gemini'
-      ? await callGeminiImage(prompt, aspectRatio, geminiKey)
+      ? await callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, apiKey)
       : await callOpenAIImage(prompt, aspectRatio, openaiKey, model);
     res.json({ url });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -111,7 +117,7 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, camMove, lensLight, apiKey, openaiKey, geminiKey, singleUsd } = req.body;
+  const { mode, model, prompt, idea, count, aspectRatio, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, openaiKey, geminiKey, singleUsd } = req.body;
   jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
   (async () => {
@@ -120,24 +126,18 @@ app.post('/api/start-job', async (req, res) => {
       const sheet = Array.isArray(characterSheet) ? characterSheet : [];
       let fallbackImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
       if (!fallbackImg && autoImage) {
-        job.progress = 12;
-        if (geminiKey) {
-          job.stepText = 'Gemini Free creating Ref Image...';
-          fallbackImg = await callGeminiImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, geminiKey);
-        } else {
-          job.stepText = 'ChatGPT creating Ref Image...';
-          fallbackImg = await callOpenAIImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, openaiKey, 'gpt-image-1');
-        }
+        job.progress = 12; job.stepText = 'Creating Reference Image...';
+        fallbackImg = await callGeminiOrFreeImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, geminiKey, apiKey);
         job.autoImgUrl = fallbackImg;
       }
       const buildInput = (txt, img) => {
-        let p = txt + (camMove ? ', camera: ' + camMove : '') + (lensLight ? ', lens: ' + lensLight : '') + (enableAudio ? ', realistic sound effects' : '');
+        let p = txt + (enableAudio ? ', realistic sound effects' : '');
         let d = parseInt(duration) || 5;
-        if (model.includes('veo')) d = d <= 4 ? 4 : (d <= 6 ? 6 : 8);
+        if (model.includes('veo')) d = d <= 6 ? 6 : 8;
         else if (model.includes('kling') || model.includes('seedance')) d = d <= 5 ? 5 : 10;
         const inp = { prompt: p, aspect_ratio: aspectRatio, duration: d };
-        if (resolution && !model.includes('minimax')) inp.resolution = resolution;
-        if (model.includes('seedance') || model.includes('kling') || model.includes('veo')) inp.generate_audio = !!enableAudio;
+        if (model.includes('kling')) inp.mode = 'pro';
+        if (model.includes('veo')) inp.generate_audio = !!enableAudio;
         if (img) {
           if (model.includes('minimax')) inp.first_frame_image = img;
           else if (model.includes('seedance') || model.includes('veo')) inp.image = img;
