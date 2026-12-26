@@ -11,27 +11,51 @@ const gemHost = 'https://googleapis.com';
 
 async function callGeminiImage(prompt, aspectRatio, geminiKey) {
   if (!geminiKey) throw new Error('Weka kwanza Gemini Free API Key (AIza...)!');
-  const fullPrompt = prompt + ', aspect ratio ' + (aspectRatio || '9:16') + ', ultra-realistic 8k cinema still';
-  const models = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
-  let lastErr = 'Gemini haikurudisha picha.';
-  for (const mdl of models) {
-    const res = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(geminiKey), {
+  const fullPrompt = prompt + ', ultra-realistic 8k cinema still, 35mm film lens';
+
+  // 1. Jaribu Imagen 3 rasmi ya Google AI Studio
+  try {
+    const r1 = await fetch(gemHost + '/v1beta/models/imagen-3.0-generate-002:predict?key=' + encodeURIComponent(geminiKey), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        instances: [{ prompt: fullPrompt }],
+        parameters: { sampleCount: 1, aspectRatio: aspectRatio || '9:16' }
+      })
+    });
+    if (r1.ok) {
+      const d1 = await r1.json();
+      const b64 = (((d1.predictions || [])[0]) || {}).bytesBase64Encoded;
+      if (b64) return 'data:image/png;base64,' + b64;
+    }
+  } catch (e) {}
+
+  // 2. Jaribu Gemini Flash Preview Image Generation
+  try {
+    const r2 = await fetch(gemHost + '/v1beta/models/gemini-2.0-flash-preview-image-generation:generateContent?key=' + encodeURIComponent(geminiKey), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: fullPrompt }] }],
-        generationConfig: { responseModalities: ['IMAGE'] }
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
       })
     });
-    const txt = await res.text();
-    let data = {};
-    try { data = JSON.parse(txt); } catch (e) { lastErr = 'HTTP ' + res.status; continue; }
-    if (!res.ok) { lastErr = (data.error && data.error.message) || txt.slice(0, 150); continue; }
-    const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
-    if (imgPart) return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
-  }
-  throw new Error('Gemini Error: ' + lastErr);
+    if (r2.ok) {
+      const d2 = await r2.json();
+      const parts = (((d2.candidates || [])[0] || {}).content || {}).parts || [];
+      const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+      if (imgPart) return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
+    }
+  } catch (e) {}
+
+  // 3. Fallback ya Bure 100% (Flux Cinema Free) ikiwa Google AI Studio imefunga picha kwenye eneo lako
+  const w = aspectRatio === '16:9' ? 1280 : (aspectRatio === '1:1' ? 1024 : 768);
+  const h = aspectRatio === '16:9' ? 768 : (aspectRatio === '1:1' ? 1024 : 1280);
+  const freeUrl = 'https://pollinations.ai' + encodeURIComponent(fullPrompt) + '?width=' + w + '&height=' + h + '&nologo=true&seed=' + Date.now();
+  const r3 = await fetch(freeUrl);
+  if (!r3.ok) throw new Error('Free Image Server busy. Jaribu tena baada ya sekunde chache.');
+  const buf = Buffer.from(await r3.arrayBuffer());
+  return 'data:image/jpeg;base64,' + buf.toString('base64');
 }
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
