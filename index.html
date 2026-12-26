@@ -21,7 +21,7 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
   .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-  .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff}
+  .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff;display:inline-flex;align-items:center}
   select,input[type=number],input[type=text]{background:transparent;border:none;color:#fff;font-size:0.78rem;outline:none}
   select option{background:#0f172a}
   .gen{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800}
@@ -75,7 +75,13 @@
       <button class="tab" data-m="manual">Single</button>
       <button class="tab" data-m="image">Free Img</button>
     </div>
-    <textarea id="prompt" placeholder="Write your story or free image prompt here..."></textarea>
+    <div style="display:flex;gap:8px;align-items:flex-start;">
+      <textarea id="prompt" placeholder="Write your story or free image prompt here..."></textarea>
+      <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;">
+        <img id="refThumb" style="width:56px;height:56px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;display:block;">
+        <span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;">Remove</span>
+      </div>
+    </div>
     <div id="sheetWrap">
       <button id="btnSheet" class="btn-sheet">Read Story & Open Sheet — FREE</button>
       <div id="sheetGrid" class="grid2"></div>
@@ -95,6 +101,7 @@
       <div class="chip"><select id="model"><option value="kwaivgi/kling-v3" data-r="0.12">Kling 3.0 ($0.12/s)</option><option value="google/veo-3.1" data-r="0.15">Veo 3.1 ($0.15/s)</option><option value="bytedance/seedance-2.0" data-r="0.08">Seedance 2 ($0.08/s)</option><option value="minimax/video-01" data-r="0.06">MiniMax ($0.06/s)</option></select></div>
       <div class="chip"><select id="ar"><option value="9:16">9:16 Vertical</option><option value="16:9">16:9 Cinema</option><option value="1:1">1:1 Square</option></select></div>
       <div class="chip"><select id="dur"><option value="5">5s</option><option value="6">6s</option><option value="8">8s</option><option value="10">10s</option></select></div>
+      <label class="chip" style="border-color:#8b5cf6;color:#ddd6fe;cursor:pointer;"><span id="refLbl">+ Ref Img</span><input type="file" id="refFile" accept="image/*" style="display:none;"></label>
       <div class="chip" id="autoImg" style="border-color:#38bdf8;color:#7dd3fc;">Gemini Free Auto-Img: ON</div>
       <div class="chip" id="audChip">Audio: ON</div>
     </div>
@@ -111,7 +118,7 @@
 <div id="hist" style="display:none;"></div>
 
 <script>
-let mode='pro', autoImg=true, audio=true, sheet=[], eps=[], pollT=null;
+let mode='pro', autoImg=true, audio=true, refImg=null, sheet=[], eps=[], pollT=null;
 const $ = id => document.getElementById(id);
 const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
 
@@ -123,9 +130,27 @@ function updateBal() {
 updateBal();
 
 $('btnSyncBal').onclick = () => {
-  const v = prompt('Weka salio lako la sasa la Replicate USD (mfano 1.50):');
+  const v = prompt('Weka salio lako la sasa la Replicate USD (mfano 5.00):');
   if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateBal(); }
 };
+
+$('refFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
+      if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
+      c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+      refImg = c.toDataURL('image/jpeg', 0.92);
+      $('refThumb').src = refImg; $('refWrap').style.display = 'block'; $('refLbl').innerText = 'Img Ready';
+    };
+    im.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+};
+$('btnClearRef').onclick = () => { refImg = null; $('refFile').value = ''; $('refWrap').style.display = 'none'; $('refLbl').innerText = '+ Ref Img'; };
 
 function syncKeys() {
   const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
@@ -212,7 +237,7 @@ $('btnGen').onclick = async () => {
   if (!rk) return err('Weka Replicate API Key (r8_...) kwa ajili ya Video!');
   const s = calc(), count = mode==='pro' ? Math.max(1, Math.min(parseInt($('epLen').value), Math.floor(parseFloat($('budget').value||1)/s))) : 3;
   $('progBox').style.display='block'; $('out').innerHTML='';
-  const r = await fetch('/api/start-job', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ mode:mode==='manual'?'manual':'auto', model:$('model').value, prompt:text, idea:text, count, aspectRatio:$('ar').value, duration:$('dur').value, enableAudio:audio, autoImage:autoImg, characterSheet:sheet, plannedEpisodes:eps, apiKey:rk, openaiKey:ok, geminiKey:gk, singleUsd:s }) });
+  const r = await fetch('/api/start-job', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ mode:mode==='manual'?'manual':'auto', model:$('model').value, prompt:text, idea:text, count, aspectRatio:$('ar').value, duration:$('dur').value, enableAudio:audio, imageBase64:refImg, autoImage:autoImg, characterSheet:sheet, plannedEpisodes:eps, apiKey:rk, openaiKey:ok, geminiKey:gk, singleUsd:s }) });
   const d = await r.json();
   clearInterval(pollT);
   pollT = setInterval(async () => {
