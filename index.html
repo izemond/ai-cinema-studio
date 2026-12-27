@@ -104,9 +104,11 @@
 
     <div id="sheetWrap">
       <button id="btnSheet" class="btn-sheet">Read Story & Open Unlimited Sheet — FREE</button>
-      <button id="btnGenAllChars" class="btn-sheet" style="display:none;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin-top:0;">⚡ Generate All Missing Images (Unlimited)</button>
-      <div id="sheetGrid" class="grid2"></div>
-      <div id="planList"></div>
+      <div id="sheetBody" style="display:none;">
+        <button id="btnGenAllChars" class="btn-sheet" style="display:none;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin-top:0;">⚡ Generate All Missing Images (Unlimited)</button>
+        <div id="sheetGrid" class="grid2"></div>
+        <div id="planList"></div>
+      </div>
     </div>
 
     <div id="proWrap" class="card" style="margin-bottom:8px;">
@@ -170,6 +172,7 @@
 
 <script>
 let mode='pro', izeMode='time', autoImg=false, audio=true, refImg=null, refVidData=null, refVidMime='video/mp4', sheet=[], eps=[], pollT=null, activeJobId=null;
+let lastSheetStory='', lastFullStoryPrompt='';
 const $ = id => document.getElementById(id);
 const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
 
@@ -223,6 +226,7 @@ $('refVidFile').onchange = e => {
     $('btnClearRefVid').style.display = 'inline';
     $('btnAnalyzeRefVid').style.display = 'block';
     $('refVidLbl').innerText = 'Change Reference Video';
+    sheet = []; eps = []; $('sheetBody').style.display = 'none';
   };
   r.readAsDataURL(f);
 };
@@ -240,6 +244,19 @@ $('btnClearRefVid').onclick = () => {
 $('btnAnalyzeRefVid').onclick = async () => {
   $('errBox').style.display = 'none';
   if (!refVidData) return err('Please upload a Reference Video first!');
+
+  // Toggle close if already analyzed
+  if (sheet.length > 0 && $('sheetBody').style.display === 'block') {
+    $('sheetBody').style.display = 'none';
+    $('btnAnalyzeRefVid').innerText = '🔍 Open Character Sheet (' + sheet.length + ') — FREE';
+    return;
+  }
+  if (sheet.length > 0 && $('sheetBody').style.display === 'none') {
+    $('sheetBody').style.display = 'block';
+    $('btnAnalyzeRefVid').innerText = '▲ Hide Character Sheet (' + sheet.length + ')';
+    return;
+  }
+
   const gk = localStorage.getItem('gem_api_key') || '';
   if (!gk) return err('Please enter your Gemini FREE API Key (AIza...) in the top menu first!');
 
@@ -264,11 +281,13 @@ $('btnAnalyzeRefVid').onclick = async () => {
     if (d.storySummary) $('prompt').value = d.storySummary;
     sheet = d.characters || [];
     eps = d.episodes || [];
+    $('sheetBody').style.display = 'block';
     renderSheet();
+    $('btnAnalyzeRefVid').innerText = '▲ Hide Character Sheet (' + sheet.length + ')';
   } catch (e) {
     err(e.message);
-  } finally {
     $('btnAnalyzeRefVid').innerText = '🔍 Analyze Ref Video & Open Character Sheet — FREE';
+  } finally {
     $('btnAnalyzeRefVid').disabled = false;
   }
 };
@@ -405,7 +424,10 @@ $('izeEpCount').oninput = calc;
 calc();
 
 function renderSheet() {
-  $('btnSheet').innerText = 'Read Story & Open Unlimited Sheet — FREE (' + sheet.length + ')';
+  const isOpen = $('sheetBody').style.display !== 'none';
+  $('btnSheet').innerText = isOpen
+    ? '▲ Hide Unlimited Sheet (' + sheet.length + ')'
+    : 'Read Story & Open Unlimited Sheet — FREE (' + sheet.length + ')';
   $('btnGenAllChars').style.display = sheet.some(c => !c.img) ? 'block' : 'none';
   $('sheetGrid').innerHTML = sheet.map((c,i) => `
     <div class="card">
@@ -428,11 +450,22 @@ function renderSheet() {
 $('btnSheet').onclick = async () => {
   $('errBox').style.display='none';
   const story = $('prompt').value.trim(); if (!story) return err('Please write your story first!');
+
+  // Toggle open/close if story hasn't changed
+  if (story === lastSheetStory && sheet.length > 0) {
+    const show = $('sheetBody').style.display === 'none';
+    $('sheetBody').style.display = show ? 'block' : 'none';
+    renderSheet();
+    return;
+  }
+
   $('btnSheet').innerText = 'AI Analyzing All Elements (Unlimited)...';
   const count = getTargetClips();
   const gk = localStorage.getItem('gem_api_key') || '';
   const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount: count, geminiKey: gk }) });
   const d = await r.json(); sheet = d.characters||[]; eps = d.episodes||[];
+  lastSheetStory = story;
+  $('sheetBody').style.display = 'block';
   renderSheet();
 };
 
@@ -555,6 +588,17 @@ $('btnFullStory').onclick = async () => {
   $('errBox').style.display='none';
   const promptText = $('prompt').value.trim();
   if (!promptText) return err('Please enter your story idea first!');
+
+  // Toggle open/close if script already generated for this prompt
+  if (promptText === lastFullStoryPrompt && $('storyOut').innerText.trim().length > 20 && !$('storyOut').innerText.startsWith('⚠️')) {
+    const show = $('storyOut').style.display === 'none';
+    $('storyOut').style.display = show ? 'block' : 'none';
+    $('btnFullStory').innerText = show ? '▲ Hide Full Story' : '📖 Generate Full Story (Complete Script)';
+    return;
+  }
+
+  $('btnFullStory').innerText = '⏳ Generating Full Story...';
+  $('btnFullStory').disabled = true;
   $('storyOut').style.display = 'block';
   $('storyOut').innerText = '⏳ AI is planning scenes and writing the full dramatic script...';
   try {
@@ -577,8 +621,13 @@ $('btnFullStory').onclick = async () => {
     try { data = JSON.parse(raw); } catch (e) { throw new Error('Server is still restarting (Render Deploy). Wait 30 seconds and try again.'); }
     if (!res.ok) throw new Error(data.error || 'Server error');
     $('storyOut').innerText = data.story || data.result || 'No response received.';
+    lastFullStoryPrompt = promptText;
+    $('btnFullStory').innerText = '▲ Hide Full Story';
   } catch (e) {
     $('storyOut').innerText = '⚠️ ' + e.message;
+    $('btnFullStory').innerText = '📖 Generate Full Story (Complete Script)';
+  } finally {
+    $('btnFullStory').disabled = false;
   }
 };
 
