@@ -15,13 +15,14 @@ const gemHost = ['https://', 'generativelanguage.', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
 const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
-const FORENSIC_INVENTORY_RULES =
-  'MANDATORY FORENSIC VISUAL INVENTORY (NEVER omit ANY visible detail—these exact words generate the reference images):\n' +
-  '1) CAMERA & DEPTH LAYERS: Exact camera angle/distance, lens feel, what is in the immediate FOREGROUND, MIDGROUND, and distant BACKGROUND.\n' +
-  '2) EXACT BODY & LIMB GEOMETRY: Exact head tilt, eye gaze direction, left/right arm & hand positions (open palm, clenched fist, grip, strike vector), torso angle, and leg/foot stance.\n' +
-  '3) COMPLETE CHARACTER, MUSCLE & WARDROBE DETAILS: Exact facial expression (mouth open/closed, brow tension), muscle definition, skin/mask/hair/horn details, clothing colors, tears, folds, belts, wrist cuffs, and footwear.\n' +
-  '4) EVERY PROP, PARTICLE & ENVIRONMENT ELEMENT: Every rock mound, ground crack, dust cloud, shockwave ripple, energy glow, shadow direction, sky color, and cloud formation visible in the frame.\n' +
-  '5) STRICT CONTINUITY: Keep 100% identical character appearance, outfits, and environment across every single frame.\n';
+const FORENSIC_PROMPT_RULES =
+  'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
+  '- "action" (Video Observation): Short 1-to-2 sentence literal summary of what happens in the video at this exact second.\n' +
+  '- "imagePrompt" (Deep Forensic Image Prompt): LONG, HYPER-DETAILED 4-to-5 sentence visual blueprint used directly by the image generator! NEVER guess or invent poses not seen in the video (if a character stands straight with arms down, say arms down—do NOT invent raised arms!). Explicitly cover:\n' +
+  '  1) EXACT CAMERA & FOREGROUND: Camera angle/distance, what is in the immediate foreground (left/right/center, size, skin/glove/cuff details).\n' +
+  '  2) EXACT MIDGROUND POSE & EXPRESSION: Exact head angle, eye gaze, facial expression, torso posture, and exact position of BOTH left and right arms/hands.\n' +
+  '  3) EXACT WARDROBE & ANATOMY: Exact outfit colors, collars, sleeves, belts, armor/mask/horns, muscle definition, and skin textures.\n' +
+  '  4) EXACT BACKGROUND & LIGHTING: Rocky mounds, desert floor, dust particles in air, sky color, cloud shapes, and sunlight direction.\n';
 
 function getImgDims(ar, res) {
   const map = {
@@ -38,8 +39,8 @@ function buildDeepSegmentScript(ep) {
   const header = '=== SEGMENT ' + (ep.timeRange || '') + ' (' + (ep.microShots || []).length + ' Events) ===\n' + (ep.scene || '');
   const shots = (ep.microShots || []).map((m, i) =>
     '\n[EVENT ' + (i + 1) + ' | ' + (m.time || '') + ']\n' +
-    '• Reality & Action: ' + (m.action || '') + '\n' +
-    '• Deep Ref Image Prompt: ' + (m.imagePrompt || m.prompt || '') + '\n' +
+    '• Video Summary: ' + (m.action || '') + '\n' +
+    '• Deep Forensic Image Prompt: ' + (m.imagePrompt || m.prompt || '') + '\n' +
     '• Elements: ' + (m.elements || []).join(', ')
   ).join('\n');
   return header + '\n' + shots;
@@ -49,14 +50,14 @@ async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfile
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
   const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast & Environment Appearance: ' + castProfiles.join(' | ') + '.') : '';
   const p = (videoFrame
-    ? 'EXACT REFERENCE FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/midground/background depth layout, head/hand/limb positions, strike vector, and physical contact. Render EVERY detail described in this Deep Reference Image Prompt without omitting anything, while replacing the subjects and setting with the EXACT people, outfits, and scenery shown in the subsequent reference images: ' + prompt + '.' + castTxt
+    ? 'EXACT REFERENCE FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/midground/background depth layout, head/hand/limb positions, and physical contact. Render EVERY detail described in this Deep Forensic Image Prompt without omitting anything, while replacing the subjects and setting with the EXACT people, outfits, and scenery shown in the subsequent reference images: ' + prompt + '.' + castTxt
     : prompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, natural outdoor lighting, strict character continuity' + qTag;
 
   if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
     try {
       const parts = [];
       if (videoFrame && videoFrame.startsWith('data:image')) {
-        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground/Background Composition, Limb Positions & Strike Geometry from Video):' });
+        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground/Background Composition & Limb Positions from Video):' });
         parts.push({ inline_data: { mime_type: 'image/jpeg', data: videoFrame.split(',')[1] } });
       }
       (refImgs || []).slice(0, 3).forEach((im, idx) => {
@@ -168,10 +169,10 @@ function localAnalyze(story, count) {
 async function aiBreakdown(story, count, apiKey) {
   if (apiKey && story) {
     const prompt = 'You are an Elite Forensic Action Film Director.\n' +
-      FORENSIC_INVENTORY_RULES +
+      FORENSIC_PROMPT_RULES +
       'Extract EVERY visible character, opponent, prop, and location. Break the story into ' + count + ' sequential 10s segments. Inside each segment, create as many sequential event frames in "microShots" as there are distinct action beats or camera cuts in those 10 seconds. Never output "...".\n' +
       'Story: "' + story + '"\n' +
-      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Complete visual description of face, build, outfit, and gear","imagePrompt":"Detailed portrait/establishing prompt","visual":"Detailed portrait/establishing prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-3s","action":"Complete 3-sentence description covering camera placement, foreground/midground/background, exact body/limb positions, strike/block mechanics, face/muscles/wardrobe, and every environment prop/effect","elements":["NAMES"],"imagePrompt":"Complete 3-sentence photorealistic reference image prompt capturing EVERY single visual element in the frame without omitting anything"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic video motion prompt."}]}';
+      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence portrait/establishing prompt","visual":"Detailed 3-sentence portrait/establishing prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-3s","action":"Short 1-2 sentence action summary","elements":["NAMES"],"imagePrompt":"Long 4-sentence photorealistic reference image prompt capturing EVERY single visual detail (camera, foreground, midground limb positions, expression, wardrobe, background, lighting)"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic video motion prompt."}]}';
     for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
@@ -207,13 +208,12 @@ app.post('/api/analyze-video', async (req, res) => {
     const b64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
     const mime = videoMime || 'video/mp4';
 
-    const sysText = 'Analyze this video from 0.0s to ' + totalSec + '.0s fast and with 100% visual accuracy. NEVER write "...".\n' +
-      FORENSIC_INVENTORY_RULES +
+    const sysText = 'Watch this video from 0.0s to ' + totalSec + '.0s with forensic precision. NEVER write "..." and NEVER guess unshown poses.\n' +
+      FORENSIC_PROMPT_RULES +
       'Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
-      'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES is determined strictly by the ACTUAL distinct visual events, strikes, reactions, or camera cuts occurring inside those exact seconds (with exact start-end timestamps).\n' +
-      'CRITICAL: Each "imagePrompt" will be used directly to generate the reference image for that frame—so list EVERY visible detail (foreground objects, midground body/limb positions, facial expression, clothing folds/accessories, background rocks/dust/sky, and lighting) without omitting a single visible item!\n' +
+      'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES matches the actual distinct visual events, strikes, reactions, or camera cuts occurring inside those seconds.\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"3-sentence summary of exact visual events","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Complete 3-sentence visual observation of face, build, outfit, skin/hair, and accessories","imagePrompt":"Standalone portrait or environment image prompt","visual":"Standalone portrait or environment image prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.2s","action":"Complete 3-sentence forensic inventory of what is literally on screen: camera angle, foreground, midground limb/body positions, facial expression, and background details","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Complete 3-sentence photorealistic reference image prompt specifying camera angle, foreground objects, exact head/arm/hand/torso positions, facial expression, wardrobe/muscle textures, background rocks/dust/sky, and lighting"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt preserving exact camera work, body mechanics, and impact physics."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence summary of exact visual events","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role in video","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching video","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence literal summary of what happens in the video at this second","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Long 4-to-5 sentence forensic image prompt detailing exact camera angle, foreground objects, midground head/arm/hand/torso positions, facial expression, wardrobe folds/cuffs, background rocks/dust/sky, and lighting without inventing anything"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt preserving exact camera work, body mechanics, and impact physics."}]}';
 
     const parts = [
       { inline_data: { mime_type: mime, data: b64 } },
@@ -302,12 +302,12 @@ app.post('/api/recharacterize', async (req, res) => {
       microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action, imagePrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are an Elite Continuity Director. NEVER write "..." or repeat words, and NEVER omit any visual detail.\n' +
-      FORENSIC_INVENTORY_RULES +
+    const sysText = 'You are an Elite Continuity Director. NEVER write "..." or repeat words, and NEVER swap "action" and "imagePrompt"!\n' +
+      FORENSIC_PROMPT_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY): "' + notes + '"\n\n') : '') +
-      'Look at the uploaded replacement image(s) and User Director Prompt. Assign clean NEW names and complete 3-sentence visual descriptions for characters/locations, and rewrite every microShot "action" and "imagePrompt" (keeping the exact same number of event frames and timestamps) as a complete 3-sentence forensic visual inventory preserving exact camera placement, foreground/midground/background, head/arm/hand/torso positions, strike/block mechanics, new cast face/outfit/accessory details, and every environment element so the generated reference image matches 100%.\n' +
+      'Look at the uploaded replacement image(s) and User Director Prompt. Assign clean NEW names, short 1-sentence "videoObservation", and detailed 3-sentence "imagePrompt" for characters/locations. For each microShot (keeping exact timestamps and frame count), write a SHORT 1-to-2 sentence "action" summary AND a LONG 4-to-5 sentence forensic "imagePrompt" preserving EVERY camera, foreground, limb-position, and background detail from the original "imagePrompt" while replacing the characters/environment with the new uploaded images and User Director Prompt.\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY clean valid JSON: {"storySummary":"Updated 3-sentence summary","characters":[{"name":"Clean single name","videoObservation":"3-sentence role & visual description","imagePrompt":"3-sentence visual prompt matching uploaded image","visual":"3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Complete 3-sentence forensic video action with new cast names","imagePrompt":"Complete 3-sentence photorealistic reference image prompt capturing every visible element"}]}]}';
+      'Return ONLY clean valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"Clean single name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence video summary with new cast names","imagePrompt":"Long 4-to-5 sentence forensic reference image prompt capturing EVERY visible element with new cast and environment"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
