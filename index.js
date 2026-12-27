@@ -5,15 +5,14 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.static(__dirname));
 
 const jobs = {};
-const repHost = 'https://replicate.com';
-const oaiHost = 'https://openai.com';
-const gemHost = 'https://googleapis.com';
-const polHost = 'https://pollinations.ai';
+const repHost = ['https://', 'api.replicate.com'].join('');
+const oaiHost = ['https://', 'openai.com'].join('');
+const gemHost = ['https://', 'googleapis.com'].join('');
+const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
 
 async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
   const fullPrompt = prompt + ', ultra-realistic 8k cinema still, 35mm film lens';
 
-  // 1. Jaribu Gemini Imagen 3 / Flash Image kama key ipo
   if (geminiKey) {
     try {
       const r1 = await fetch(gemHost + '/v1beta/models/imagen-3.0-generate-002:predict?key=' + encodeURIComponent(geminiKey), {
@@ -32,7 +31,6 @@ async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
     } catch (e) {}
   }
 
-  // 2. Jaribu Pollinations AI (Bure kabisa bila API Key)
   try {
     const w = aspectRatio === '16:9' ? 1024 : (aspectRatio === '1:1' ? 1024 : 768);
     const h = aspectRatio === '16:9' ? 576 : (aspectRatio === '1:1' ? 1024 : 1024);
@@ -44,23 +42,18 @@ async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
     }
   } catch (e) {}
 
-  // 3. Tumia Replicate (Flux Schnell / Flux Dev) kama backup
   if (repKey) {
-    try {
-      const url = await callReplicate('black-forest-labs/flux-schnell', {
-        prompt: fullPrompt,
-        aspect_ratio: aspectRatio || '1:1',
-        output_format: 'jpg'
-      }, repKey, null);
-      const r3 = await fetch(url);
-      const buf = Buffer.from(await r3.arrayBuffer());
-      return 'data:image/jpeg;base64,' + buf.toString('base64');
-    } catch (e) {
-      throw new Error('Imeshindwa kutengeneza picha: ' + e.message);
-    }
+    const url = await callReplicate('black-forest-labs/flux-schnell', {
+      prompt: fullPrompt,
+      aspect_ratio: aspectRatio || '1:1',
+      output_format: 'jpg'
+    }, repKey, null);
+    const r3 = await fetch(url);
+    const buf = Buffer.from(await r3.arrayBuffer());
+    return 'data:image/jpeg;base64,' + buf.toString('base64');
   }
 
-  throw new Error('Seva ya picha za bure iko busy. Pakia picha yako mwenyewe (+ Upload) au weka Replicate Key!');
+  throw new Error('Seva ya picha za bure iko busy. Pakia picha (+ Upload) au weka Replicate Key!');
 }
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
@@ -152,21 +145,36 @@ app.post('/api/start-job', async (req, res) => {
         fallbackImg = await callGeminiOrFreeImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, geminiKey, apiKey);
         job.autoImgUrl = fallbackImg;
       }
+
       const buildInput = (txt, img) => {
-        let p = txt + (enableAudio ? ', realistic sound effects' : '');
-        let d = parseInt(duration) || 5;
-        if (model.includes('veo')) d = d <= 6 ? 6 : 8;
-        else if (model.includes('kling') || model.includes('seedance')) d = d <= 5 ? 5 : 10;
-        const inp = { prompt: p, aspect_ratio: aspectRatio, duration: d };
-        if (model.includes('kling')) inp.mode = 'pro';
-        if (model.includes('veo')) inp.generate_audio = !!enableAudio;
-        if (img) {
-          if (model.includes('minimax')) inp.first_frame_image = img;
-          else if (model.includes('seedance') || model.includes('veo')) inp.image = img;
-          else inp.start_image = img;
+        const p = txt + (enableAudio ? ', realistic sound effects' : '');
+        const d = parseInt(duration) || 10;
+
+        if (model.includes('minimax/video-01')) {
+          const inp = { prompt: p, prompt_optimizer: true };
+          if (img) inp.first_frame_image = img;
+          return inp;
         }
+        if (model.includes('hailuo')) {
+          const inp = { prompt: p, duration: d <= 6 ? 6 : 10, resolution: '768p', prompt_optimizer: true };
+          if (img) inp.first_frame_image = img;
+          return inp;
+        }
+        if (model.includes('kling-v4')) {
+          const inp = { prompt: p, duration: Math.min(30, Math.max(3, d)), aspect_ratio: aspectRatio || '16:9', resolution: '720p' };
+          if (img) inp.start_image = img;
+          return inp;
+        }
+        if (model.includes('kling-v3')) {
+          const inp = { prompt: p, duration: Math.min(15, Math.max(3, d)), aspect_ratio: aspectRatio || '16:9', mode: 'standard', generate_audio: !!enableAudio };
+          if (img) inp.start_image = img;
+          return inp;
+        }
+        const inp = { prompt: p, aspect_ratio: aspectRatio || '16:9', duration: d <= 5 ? 5 : 10 };
+        if (img) inp.start_image = img;
         return inp;
       };
+
       if (mode === 'manual') {
         job.stepText = 'Rendering shot...'; job.progress = 30;
         const url = await callReplicate(model, buildInput(prompt, fallbackImg), apiKey, job);
@@ -206,7 +214,7 @@ app.post('/api/full-story', async (req, res) => {
     const fullPrompt = `You are a master film and drama screenwriter.
 User Story Idea: "${prompt}"
 ${durationRule}
-Visual Style: ${model || 'Kling 3.0 Pro'} (${ratio || '16:9'}).
+Visual Style: ${model || 'Kling 3.0'} (${ratio || '16:9'}).
 
 Write a COMPLETE FULL STORY SCRIPT including:
 1. TITLE
