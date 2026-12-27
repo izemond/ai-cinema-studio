@@ -255,14 +255,16 @@ app.post('/api/recharacterize', async (req, res) => {
       microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action, imagePrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are a strict Film Continuity Director & Prompt Interpreter.\n' +
-      'NEVER write "..." or placeholders in any field!\n' +
-      (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY — FOLLOW THESE INSTRUCTIONS STRICTLY):\n"' + notes + '"\n\n') : '') +
+    const sysText = 'You are a Hollywood Cinematographer & Continuity Prompt Writer.\n' +
+      'NEVER write "..." or repeat words (e.g., never repeat location names twice).\n' +
+      (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY — APPLY TO EVERY FRAME & DESCRIPTION):\n"' + notes + '"\n\n') : '') +
       '1) Look closely at the uploaded replacement image(s) AND the User Director Prompt above.\n' +
-      '2) For each replaced or renamed character/location, assign the exact NEW name requested by the user (or a fitting descriptive name matching the image/prompt) and write a full detailed "imagePrompt" and "videoObservation".\n' +
-      '3) MANDATORY REWRITE: Rewrite EVERY SINGLE field—including "storySummary", "scene", "deepScript", AND EVERY microShot "action" AND "imagePrompt"—so that ZERO old names (like "Goku" or "Majin Buu") remain anywhere, and every frame reflects the User Director Prompt + uploaded images while keeping the original video poses and camera angles!\n' +
+      '2) For each slot in "characters", assign a clean, single NEW name (e.g., "Horned Warrior", "Elder Warlord", "Red Rock Canyon") and write a clean, vivid "imagePrompt" describing ONLY what is visible in the uploaded image.\n' +
+      '3) Rewrite EVERY field cleanly:\n' +
+      '   - "action": 1 crisp, natural sentence describing the exact physical movement from the video using the NEW cast names.\n' +
+      '   - "imagePrompt": A clean, natural 1-2 sentence AI image prompt written like a film director (Camera angle + exact physical pose from video + exact visual look of the new cast & environment + lighting). Do NOT repeat any noun twice.\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY compact valid JSON: {"storySummary":"Updated summary reflecting user prompt & new cast","characters":[{"name":"New or kept name","videoObservation":"Role using new cast name","imagePrompt":"Full detailed visual description matching uploaded image & user prompt","visual":"Full detailed visual description matching uploaded image & user prompt"}],"episodes":[{"idx":0,"scene":"Updated scene reflecting user prompt & new cast","deepScript":"Updated script reflecting user prompt & new cast","microShots":[{"time":"0-1.5s","action":"Updated video action using ONLY new cast names & user prompt","imagePrompt":"Full image generation prompt using ONLY new character/env descriptions + user prompt + exact pose & camera angle"}]}]}';
+      'Return ONLY clean valid JSON: {"storySummary":"Clean 2-sentence summary","characters":[{"name":"Clean single name","videoObservation":"Clean role description","imagePrompt":"Clean visual prompt matching uploaded image","visual":"Clean visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Clean cinematic video prompt","deepScript":"Clean frame-by-frame script","microShots":[{"time":"0-1.5s","action":"Clean 1-sentence video action with new cast names","imagePrompt":"Clean, non-repetitive cinematic image generation prompt matching exact pose, new cast, and environment"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
@@ -285,33 +287,30 @@ app.post('/api/recharacterize', async (req, res) => {
             const nameMap = {};
             (sheet || []).forEach((oldC, i) => {
               const newC = (p.characters || [])[i];
-              if (newC && newC.name) {
-                nameMap[oldC.name] = newC.name;
-                oldC.name.split(/\s+/).forEach(part => { if (part.length > 2) nameMap[part] = newC.name; });
-              }
+              if (newC && newC.name && oldC.name !== newC.name) nameMap[oldC.name] = newC.name;
             });
-            const replaceStr = str => {
+            const cleanStr = str => {
               let out = String(str || '');
               Object.keys(nameMap).sort((a, b) => b.length - a.length).forEach(oldN => {
                 const re = new RegExp('\\b' + oldN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
                 out = out.replace(re, nameMap[oldN]);
               });
-              return out;
+              return out.replace(/\b(\w+(?:\s+\w+){0,3})\s+\1\b/gi, '$1');
             };
-            const mapNames = arr => (arr || []).map(n => nameMap[n] || replaceStr(n));
+            const mapNames = arr => (arr || []).map(n => nameMap[n] || cleanStr(n));
             const mergedEps = (episodes || []).map((orig, i) => {
               const upd = (p.episodes || []).find(x => x.idx === i) || (p.episodes || [])[i] || {};
               const mergedMicro = (orig.microShots || []).map((om, k) => {
                 const um = (upd.microShots || [])[k] || {};
-                const newAct = replaceStr(um.action || om.action);
-                const newImgPrm = replaceStr(um.imagePrompt || um.prompt || om.imagePrompt || om.prompt);
+                const newAct = cleanStr(um.action || om.action);
+                const newImgPrm = cleanStr(um.imagePrompt || um.prompt || om.imagePrompt || om.prompt);
                 return { ...om, action: newAct, imagePrompt: newImgPrm, prompt: newImgPrm, elements: mapNames(om.elements) };
               });
-              return { ...orig, charactersInScene: mapNames(orig.charactersInScene), scene: replaceStr(upd.scene || orig.scene), deepScript: replaceStr(upd.deepScript || upd.scene || orig.deepScript), microShots: mergedMicro };
+              return { ...orig, charactersInScene: mapNames(orig.charactersInScene), scene: cleanStr(upd.scene || orig.scene), deepScript: cleanStr(upd.deepScript || upd.scene || orig.deepScript), microShots: mergedMicro };
             });
-            const rebuiltFull = replaceStr(p.storySummary || storySummary) + '\n\n' + mergedEps.map(e => '=== ' + e.timeRange + ' ===\n' + e.deepScript).join('\n\n');
+            const rebuiltFull = cleanStr(p.storySummary || storySummary) + '\n\n' + mergedEps.map(e => '=== ' + e.timeRange + ' ===\n' + e.deepScript).join('\n\n');
             clearTimeout(timer);
-            return res.json({ storySummary: replaceStr(p.storySummary || storySummary), fullScript: rebuiltFull, characters: p.characters || sheet, episodes: mergedEps });
+            return res.json({ storySummary: cleanStr(p.storySummary || storySummary), fullScript: rebuiltFull, characters: p.characters || sheet, episodes: mergedEps });
           } catch (e) { lastErr = e.message; }
         }
       }
