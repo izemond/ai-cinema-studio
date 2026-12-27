@@ -29,11 +29,11 @@ function getImgDims(ar, res) {
 async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, isStoryboard) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
   const styleTag = isStoryboard
-    ? ', 3D clay greyscale cinema animatic storyboard pre-vis frame, monochrome shaded 3D render, exact character pose and camera framing, movie production storyboard panel'
+    ? ', 3D clay greyscale cinema animatic storyboard pre-vis frame, monochrome shaded 3D render, dynamic action pose, dramatic camera perspective, movie production storyboard panel'
     : ', realistic live-action cinema still inside exact story environment, 35mm lens, no white wall';
   const p = prompt + styleTag + qTag;
 
-  if (repKey && Array.isArray(refImgs) && refImgs.length > 0) {
+  if (!isStoryboard && repKey && Array.isArray(refImgs) && refImgs.length > 0) {
     try {
       return await callReplicate('black-forest-labs/flux-dev', {
         prompt: p, image: refImgs[0], prompt_strength: 0.72, aspect_ratio: ar || '16:9', output_format: 'jpg'
