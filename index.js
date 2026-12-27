@@ -15,9 +15,13 @@ const gemHost = ['https://', 'generativelanguage.', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
 const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
-const CINEMA_7_RULES =
-  '7-POINT CINEMA RULES (Write dense, vivid 2-sentence descriptions covering all 7):\n' +
-  '1) Camera placement, lens & foreground/background layout. 2) Body stance & strike direction (left/right/front). 3) Defensive blocking mechanics. 4) Face expression, muscle tension & wardrobe folds. 5) Collision impact, dust & lighting. 6) Strict character continuity.\n';
+const FORENSIC_INVENTORY_RULES =
+  'MANDATORY FORENSIC VISUAL INVENTORY (NEVER omit ANY visible detail—these exact words generate the reference images):\n' +
+  '1) CAMERA & DEPTH LAYERS: Exact camera angle/distance, lens feel, what is in the immediate FOREGROUND, MIDGROUND, and distant BACKGROUND.\n' +
+  '2) EXACT BODY & LIMB GEOMETRY: Exact head tilt, eye gaze direction, left/right arm & hand positions (open palm, clenched fist, grip, strike vector), torso angle, and leg/foot stance.\n' +
+  '3) COMPLETE CHARACTER, MUSCLE & WARDROBE DETAILS: Exact facial expression (mouth open/closed, brow tension), muscle definition, skin/mask/hair/horn details, clothing colors, tears, folds, belts, wrist cuffs, and footwear.\n' +
+  '4) EVERY PROP, PARTICLE & ENVIRONMENT ELEMENT: Every rock mound, ground crack, dust cloud, shockwave ripple, energy glow, shadow direction, sky color, and cloud formation visible in the frame.\n' +
+  '5) STRICT CONTINUITY: Keep 100% identical character appearance, outfits, and environment across every single frame.\n';
 
 function getImgDims(ar, res) {
   const map = {
@@ -30,18 +34,29 @@ function getImgDims(ar, res) {
   return r[ar] || r['16:9'];
 }
 
+function buildDeepSegmentScript(ep) {
+  const header = '=== SEGMENT ' + (ep.timeRange || '') + ' (' + (ep.microShots || []).length + ' Events) ===\n' + (ep.scene || '');
+  const shots = (ep.microShots || []).map((m, i) =>
+    '\n[EVENT ' + (i + 1) + ' | ' + (m.time || '') + ']\n' +
+    '• Reality & Action: ' + (m.action || '') + '\n' +
+    '• Deep Ref Image Prompt: ' + (m.imagePrompt || m.prompt || '') + '\n' +
+    '• Elements: ' + (m.elements || []).join(', ')
+  ).join('\n');
+  return header + '\n' + shots;
+}
+
 async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfiles, videoFrame) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
-  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast & Set Reference Details: ' + castProfiles.join(' | ') + '.') : '';
+  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast & Environment Appearance: ' + castProfiles.join(' | ') + '.') : '';
   const p = (videoFrame
-    ? 'CINEMATIC FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/background depth, body stance, attack vector, and blocking geometry. Preserve the exact framing and physical contact while rendering the EXACT replacement characters, outfits, muscle/face details, and environment shown in the subsequent reference images and described here: ' + prompt + '.' + castTxt
-    : prompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, natural outdoor sunlight, strict character continuity' + qTag;
+    ? 'EXACT REFERENCE FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/midground/background depth layout, head/hand/limb positions, strike vector, and physical contact. Render EVERY detail described in this Deep Reference Image Prompt without omitting anything, while replacing the subjects and setting with the EXACT people, outfits, and scenery shown in the subsequent reference images: ' + prompt + '.' + castTxt
+    : prompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, natural outdoor lighting, strict character continuity' + qTag;
 
   if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
     try {
       const parts = [];
       if (videoFrame && videoFrame.startsWith('data:image')) {
-        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground/Background Composition, Stance & Strike Vector from Video):' });
+        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground/Background Composition, Limb Positions & Strike Geometry from Video):' });
         parts.push({ inline_data: { mime_type: 'image/jpeg', data: videoFrame.split(',')[1] } });
       }
       (refImgs || []).slice(0, 3).forEach((im, idx) => {
@@ -130,26 +145,33 @@ function localAnalyze(story, count) {
   const episodes = Array.from({ length: n }, (_, i) => {
     const ch = sents[i % Math.max(1, sents.length)] || story;
     const inv = characters.map(c => c.name);
-    return {
-      timeRange: (i * 10) + '-' + ((i + 1) * 10) + 's',
+    const s0 = i * 10;
+    const microShots = [
+      { time: s0 + '-' + (s0 + 5) + 's', action: ch, elements: inv, imagePrompt: 'Opening shot: ' + ch },
+      { time: (s0 + 5) + '-' + (s0 + 10) + 's', action: ch, elements: inv, imagePrompt: 'Follow-through shot: ' + ch }
+    ];
+    const ep = {
+      timeRange: s0 + '-' + (s0 + 10) + 's',
       durationSec: 10,
       character: inv[0],
       charactersInScene: inv,
-      microShots: [{ time: (i * 10) + '-' + ((i + 1) * 10) + 's', action: ch, elements: inv, imagePrompt: 'Dynamic tracking shot: ' + ch }],
+      microShots,
       storyboardPrompt: 'Dynamic tracking shot: ' + ch,
       scene: ch + '. Live-action cinema, smooth tracking shot, 24fps.'
     };
+    ep.deepScript = buildDeepSegmentScript(ep);
+    return ep;
   });
   return { characters, episodes };
 }
 
 async function aiBreakdown(story, count, apiKey) {
   if (apiKey && story) {
-    const prompt = 'You are an Elite Action Film Director.\n' +
-      CINEMA_7_RULES +
-      'Extract EVERY visible character, opponent, prop, and location. Break the story into ' + count + ' sequential 10s segments, each with 4 beat-by-beat panels in "microShots". Never output "...".\n' +
+    const prompt = 'You are an Elite Forensic Action Film Director.\n' +
+      FORENSIC_INVENTORY_RULES +
+      'Extract EVERY visible character, opponent, prop, and location. Break the story into ' + count + ' sequential 10s segments. Inside each segment, create as many sequential event frames in "microShots" as there are distinct action beats or camera cuts in those 10 seconds. Never output "...".\n' +
       'Story: "' + story + '"\n' +
-      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Dense visual description of face, build, outfit","imagePrompt":"Detailed portrait/establishing prompt","visual":"Detailed portrait/establishing prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-2s","action":"Dense 2-sentence description covering camera placement, body stance, strike direction, block mechanics, face/muscles/wardrobe, and impact","elements":["NAMES"],"imagePrompt":"Dense 2-sentence photorealistic cinema prompt covering camera angle, foreground/background depth, poses, strike/block, wardrobe, and lighting"}],"storyboardPrompt":"Composition prompt","scene":"Dense 2-sentence cinematic video motion prompt."}]}';
+      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Complete visual description of face, build, outfit, and gear","imagePrompt":"Detailed portrait/establishing prompt","visual":"Detailed portrait/establishing prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-3s","action":"Complete 3-sentence description covering camera placement, foreground/midground/background, exact body/limb positions, strike/block mechanics, face/muscles/wardrobe, and every environment prop/effect","elements":["NAMES"],"imagePrompt":"Complete 3-sentence photorealistic reference image prompt capturing EVERY single visual element in the frame without omitting anything"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic video motion prompt."}]}';
     for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
@@ -159,7 +181,13 @@ async function aiBreakdown(story, count, apiKey) {
         if (r.ok) {
           const d = await r.json();
           const m = (d.candidates?.[0]?.content?.parts?.[0]?.text || '').match(/\{[\s\S]*\}/);
-          if (m) { const p = JSON.parse(m[0]); if (p.characters && p.episodes) return p; }
+          if (m) {
+            const p = JSON.parse(m[0]);
+            if (p.characters && Array.isArray(p.episodes)) {
+              p.episodes.forEach(ep => { ep.deepScript = buildDeepSegmentScript(ep); });
+              return p;
+            }
+          }
         }
       } catch (e) {}
     }
@@ -179,11 +207,13 @@ app.post('/api/analyze-video', async (req, res) => {
     const b64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
     const mime = videoMime || 'video/mp4';
 
-    const sysText = 'Analyze this video from 0.0s to ' + totalSec + '.0s fast and accurately. NEVER write "...".\n' +
-      CINEMA_7_RULES +
-      'Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps, each with 4 sequential panels in "microShots".\n' +
+    const sysText = 'Analyze this video from 0.0s to ' + totalSec + '.0s fast and with 100% visual accuracy. NEVER write "...".\n' +
+      FORENSIC_INVENTORY_RULES +
+      'Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
+      'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES is determined strictly by the ACTUAL distinct visual events, strikes, reactions, or camera cuts occurring inside those exact seconds (with exact start-end timestamps).\n' +
+      'CRITICAL: Each "imagePrompt" will be used directly to generate the reference image for that frame—so list EVERY visible detail (foreground objects, midground body/limb positions, facial expression, clothing folds/accessories, background rocks/dust/sky, and lighting) without omitting a single visible item!\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence summary of exact visual events","fullScript":"Scene-by-scene breakdown from 0s to ' + totalSec + 's","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"2-sentence visual observation of face, build, outfit, and gear","imagePrompt":"Standalone portrait or environment image prompt","visual":"Standalone portrait or environment image prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Dense 2-sentence forensic description covering exact camera placement, foreground/background, body stance, strike direction, defensive block, facial expression, and collision impact","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Dense 2-sentence photorealistic cinema image prompt specifying exact camera placement, foreground objects, body stance, strike direction, defensive mechanics, face/muscle/wardrobe details, impact, and lighting"}],"storyboardPrompt":"Composition prompt","deepScript":"Frame-by-frame script for this segment","scene":"Dense 2-sentence video motion prompt preserving exact camera work, body mechanics, and impact physics."}]}';
+      'Return ONLY valid JSON: {"storySummary":"3-sentence summary of exact visual events","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Complete 3-sentence visual observation of face, build, outfit, skin/hair, and accessories","imagePrompt":"Standalone portrait or environment image prompt","visual":"Standalone portrait or environment image prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.2s","action":"Complete 3-sentence forensic inventory of what is literally on screen: camera angle, foreground, midground limb/body positions, facial expression, and background details","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Complete 3-sentence photorealistic reference image prompt specifying camera angle, foreground objects, exact head/arm/hand/torso positions, facial expression, wardrobe/muscle textures, background rocks/dust/sky, and lighting"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt preserving exact camera work, body mechanics, and impact physics."}]}';
 
     const parts = [
       { inline_data: { mime_type: mime, data: b64 } },
@@ -213,16 +243,34 @@ app.post('/api/analyze-video', async (req, res) => {
               if (endSec <= cursor) endSec = Math.min(totalSec, cursor + 1);
               ep.timeRange = cursor + '-' + endSec + 's';
               ep.durationSec = Math.max(1, endSec - cursor);
-              if (Array.isArray(ep.microShots) && ep.microShots.length) {
+
+              if (!Array.isArray(ep.microShots) || !ep.microShots.length) {
+                ep.microShots = [{
+                  time: cursor + '-' + endSec + 's',
+                  action: ep.scene || 'Continuous action sequence',
+                  elements: ep.charactersInScene || p.characters.map(c => c.name),
+                  imagePrompt: ep.storyboardPrompt || ep.scene || 'Cinematic action frame'
+                }];
+              } else {
+                let mCursor = cursor;
                 const step = ep.durationSec / ep.microShots.length;
                 ep.microShots.forEach((ms, mIdx) => {
-                  const sT = Math.round((cursor + mIdx * step) * 10) / 10;
-                  const eT = mIdx === ep.microShots.length - 1 ? endSec : Math.round((cursor + (mIdx + 1) * step) * 10) / 10;
-                  ms.time = sT + '-' + eT + 's';
+                  const mm = String(ms.time || '').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
+                  let mStart = mm ? Math.max(cursor, Math.min(endSec, parseFloat(mm[1]))) : Math.round((cursor + mIdx * step) * 10) / 10;
+                  let mEnd = mm ? Math.max(mStart + 0.2, Math.min(endSec, parseFloat(mm[2]))) : Math.round((cursor + (mIdx + 1) * step) * 10) / 10;
+                  if (mIdx === 0) mStart = cursor;
+                  if (mIdx === ep.microShots.length - 1 || mEnd > endSec) mEnd = endSec;
+                  if (mStart < mCursor) mStart = mCursor;
+                  if (mEnd <= mStart) mEnd = Math.min(endSec, Math.round((mStart + 0.5) * 10) / 10);
+                  ms.time = (Math.round(mStart * 10) / 10) + '-' + (Math.round(mEnd * 10) / 10) + 's';
+                  mCursor = mEnd;
+                  if (!Array.isArray(ms.elements) || !ms.elements.length) ms.elements = ep.charactersInScene || [];
                 });
               }
+              ep.deepScript = buildDeepSegmentScript(ep);
               cursor = endSec;
             });
+            p.fullScript = 'FULL DEEP VIDEO BREAKDOWN (0-' + totalSec + 's)\n' + (p.storySummary || '') + '\n\n' + p.episodes.map(e => e.deepScript).join('\n\n');
             return res.json(p);
           }
         } catch (e) { lastErr = e.message; }
@@ -251,16 +299,15 @@ app.post('/api/recharacterize', async (req, res) => {
       idx: i,
       timeRange: e.timeRange,
       scene: e.scene,
-      deepScript: e.deepScript || '',
       microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action, imagePrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are an Elite Continuity Director. NEVER write "..." or repeat words.\n' +
-      CINEMA_7_RULES +
+    const sysText = 'You are an Elite Continuity Director. NEVER write "..." or repeat words, and NEVER omit any visual detail.\n' +
+      FORENSIC_INVENTORY_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY): "' + notes + '"\n\n') : '') +
-      'Look at the uploaded replacement image(s) and User Director Prompt. Assign clean NEW names and dense 2-sentence visual descriptions for characters/locations, and rewrite every microShot "action" and "imagePrompt" as a dense 2-sentence cinematic blueprint preserving exact camera placement, foreground/background, body stance, strike direction, defensive block, new cast face/outfit details, and collision impact.\n' +
+      'Look at the uploaded replacement image(s) and User Director Prompt. Assign clean NEW names and complete 3-sentence visual descriptions for characters/locations, and rewrite every microShot "action" and "imagePrompt" (keeping the exact same number of event frames and timestamps) as a complete 3-sentence forensic visual inventory preserving exact camera placement, foreground/midground/background, head/arm/hand/torso positions, strike/block mechanics, new cast face/outfit/accessory details, and every environment element so the generated reference image matches 100%.\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY clean valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"Clean single name","videoObservation":"2-sentence role & visual description","imagePrompt":"2-sentence visual prompt matching uploaded image","visual":"2-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Dense 2-sentence cinematic video prompt","deepScript":"Frame-by-frame script","microShots":[{"time":"0-1.5s","action":"Dense 2-sentence forensic video action with new cast names","imagePrompt":"Dense 2-sentence photorealistic image generation prompt covering all 7 cinematography points"}]}]}';
+      'Return ONLY clean valid JSON: {"storySummary":"Updated 3-sentence summary","characters":[{"name":"Clean single name","videoObservation":"3-sentence role & visual description","imagePrompt":"3-sentence visual prompt matching uploaded image","visual":"3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Complete 3-sentence forensic video action with new cast names","imagePrompt":"Complete 3-sentence photorealistic reference image prompt capturing every visible element"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
@@ -302,9 +349,11 @@ app.post('/api/recharacterize', async (req, res) => {
                 const newImgPrm = cleanStr(um.imagePrompt || um.prompt || om.imagePrompt || om.prompt);
                 return { ...om, action: newAct, imagePrompt: newImgPrm, prompt: newImgPrm, elements: mapNames(om.elements) };
               });
-              return { ...orig, charactersInScene: mapNames(orig.charactersInScene), scene: cleanStr(upd.scene || orig.scene), deepScript: cleanStr(upd.deepScript || upd.scene || orig.deepScript), microShots: mergedMicro };
+              const epObj = { ...orig, charactersInScene: mapNames(orig.charactersInScene), scene: cleanStr(upd.scene || orig.scene), microShots: mergedMicro };
+              epObj.deepScript = buildDeepSegmentScript(epObj);
+              return epObj;
             });
-            const rebuiltFull = cleanStr(p.storySummary || storySummary) + '\n\n' + mergedEps.map(e => '=== ' + e.timeRange + ' ===\n' + e.deepScript).join('\n\n');
+            const rebuiltFull = 'FULL DEEP VIDEO BREAKDOWN\n' + cleanStr(p.storySummary || storySummary) + '\n\n' + mergedEps.map(e => e.deepScript).join('\n\n');
             clearTimeout(timer);
             return res.json({ storySummary: cleanStr(p.storySummary || storySummary), fullScript: rebuiltFull, characters: p.characters || sheet, episodes: mergedEps });
           } catch (e) { lastErr = e.message; }
