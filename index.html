@@ -185,7 +185,6 @@
 </div>
 <div id="hist" style="display:none;"></div>
 <script>
-
 let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidData=null,refVidFileObj=null,refVidDur=10,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='';
 const el=id=>document.getElementById(id),err=m=>{el('errBox').innerText=m;el('errBox').style.display='block';};
 
@@ -221,8 +220,8 @@ function buildCurrentVidScript(){
   const promptsTxt=curSheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nImage Prompt: '+c.visual).join('\n\n');
   if(selectedSeg!=='all'&&curEps[0]){
     const ep=curEps[0];
-    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Micro-Shot '+(k+1)+' ['+(m.time||'')+']: '+m.action+'\n    Elements: '+(m.elements||[]).join(', ')+'\n    Prompt: '+m.prompt).join('\n\n');
-    return '=== SELECTED SEGMENT: '+(ep.timeRange||'Shot')+' ===\n\n'+(ep.deepScript||ep.scene)+'\n\n==============================\nSTEP-BY-STEP MICRO-SHOTS ('+(ep.microShots||[]).length+')\n==============================\n\n'+msTxt+'\n\n==============================\nALL ASSETS & ENVIRONMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt;
+    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Frame '+(k+1)+' ['+(m.time||'')+']: '+m.action+'\n    Elements: '+(m.elements||[]).join(', ')+'\n    Prompt: '+m.prompt).join('\n\n');
+    return '=== SELECTED SEGMENT: '+(ep.timeRange||'Shot')+' ===\n\n'+(ep.deepScript||ep.scene)+'\n\n==============================\nFRAME-BY-FRAME MICRO-SHOTS ('+(ep.microShots||[]).length+')\n==============================\n\n'+msTxt+'\n\n==============================\nALL ASSETS & ENVIRONMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt;
   }
   const sbTxt=curEps.map((e,i)=>'Segment '+(i+1)+' ['+(e.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+']: '+(e.storyboardPrompt||e.scene)).join('\n\n');
   return (fullVidMasterScript||fullVidSummary)+'\n\n==============================\nALL ASSETS & ENVIRONMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt+'\n\n==============================\nTIMELINE SEGMENTS\n==============================\n\n'+sbTxt;
@@ -237,7 +236,7 @@ el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Full Story Sc
 el('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText(el('storyOut').innerText);el('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnStoryCopy').innerText='📋 Copy Script';},1400);};
 
 function setAnalyzeBar(txt,pct){el('analyzeProgBox').style.display='block';el('analyzeProgTxt').innerText=txt;el('analyzeProgPct').innerText=pct+'%';el('analyzeProgBar').style.width=pct+'%';}
-function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'Extracting every micro-action, prop & timestamp...':txt,c);}},400);}
+function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'Extracting frame-by-frame action progression...':txt,c);}},400);}
 function endAnalyzeBar(ok){clearInterval(analyzeTimer);if(ok){setAnalyzeBar('✓ Deep Analysis Complete!',100);setTimeout(()=>{el('analyzeProgBox').style.display='none';},900);}else{el('analyzeProgBox').style.display='none';}}
 
 function updateBal(){const b=parseFloat(localStorage.getItem('rep_wallet_usd')||'0');el('bal').innerText='$'+b.toFixed(2);el('balFull').innerText='$'+b.toFixed(2)+' (TZS '+Math.round(b*2650).toLocaleString()+')';}
@@ -253,13 +252,13 @@ async function extractKeyframes(v){
   refVidDur=Math.max(5,v.duration||10);calc();
   const d=refVidDur,c=document.createElement('canvas'),s=Math.min(1,640/(v.videoWidth||640));
   c.width=Math.round((v.videoWidth||640)*s);c.height=Math.round((v.videoHeight||360)*s);
-  const ctx=c.getContext('2d'),steps=8,out=[],stamps=[];
+  const ctx=c.getContext('2d'),steps=12,out=[],stamps=[];
   for(let i=0;i<steps;i++){
     const sec=Math.min(Math.max(0.1,d-0.2),Math.round((i/(steps-1))*d*10)/10);
     stamps.push(sec.toFixed(1)+'s');
-    setAnalyzeBar('Step 1/3: Scanning frame '+(i+1)+'/'+steps+' ('+sec.toFixed(1)+'s)...',10+i*4);
+    setAnalyzeBar('Step 1/3: Scanning frame '+(i+1)+'/'+steps+' ('+sec.toFixed(1)+'s)...',8+i*3);
     v.currentTime=sec;
-    await new Promise(r=>{const fn=()=>{v.removeEventListener('seeked',fn);r();};v.addEventListener('seeked',fn);setTimeout(fn,550);});
+    await new Promise(r=>{const fn=()=>{v.removeEventListener('seeked',fn);r();};v.addEventListener('seeked',fn);setTimeout(fn,500);});
     ctx.drawImage(v,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.75));
   }
   v.currentTime=0;return{frames:out,frameTimestamps:stamps};
@@ -331,7 +330,7 @@ el('btnAnalyzeRefVid').onclick=async()=>{
   el('btnAnalyzeRefVid').disabled=true;
   try{
     const {frames,frameTimestamps}=await extractKeyframes(el('refVidPreview'));
-    startAnalyzeBar('Step 2/3: AI extracting micro-shots, props & deep script...',48);
+    startAnalyzeBar('Step 2/3: AI building frame-by-frame action storyboard...',48);
     const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({frames,frameTimestamps,videoDuration:refVidDur,userNotes:el('prompt').value.trim(),geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to analyze video.');
     endAnalyzeBar(true);
@@ -361,7 +360,7 @@ el('btnRechar').onclick=async()=>{
     if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name||sheet[i].name;sheet[i].visual=nc.visual||sheet[i].visual;}});
     if(Array.isArray(d.episodes))eps=d.episodes;
     window.selectSeg(selectedSeg);
-    alert('✅ New characters & environments detected! Script and Micro-Shots updated with original video movements locked.');
+    alert('✅ New characters & environments detected! Script and Storyboard updated with original video movements locked.');
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnRechar').disabled=false;}
 };
 
@@ -452,8 +451,8 @@ function renderSheet(){
     const list=Array.isArray(ep.microShots)&&ep.microShots.length?ep.microShots:[{time:ep.timeRange||'',action:ep.scene,elements:ep.charactersInScene||[],prompt:ep.storyboardPrompt||ep.scene,img:ep.sbImg}];
     list.forEach((m,mIdx)=>allMicros.push({epIdx,mIdx,m}));
   });
-  el('microTitleLbl').innerText='2. Step-by-Step Micro-Shots ('+allMicros.length+' Action Boxes in Selection):';
-  el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Shot '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.68rem;color:#e2e8f0;margin-top:2px;">'+(m.action||'')+'</div><div style="font-size:0.62rem;color:#38bdf8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>').join('');
+  el('microTitleLbl').innerText='2. Frame-by-Frame Action Storyboard ('+allMicros.length+' Sequential Panels):';
+  el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Frame '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.68rem;color:#e2e8f0;margin-top:2px;">'+(m.action||'')+'</div><div style="font-size:0.62rem;color:#38bdf8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">3D Storyboard</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>').join('');
 }
 
 window.uploadMicroImg=(epIdx,mIdx,inp)=>{if(inp.files[0])compressImg(inp.files[0],u=>{if(!eps[epIdx].microShots)eps[epIdx].microShots=[{time:eps[epIdx].timeRange,action:eps[epIdx].scene}];eps[epIdx].microShots[mIdx].img=u;renderSheet();});};
@@ -468,9 +467,9 @@ window.genMicroImg=async(epIdx,mIdx)=>{
   names.forEach(nm=>{const f=sheet.find(c=>c.img&&(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);});
   if(!matchedImgs.length){const anyImg=sheet.find(c=>c.img);if(anyImg)matchedImgs.push(anyImg.img);}
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:'Cinematic storyboard keyframe using the exact characters, props, and environment from the reference images: '+(m.prompt||m.action),aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:'3D greyscale animatic storyboard keyframe showing continuous active motion using the exact characters, props, and environment from the reference images: '+(m.prompt||m.action),aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);m.img=d.url;renderSheet();
-  }catch(e){if(b){b.innerText='Free Img';b.disabled=false;}err(e.message);}
+  }catch(e){if(b){b.innerText='3D Storyboard';b.disabled=false;}err(e.message);}
 };
 
 el('btnGenStoryboard').onclick=async()=>{
@@ -482,7 +481,7 @@ el('btnGenStoryboard').onclick=async()=>{
     const list=Array.isArray(targetEps[i].microShots)&&targetEps[i].microShots.length?targetEps[i].microShots:[{time:targetEps[i].timeRange,action:targetEps[i].scene}];
     for(let k=0;k<list.length;k++){
       if(!list[k].img){
-        el('btnGenStoryboard').innerText='⏳ Drawing Micro-Shot '+(k+1)+'/'+list.length+'...';
+        el('btnGenStoryboard').innerText='⏳ Drawing Panel '+(k+1)+'/'+list.length+'...';
         await window.genMicroImg(epIdx,k);
       }
     }
@@ -494,7 +493,7 @@ el('btnGenStoryboard').onclick=async()=>{
 el('btnSheet').onclick=async()=>{
   el('errBox').style.display='none';const story=el('prompt').value.trim();if(!story)return err('Please write your story first!');
   if(story===lastSheetStory&&sheet.length>0){const s=el('sheetBody').style.display==='none';el('sheetBody').style.display=s?'block':'none';renderSheet();return;}
-  el('btnSheet').disabled=true;startAnalyzeBar('Fetching & extracting all characters, props & micro-shots...',15);
+  el('btnSheet').disabled=true;startAnalyzeBar('Fetching & extracting all characters, props & frame-by-frame panels...',15);
   try{
     const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:getTargetClips(),geminiKey:localStorage.getItem('gem_api_key')||''})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed to analyze story.');
@@ -555,4 +554,3 @@ el('btnHist').onclick=()=>{const s=el('hist').style.display==='none';el('hist').
 </script>
 </body>
 </html>
-
