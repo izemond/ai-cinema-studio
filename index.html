@@ -236,7 +236,7 @@ el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Full Story Sc
 el('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText(el('storyOut').innerText);el('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnStoryCopy').innerText='📋 Copy Script';},1400);};
 
 function setAnalyzeBar(txt,pct){el('analyzeProgBox').style.display='block';el('analyzeProgTxt').innerText=txt;el('analyzeProgPct').innerText=pct+'%';el('analyzeProgBar').style.width=pct+'%';}
-function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'AI watching full video & logging exact timestamps...':txt,c);}},400);}
+function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'AI inspecting extracted real frames & logging timestamps...':txt,c);}},400);}
 function endAnalyzeBar(ok,msg){clearInterval(analyzeTimer);if(ok){setAnalyzeBar(msg||'✓ Complete!',100);setTimeout(()=>{el('analyzeProgBox').style.display='none';},1200);}else{el('analyzeProgBox').style.display='none';}}
 
 function updateBal(){const b=parseFloat(localStorage.getItem('rep_wallet_usd')||'0');el('bal').innerText='$'+b.toFixed(2);el('balFull').innerText='$'+b.toFixed(2)+' (TZS '+Math.round(b*2650).toLocaleString()+')';}
@@ -313,12 +313,22 @@ el('btnAnalyzeRefVid').onclick=async()=>{
   el('btnAnalyzeRefVid').disabled=true;
   const userTyped=el('prompt').value.trim();
   try{
-    setAnalyzeBar('Step 1/3: Preparing full video stream...',18);
-    if(!refVidData){refVidData=await new Promise(r=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.readAsDataURL(refVidFileObj);});}
-    startAnalyzeBar('Step 2/3: AI watching full video & reading your prompt...',42);
-    const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoBase64:refVidData,videoMime:refVidFileObj.type||'video/mp4',videoDuration:refVidDur,userNotes:userTyped,geminiKey:gk})});
+    setAnalyzeBar('Step 1/3: Capturing exact frame-by-frame snapshots from video...',15);
+    const v=el('refVidPreview');
+    const dur=Math.max(2,v.duration||refVidDur||10);
+    const maxFrames=Math.min(28,Math.max(6,Math.ceil(dur/1.5)));
+    const step=dur/maxFrames;
+    const sampledFrames=[];
+    for(let i=0;i<maxFrames;i++){
+      const t=Math.min(dur-0.15,Math.round((i*step+0.1)*10)/10);
+      const img=await grabVidFrameAt(t);
+      if(img)sampledFrames.push({time:t,img});
+      setAnalyzeBar('Step 1/3: Reading frame at '+t+'s ('+(i+1)+'/'+maxFrames+')...',15+Math.round((i/maxFrames)*35));
+    }
+    startAnalyzeBar('Step 2/3: AI inspecting all '+sampledFrames.length+' real frames visually...',55);
+    const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sampledFrames,videoMime:refVidFileObj.type||'video/mp4',videoDuration:dur,userNotes:userTyped,geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to analyze video.');
-    endAnalyzeBar(true,'✓ Full Video Analyzed!');
+    endAnalyzeBar(true,'✓ All Real Frames Analyzed!');
     fullVidSummary=d.storySummary||'';
     fullVidMasterScript=d.fullScript||'';
     if(!userTyped&&fullVidSummary)el('prompt').value=fullVidSummary;
@@ -333,7 +343,9 @@ el('btnRechar').onclick=async()=>{
   el('errBox').style.display='none';
   const gk=localStorage.getItem('gem_api_key')||'';
   if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
-  const userPrompt=el('prompt').value.trim();
+  const currentTxt=el('prompt').value.trim();
+  const isDefaultSummary=currentTxt===fullVidSummary;
+  const userPrompt=isDefaultSummary?'':currentTxt;
   const hasImg=sheet.some(c=>c.img&&c.img.startsWith('data:image'));
   if(!hasImg&&!userPrompt)return err('Upload at least 1 image (+ Upload) OR write your custom prompt instructions first!');
   el('btnRechar').disabled=true;
@@ -342,13 +354,12 @@ el('btnRechar').onclick=async()=>{
     const res=await fetch('/api/recharacterize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,episodes:eps,storySummary:fullVidSummary,fullScript:fullVidMasterScript,userPrompt,geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to apply prompt & new cast.');
     endAnalyzeBar(true,'✅ Prompt & Cast Applied!');
-    if(d.storySummary)fullVidSummary=d.storySummary;
+    if(d.storySummary){fullVidSummary=d.storySummary;if(isDefaultSummary||!userPrompt)el('prompt').value=d.storySummary;}
     if(d.fullScript)fullVidMasterScript=d.fullScript;
     if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name||sheet[i].name;if(nc.videoObservation)sheet[i].videoObservation=nc.videoObservation;const pVal=nc.imagePrompt||nc.visual;if(pVal){sheet[i].imagePrompt=pVal;sheet[i].visual=pVal;}}});
     if(Array.isArray(d.episodes))eps=d.episodes;
-    const savedPrompt=el('prompt').value;
     window.selectSeg(selectedSeg);
-    if(savedPrompt.trim())el('prompt').value=savedPrompt;
+    if(userPrompt)el('prompt').value=userPrompt;
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnRechar').disabled=false;}
 };
 
