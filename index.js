@@ -1,5 +1,9 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
+const { execFile } = require('child_process');
+const ffmpegPath = require('ffmpeg-static');
+
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static(__dirname));
@@ -11,7 +15,7 @@ const gemHost = ['https://', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
 
 async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
-  const fullPrompt = prompt + ', ultra-realistic 8k cinema still, 35mm film lens';
+  const fullPrompt = prompt + ', realistic live-action cinema still inside the exact story environment, 35mm film lens, no white studio wall';
 
   if (geminiKey) {
     try {
@@ -20,7 +24,7 @@ async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           instances: [{ prompt: fullPrompt }],
-          parameters: { sampleCount: 1, aspectRatio: aspectRatio || '1:1' }
+          parameters: { sampleCount: 1, aspectRatio: aspectRatio || '16:9' }
         })
       });
       if (r1.ok) {
@@ -45,7 +49,7 @@ async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
   if (repKey) {
     const url = await callReplicate('black-forest-labs/flux-schnell', {
       prompt: fullPrompt,
-      aspect_ratio: aspectRatio || '1:1',
+      aspect_ratio: aspectRatio || '16:9',
       output_format: 'jpg'
     }, repKey, null);
     const r3 = await fetch(url);
@@ -82,11 +86,7 @@ async function callReplicate(model, input, apiKey, job) {
   });
   const raw = await res.text();
   let pred = {};
-  try {
-    pred = JSON.parse(raw);
-  } catch (e) {
-    throw new Error('Model (' + model + ') haikupatikana kwenye Replicate (HTTP ' + res.status + ').');
-  }
+  try { pred = JSON.parse(raw); } catch (e) { throw new Error('Model (' + model + ') haikupatikana kwenye Replicate (HTTP ' + res.status + ').'); }
   if (!res.ok) throw new Error('Replicate (' + res.status + '): ' + (pred.detail || pred.title || JSON.stringify(pred)));
   while (pred.status !== 'succeeded' && pred.status !== 'failed' && pred.status !== 'canceled') {
     if (job && job.cancelled) throw new Error('Stopped by user.');
@@ -98,59 +98,60 @@ async function callReplicate(model, input, apiKey, job) {
   return Array.isArray(pred.output) ? pred.output[0] : pred.output;
 }
 
-function smartCharacterMatch(chunk, characters) {
-  let bestChar = characters[0];
-  let earliestPos = Infinity;
-  for (const c of characters) {
-    const m = chunk.match(new RegExp('\\b' + c.name + '\\b', 'i'));
-    if (m && m.index < earliestPos) {
-      earliestPos = m.index;
-      bestChar = c;
-    }
-  }
-  return bestChar;
-}
-
 function localAnalyzeStory(story, episodeCount) {
   const count = Math.max(1, parseInt(episodeCount) || 3);
-  const stop = new Set(['The','This','That','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her','Action','Paris','Boma','Kwa','Lakini','Hapo','Siku','Muda','Watu','Vijana','Nchi']);
+  const stop = new Set(['The','This','That','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her','Action','Kwa','Lakini','Hapo','Siku','Muda','Watu','Vijana','Nchi']);
   const matches = story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || [];
   const freq = {};
   matches.forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
-  const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 4).map(name => ({
-    name, visual: 'Cinematic portrait of ' + name + ', 8k film still: ' + story.slice(0, 150)
+
+  // Bila kikomo: chukua wahusika na maeneo yote yaliyotajwa
+  const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).map(name => ({
+    name,
+    type: 'Character/Element',
+    visual: 'Cinematic movie frame of ' + name + ' inside the exact story environment: ' + story.slice(0, 180)
   }));
-  if (!characters.length) characters.push({ name: 'Main Hero', visual: 'Cinematic hero portrait: ' + story.slice(0, 150) });
+  if (!characters.length) characters.push({ name: 'Main Scene', type: 'Element', visual: 'Cinematic movie frame in scene setting: ' + story.slice(0, 180) });
 
   const sents = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 8);
-  const cams = ['handheld tracking shot', 'wide cinematic shot', 'low angle hero shot', 'FPV action sweep'];
+  const cams = ['smooth tracking shot', 'wide cinematic shot', 'medium action shot', 'dynamic follow shot'];
   const episodes = Array.from({ length: count }, (_, i) => {
     const chunk = sents[i % Math.max(1, sents.length)] || story;
-    const found = smartCharacterMatch(chunk, characters);
+    const involved = characters.filter(c => new RegExp('\\b' + c.name + '\\b', 'i').test(chunk)).map(c => c.name);
+    if (!involved.length) involved.push(characters[0].name);
     return {
-      character: found.name,
-      scene: chunk + '. Live-action cinema, ' + cams[i % cams.length] + ', realistic sound, 24fps.'
+      character: involved[0],
+      charactersInScene: involved,
+      scene: chunk + '. Seamless live-action cinema, ' + cams[i % cams.length] + ', realistic sound, 24fps.'
     };
   });
   return { characters, episodes };
 }
 
-app.post('/api/analyze-story', async (req, res) => {
-  const { story, episodeCount, geminiKey } = req.body;
-  const count = Math.max(1, parseInt(episodeCount) || 3);
-  const apiKey = process.env.GEMINI_API_KEY || geminiKey;
-
+async function generateAIBreakdown(story, count, apiKey) {
   if (apiKey && story) {
     try {
-      const sysPrompt = `Analyze this film story and break it into exactly ${count} sequential video scenes/episodes.
+      const sysPrompt = `You are a master AI Film Director & Production Designer with NO LIMITS.
+Analyze this story deeply and extract EVERY single character, key prop/object (e.g., lampposts, cars, special items), and distinct environment/location needed to visualize the entire story faithfully. Do NOT limit the number of items—list every visual element required.
+Then break the story into ${count} sequential continuous film scenes (each 10 seconds) that flow seamlessly from start to finish.
+
 Story: "${story}"
-Return ONLY valid JSON (no markdown) in this exact structure:
+
+Return ONLY valid JSON (no markdown) in this exact format:
 {
   "characters": [
-    { "name": "CHARACTER_NAME", "visual": "Detailed English visual description of face, age, clothing, ethnicity for portrait generation" }
+    {
+      "name": "EXACT_NAME_OF_CHARACTER_PROP_OR_LOCATION",
+      "type": "Character | Prop | Location",
+      "visual": "Detailed cinematic film-still prompt showing this character, prop, or location INSIDE the exact story environment (never a blank white studio background), 8k, 35mm lens."
+    }
   ],
   "episodes": [
-    { "character": "PRIMARY_CHARACTER_NAME_IN_THIS_SCENE", "scene": "Detailed English cinematic prompt describing the exact action, character appearance/clothing, setting, camera angle, and sound effects so a video AI renders it accurately." }
+    {
+      "character": "PRIMARY_SUBJECT_NAME",
+      "charactersInScene": ["ALL_SUBJECTS_AND_PROPS_APPEARING_IN_THIS_SCENE"],
+      "scene": "Complete English cinematic video prompt describing continuous action, explicit appearance/clothing of every character present, exact props/environment, camera movement, and sound effects."
+    }
   ]
 }`;
       const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
@@ -165,13 +166,56 @@ Return ONLY valid JSON (no markdown) in this exact structure:
         txt = txt.replace(/```json/gi, '').replace(/```/g, '').trim();
         const parsed = JSON.parse(txt);
         if (Array.isArray(parsed.characters) && Array.isArray(parsed.episodes) && parsed.episodes.length) {
-          return res.json(parsed);
+          return parsed;
         }
       }
     } catch (e) {}
   }
+  return localAnalyzeStory(story || '', count);
+}
 
-  res.json(localAnalyzeStory(story || '', count));
+async function mergeVideosToSingleClip(videoUrls, jobId) {
+  const outDir = path.join(__dirname, 'renders');
+  if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+  const tempFiles = [];
+  const listFile = path.join(outDir, `${jobId}_list.txt`);
+  const finalName = `${jobId}_full_movie.mp4`;
+  const finalPath = path.join(outDir, finalName);
+
+  for (let i = 0; i < videoUrls.length; i++) {
+    const res = await fetch(videoUrls[i]);
+    const buf = Buffer.from(await res.arrayBuffer());
+    const p = path.join(outDir, `${jobId}_part_${i}.mp4`);
+    fs.writeFileSync(p, buf);
+    tempFiles.push(p);
+  }
+
+  fs.writeFileSync(listFile, tempFiles.map(f => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
+
+  await new Promise((resolve, reject) => {
+    execFile(ffmpegPath, ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', finalPath], (err) => {
+      if (err) {
+        execFile(ffmpegPath, ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', finalPath], (err2) => {
+          if (err2) reject(err2); else resolve();
+        });
+      } else {
+        resolve();
+      }
+    });
+  });
+
+  tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch (e) {} });
+  try { fs.unlinkSync(listFile); } catch (e) {}
+
+  return '/renders/' + finalName;
+}
+
+app.post('/api/analyze-story', async (req, res) => {
+  const { story, episodeCount, geminiKey } = req.body;
+  const count = Math.max(1, parseInt(episodeCount) || 3);
+  const apiKey = process.env.GEMINI_API_KEY || geminiKey;
+  const result = await generateAIBreakdown(story, count, apiKey);
+  res.json(result);
 });
 
 app.post('/api/generate-image', async (req, res) => {
@@ -186,69 +230,134 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, model, prompt, idea, count, aspectRatio, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, openaiKey, geminiKey, singleUsd } = req.body;
-  jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing...', videos: [], autoImgUrl: null, error: null, cancelled: false };
+  const { mode, isProMovie, model, prompt, idea, count, aspectRatio, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, openaiKey, geminiKey, singleUsd } = req.body;
+  jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing Unlimited Engine...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
   (async () => {
     const job = jobs[jobId];
     try {
-      const sheet = Array.isArray(characterSheet) ? characterSheet : [];
+      const sheet = Array.isArray(characterSheet) ? JSON.parse(JSON.stringify(characterSheet)) : [];
+      const gemK = process.env.GEMINI_API_KEY || geminiKey;
+
+      // Kama Auto-Img imewashwa, tengeneza picha za wahusika na vitu VYOTE vilivyokosekana bila kikomo!
+      if (autoImage) {
+        if (!sheet.length) {
+          job.progress = 8; job.stepText = 'Inachambua Wahusika & Vitu Vyote...';
+          const autoPlan = await generateAIBreakdown(idea || prompt, parseInt(count) || 3, gemK);
+          autoPlan.characters.forEach(c => sheet.push(c));
+        }
+        for (let k = 0; k < sheet.length; k++) {
+          if (job.cancelled) break;
+          if (!sheet[k].img) {
+            job.progress = Math.round(10 + ((k / Math.max(1, sheet.length)) * 12));
+            job.stepText = `Inatengeneza Picha (${k + 1}/${sheet.length}): ${sheet[k].name}...`;
+            try {
+              sheet[k].img = await callGeminiOrFreeImage(sheet[k].visual, aspectRatio, gemK, apiKey);
+            } catch (imgErr) {}
+          }
+        }
+      }
+
       let fallbackImg = imageBase64 || (sheet.find(c => c.img) || {}).img || null;
       if (!fallbackImg && autoImage) {
-        job.progress = 12; job.stepText = 'Creating Reference Image...';
-        fallbackImg = await callGeminiOrFreeImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, geminiKey, apiKey);
+        job.progress = 22; job.stepText = 'Creating Master Reference Scene...';
+        fallbackImg = await callGeminiOrFreeImage('Cinematic 8k movie still: ' + (idea || prompt), aspectRatio, gemK, apiKey);
         job.autoImgUrl = fallbackImg;
       }
 
-      const buildInput = (txt, img) => {
+      const buildInput = (txt, imgsList) => {
         const p = txt + (enableAudio ? ', realistic sound effects' : '');
         const d = parseInt(duration) || 10;
+        const primaryImg = imgsList[0] || null;
 
         if (model.includes('minimax/video-01')) {
           const inp = { prompt: p, prompt_optimizer: true };
-          if (img) inp.first_frame_image = img;
-          return inp;
-        }
-        if (model.includes('hailuo')) {
-          const inp = { prompt: p, duration: d <= 6 ? 6 : 10, resolution: '768p', prompt_optimizer: true };
-          if (img) inp.first_frame_image = img;
+          if (primaryImg) inp.first_frame_image = primaryImg;
           return inp;
         }
         if (model.includes('seedance')) {
           const inp = { prompt: p, duration: Math.min(12, Math.max(4, d)), aspect_ratio: aspectRatio || '16:9', resolution: '720p', generate_audio: !!enableAudio };
-          if (img) inp.image = img;
+          if (primaryImg) inp.image = primaryImg;
+          if (imgsList.length > 1) inp.reference_images = imgsList.slice(0, 4);
           return inp;
         }
         if (model.includes('kling-v4')) {
           const inp = { prompt: p, duration: Math.min(30, Math.max(3, d)), aspect_ratio: aspectRatio || '16:9', resolution: '720p' };
-          if (img) inp.start_image = img;
+          if (primaryImg) inp.start_image = primaryImg;
+          if (imgsList.length > 1) inp.reference_images = imgsList.slice(0, 4);
           return inp;
         }
         if (model.includes('kling-v3')) {
           const inp = { prompt: p, duration: Math.min(15, Math.max(3, d)), aspect_ratio: aspectRatio || '16:9', mode: 'standard', generate_audio: !!enableAudio };
-          if (img) inp.start_image = img;
+          if (primaryImg) inp.start_image = primaryImg;
           return inp;
         }
         const inp = { prompt: p, aspect_ratio: aspectRatio || '16:9', duration: d <= 5 ? 5 : 10 };
-        if (img) inp.start_image = img;
+        if (primaryImg) inp.start_image = primaryImg;
         return inp;
       };
 
       if (mode === 'manual') {
-        job.stepText = 'Rendering shot...'; job.progress = 30;
-        const url = await callReplicate(model, buildInput(prompt, fallbackImg), apiKey, job);
+        job.stepText = 'Rendering shot...'; job.progress = 35;
+        const allImgs = sheet.filter(c => c.img).map(c => c.img);
+        if (!allImgs.length && fallbackImg) allImgs.push(fallbackImg);
+        const url = await callReplicate(model, buildInput(prompt, allImgs), apiKey, job);
         job.videos.push({ title: 'Generated Shot', desc: prompt, url, cost: singleUsd });
       } else {
         const num = parseInt(count) || 3;
-        const scenes = (Array.isArray(plannedEpisodes) && plannedEpisodes.length) ? plannedEpisodes.slice(0, num) : localAnalyzeStory(idea, num).episodes;
+        let scenes = (Array.isArray(plannedEpisodes) && plannedEpisodes.length) ? plannedEpisodes.slice(0, num) : null;
+
+        if (!scenes) {
+          job.stepText = 'AI Inaunda Story & Scenes Zote...'; job.progress = 24;
+          const autoPlan = await generateAIBreakdown(idea || prompt, num, gemK);
+          scenes = autoPlan.episodes;
+        }
+
+        const renderedUrls = [];
         for (let i = 0; i < scenes.length; i++) {
           if (job.cancelled) break;
-          const it = typeof scenes[i] === 'string' ? { character: '', scene: scenes[i] } : scenes[i];
-          const mc = sheet.find(c => c.img && it.character && c.name.toLowerCase().includes(it.character.toLowerCase()));
-          job.stepText = 'Rendering Ep ' + (i + 1) + '/' + scenes.length + '...';
-          job.progress = Math.round(20 + ((i / scenes.length) * 75));
-          const url = await callReplicate(model, buildInput(it.scene, mc ? mc.img : fallbackImg), apiKey, job);
-          job.videos.push({ title: 'Episode ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
+          const it = typeof scenes[i] === 'string' ? { character: '', charactersInScene: [], scene: scenes[i] } : scenes[i];
+          const namesInScene = Array.isArray(it.charactersInScene) && it.charactersInScene.length
+            ? it.charactersInScene
+            : (it.character ? [it.character] : []);
+
+          // Kusanya picha ZOTE za wahusika na vitu vilivyomo kwenye scene hii
+          const sceneImgs = [];
+          namesInScene.forEach(nm => {
+            const found = sheet.find(c => c.img && c.name.toLowerCase().includes(nm.toLowerCase()));
+            if (found && !sceneImgs.includes(found.img)) sceneImgs.push(found.img);
+          });
+          if (!sceneImgs.length && fallbackImg) sceneImgs.push(fallbackImg);
+
+          job.stepText = isProMovie
+            ? `Inatengeneza Sehemu ${i + 1}/${scenes.length} ya Movie...`
+            : `Rendering Ep ${i + 1}/${scenes.length}...`;
+          job.progress = Math.round(25 + ((i / scenes.length) * 65));
+          const url = await callReplicate(model, buildInput(it.scene, sceneImgs), apiKey, job);
+          renderedUrls.push(url);
+
+          if (!isProMovie) {
+            job.videos.push({ title: 'Episode ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
+          }
+        }
+
+        if (isProMovie && renderedUrls.length > 0 && !job.cancelled) {
+          job.stepText = 'Inaunganisha Movie Nzima kuwa Clip Moja...';
+          job.progress = 94;
+          let singleMovieUrl = renderedUrls[0];
+          if (renderedUrls.length > 1) {
+            try {
+              singleMovieUrl = await mergeVideosToSingleClip(renderedUrls, jobId);
+            } catch (mergeErr) {
+              singleMovieUrl = renderedUrls[0];
+            }
+          }
+          job.videos = [{
+            title: `PRO Full Movie (${renderedUrls.length * (parseInt(duration) || 10)}s Continuous Clip)`,
+            desc: idea || prompt,
+            url: singleMovieUrl,
+            cost: singleUsd * renderedUrls.length
+          }];
         }
       }
       job.progress = 100; job.status = 'completed'; job.stepText = 'Completed!';
@@ -268,7 +377,7 @@ app.post('/api/full-story', async (req, res) => {
 
     const durationRule = mode === 'episode'
       ? `Format: DRAMA SERIES with ${episodeCount} Episodes. As an AI Showrunner, automatically determine the ideal number of scenes per episode to create gripping pacing, emotional depth, and strong cliffhangers.`
-      : `Format: TIMED FILM / VIDEO of ${timeVal} ${timeUnit === 'sec' ? 'Seconds' : 'Hours'}. As an AI Director, automatically determine the ideal number of scenes and pacing so the complete story fits naturally within ${timeVal} ${timeUnit}.`;
+      : `Format: TIMED FILM / VIDEO of ${timeVal} ${timeUnit === 'sec' ? 'Seconds' : (timeUnit === 'min' ? 'Minutes' : 'Hours')}. As an AI Director, automatically determine the ideal number of scenes and pacing so the complete story fits naturally within ${timeVal} ${timeUnit}.`;
 
     const fullPrompt = `You are a master film and drama screenwriter.
 User Story Idea: "${prompt}"
@@ -277,11 +386,10 @@ Visual Style: ${model || 'Kling 4.0 Cinema'} (${ratio || '16:9'}).
 
 Write a COMPLETE FULL STORY SCRIPT including:
 1. TITLE
-2. MAIN CHARACTERS
+2. ALL CHARACTERS, KEY PROPS & LOCATIONS (unlimited)
 3. FULL SCENE-BY-SCENE BREAKDOWN & DIALOGUE with strong dramatic flow.`;
 
     const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
-
     const response = await fetch(gemUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -300,4 +408,4 @@ Write a COMPLETE FULL STORY SCRIPT including:
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log('IZE Cinema Live on ' + PORT));
+app.listen(PORT, () => console.log('IZE Cinema Unlimited Live on ' + PORT));
