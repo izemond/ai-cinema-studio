@@ -37,7 +37,7 @@
 <div class="hdr">
   <div class="brand"><div class="ico">IZE</div><span>IZE Cinema</span></div>
   <div>
-    <button class="pill" id="btnApi">Rep: <span id="bal">\$0.00</span></button>
+    <button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button>
     <button class="pill" id="btnHist">History</button>
   </div>
 </div>
@@ -61,10 +61,10 @@
   </div>
   <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;margin-bottom:10px;">Save API Keys</button>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:#94a3b8;border-top:1px solid #334155;padding-top:9px;">
-    <span>Bal: <b id="balFull" style="color:#34d399;">\$0.00</b></span>
+    <span>Bal: <b id="balFull" style="color:#34d399;">$0.00</b></span>
     <div>
       <a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a>
-      <button id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;">Sync \$</button>
+      <button id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;">Sync $</button>
     </div>
   </div>
 </div>
@@ -78,7 +78,7 @@
       <button class="tab" data-m="image">Free Img</button>
     </div>
     <div style="display:flex;gap:8px;align-items:flex-start;">
-      <textarea id="prompt" placeholder="Andika wazo lako la story — AI itatambua wahusika, vitu na mandhari yote bila kikomo..."></textarea>
+      <textarea id="prompt" placeholder="Write your story idea — AI will extract unlimited characters, props & environments and merge into 1 full clip..."></textarea>
       <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;">
         <img id="refThumb" style="width:56px;height:56px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;display:block;">
         <span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;">Remove</span>
@@ -86,7 +86,7 @@
     </div>
     <div id="sheetWrap">
       <button id="btnSheet" class="btn-sheet">Read Story & Open Unlimited Sheet — FREE</button>
-      <button id="btnGenAllChars" class="btn-sheet" style="display:none;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin-top:0;">⚡ Generate All Missing Images (Bila Kikomo)</button>
+      <button id="btnGenAllChars" class="btn-sheet" style="display:none;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin-top:0;">⚡ Generate All Missing Images (Unlimited)</button>
       <div id="sheetGrid" class="grid2"></div>
       <div id="planList"></div>
     </div>
@@ -96,7 +96,7 @@
         <button type="button" id="izeBtnEp" style="flex:1;padding:9px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-weight:700;cursor:pointer;">📺 Episode (1 - 100+)</button>
       </div>
       <div id="izeRowTime" style="display:flex;gap:8px;margin-bottom:8px;">
-        <input type="number" id="izeTimeVal" value="20" min="1" step="any" placeholder="Andika muda (mfano 20)" style="flex:1;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;" />
+        <input type="number" id="izeTimeVal" value="20" min="1" step="any" placeholder="Enter duration (e.g. 20)" style="flex:1;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;" />
         <select id="izeTimeUnit" style="width:95px;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
           <option value="sec">Sec</option>
           <option value="min" selected>Min</option>
@@ -104,19 +104,19 @@
         </select>
       </div>
       <div id="izeRowEp" style="display:none;margin-bottom:8px;">
-        <input type="number" id="izeEpCount" value="3" min="1" placeholder="Andika idadi ya Episodes (1, 2, 3, 100...)" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;" />
+        <input type="number" id="izeEpCount" value="3" min="1" placeholder="Enter Episode count (1, 2, 3, 100...)" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;" />
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;border-top:1px solid #283548;padding-top:7px;">
-        <span>Jumla ya Bajeti (\$):</span>
+        <span>Total Budget ($):</span>
         <input type="number" id="budget" value="180.00" step="0.01" style="width:95px;text-align:right;color:#fbbf24;font-weight:800;font-size:0.9rem;">
       </div>
     </div>
     <div id="vidChips" class="chips">
       <div class="chip"><select id="model">
-        <option value="kwaivgi/kling-v4.0" data-r="0.15">Kling 4.0 Cinema (\$0.15/s)</option>
-        <option value="bytedance/seedance-2.0" data-r="0.16">Seedance 2.0 Audio (\$0.16/s)</option>
-        <option value="kwaivgi/kling-v3-video" data-r="0.17">Kling 3.0 Audio (\$0.17/s)</option>
-        <option value="minimax/video-01" data-r="0.08">MiniMax 01 (\$0.08/s)</option>
+        <option value="kwaivgi/kling-v4.0" data-r="0.15">Kling 4.0 Cinema ($0.15/s)</option>
+        <option value="bytedance/seedance-2.0" data-r="0.16">Seedance 2.0 Audio ($0.16/s)</option>
+        <option value="kwaivgi/kling-v3-video" data-r="0.17">Kling 3.0 Audio ($0.17/s)</option>
+        <option value="minimax/video-01" data-r="0.08">MiniMax 01 ($0.08/s)</option>
       </select></div>
       <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
       <div class="chip" id="durChip" style="display:none;"><select id="dur"><option value="6">6s / Ep</option><option value="10" selected>10s / Ep</option></select></div>
@@ -125,12 +125,12 @@
       <div class="chip" id="audChip">Audio: ON</div>
     </div>
     <div id="imgChips" class="chips" style="display:none;">
-      <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini / Flux — FREE (\$0.00)</option><option value="openai">ChatGPT GPT-Image-1 (\$0.04)</option></select></div>
+      <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini / Flux — FREE ($0.00)</option><option value="openai">ChatGPT GPT-Image-1 ($0.04)</option></select></div>
       <div class="chip"><select id="imgAr"><option value="16:9">16:9 Landscape</option><option value="9:16">9:16 Portrait</option><option value="1:1">1:1 Square</option></select></div>
     </div>
     <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;line-height:1.4;"></div>
     <button id="btnGen" class="gen">Generate PRO Movie (Single Full Clip)</button>
-    <button type="button" id="btnFullStory" style="width:100%;margin-top:10px;padding:13px;border-radius:12px;border:none;background:linear-gradient(90deg,#10b981,#059669);color:#030712;font-weight:800;font-size:0.95rem;cursor:pointer;">📖 Generate Full Story (Script Nzima)</button>
+    <button type="button" id="btnFullStory" style="width:100%;margin-top:10px;padding:13px;border-radius:12px;border:none;background:linear-gradient(90deg,#10b981,#059669);color:#030712;font-weight:800;font-size:0.95rem;cursor:pointer;">📖 Generate Full Story (Complete Script)</button>
     <div id="storyOut" style="display:none;white-space:pre-wrap;background:#090d16;border:1px solid #1e293b;color:#f8fafc;padding:14px;border-radius:12px;margin-top:12px;font-size:0.9rem;line-height:1.55;max-height:420px;overflow-y:auto;"></div>
   </div>
   <div id="progBox" class="box" style="display:none;">
@@ -146,18 +146,18 @@
 
 <script>
 let mode='pro', izeMode='time', autoImg=false, audio=true, refImg=null, sheet=[], eps=[], pollT=null, activeJobId=null;
-const \$ = id => document.getElementById(id);
-const err = m => { ('errBox').innerText = m; ('errBox').style.display = 'block'; };
+const $ = id => document.getElementById(id);
+const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
 
 function updateBal() {
   const b = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
-  ('bal').innerText = '' + b.toFixed(2);
-  ('balFull').innerText = '' + b.toFixed(2) + ' (TZS ' + Math.round(b * 2650).toLocaleString() + ')';
+  $('bal').innerText = '$' + b.toFixed(2);
+  $('balFull').innerText = '$' + b.toFixed(2) + ' (TZS ' + Math.round(b * 2650).toLocaleString() + ')';
 }
 updateBal();
 
-\$('btnSyncBal').onclick = () => {
-  const v = prompt('Weka salio lako la sasa la Replicate USD (mfano 5.00):');
+$('btnSyncBal').onclick = () => {
+  const v = prompt('Enter your current Replicate USD balance (e.g. 5.00):');
   if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateBal(); }
 };
 
@@ -176,98 +176,109 @@ function compressImgFile(file, cb) {
   r.readAsDataURL(file);
 }
 
-\$('refFile').onchange = e => {
+$('refFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   compressImgFile(f, dataUrl => {
     refImg = dataUrl;
-    \$('refThumb').src = refImg; ('refWrap').style.display = 'block'; ('refLbl').innerText = 'Img Ready';
+    $('refThumb').src = refImg; $('refWrap').style.display = 'block'; $('refLbl').innerText = 'Img Ready';
   });
 };
-('btnClearRef').onclick = () => refImg = null; ('refFile').value = ''; ('refWrap').style.display = 'none'; ('refLbl').innerText = '+ Ref Img'; };
+$('btnClearRef').onclick = () => { refImg = null; $('refFile').value = ''; $('refWrap').style.display = 'none'; $('refLbl').innerText = '+ Ref Img'; };
 
 function syncKeys() {
   const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
-  if (gk) { ('gemKey').style.display='none'; ('gemOk').style.display='inline'; }
-  if (rk) { ('repKey').style.display='none'; ('repOk').style.display='inline'; }
-  if (ok) { ('oaiKey').style.display='none'; ('oaiOk').style.display='inline'; }
-  if (!gk && !rk) \$('apiBox').style.display='block';
+  if (gk) { $('gemKey').style.display='none'; $('gemOk').style.display='inline'; }
+  if (rk) { $('repKey').style.display='none'; $('repOk').style.display='inline'; }
+  if (ok) { $('oaiKey').style.display='none'; $('oaiOk').style.display='inline'; }
+  if (!gk && !rk) $('apiBox').style.display='block';
 }
 syncKeys();
 
-\$('btnApi').onclick = () => { ('apiBox').style.display = ('apiBox').style.display==='none'?'block':'none'; };
-('gemOk').onclick = () => ('gemKey').style.display='block'; \(('gemOk').style.display='none'; };\)('repOk').onclick = () => { ('repKey').style.display='block'; ('repOk').style.display='none'; };
-('oaiOk').onclick = () => ('oaiKey').style.display='block'; \(('oaiOk').style.display='none'; };\)('btnSaveKeys').onclick = () => {
-  if (\(('gemKey').value.trim()) localStorage.setItem('gem_api_key',\)('gemKey').value.trim());
-  if (\(('repKey').value.trim()) localStorage.setItem('rep_api_key',\)('repKey').value.trim());
-  if (\(('oaiKey').value.trim()) localStorage.setItem('oai_api_key',\)('oaiKey').value.trim());
-  syncKeys(); \$('apiBox').style.display='none';
+$('btnApi').onclick = () => { $('apiBox').style.display = $('apiBox').style.display==='none'?'block':'none'; };
+$('gemOk').onclick = () => { $('gemKey').style.display='block'; $('gemOk').style.display='none'; };
+$('repOk').onclick = () => { $('repKey').style.display='block'; $('repOk').style.display='none'; };
+$('oaiOk').onclick = () => { $('oaiKey').style.display='block'; $('oaiOk').style.display='none'; };
+$('btnSaveKeys').onclick = () => {
+  if ($('gemKey').value.trim()) localStorage.setItem('gem_api_key', $('gemKey').value.trim());
+  if ($('repKey').value.trim()) localStorage.setItem('rep_api_key', $('repKey').value.trim());
+  if ($('oaiKey').value.trim()) localStorage.setItem('oai_api_key', $('oaiKey').value.trim());
+  syncKeys(); $('apiBox').style.display='none';
 };
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   mode = b.dataset.m;
   document.querySelectorAll('.tab').forEach(x => x.className='tab');
   b.className = 'tab ' + (mode==='pro'?'pro':mode==='image'?'gem':'on');
-  \$('proWrap').style.display = mode==='pro'?'block':'none';
-  \(('sheetWrap').style.display = (mode==='pro'\vert{}\vert{}mode==='auto')?'block':'none';\)('vidChips').style.display = mode==='image'?'none':'flex';
-  \(('imgChips').style.display = mode==='image'?'flex':'none';\)('durChip').style.display = mode==='auto'?'inline-flex':'none';
-  \(('btnGen').className = mode==='image'?'gen tab gem':'gen';\)('btnGen').innerText = mode==='image'?'Generate Free Image':(mode==='pro'?'Generate PRO Movie (Single Full Clip)':(mode==='auto'?'Generate Episodes':'Generate Single Video'));
+  $('proWrap').style.display = mode==='pro'?'block':'none';
+  $('sheetWrap').style.display = (mode==='pro'||mode==='auto')?'block':'none';
+  $('vidChips').style.display = mode==='image'?'none':'flex';
+  $('imgChips').style.display = mode==='image'?'flex':'none';
+  $('durChip').style.display = mode==='auto'?'inline-flex':'none';
+  $('btnGen').className = mode==='image'?'gen tab gem':'gen';
+  $('btnGen').innerText = mode==='image'?'Generate Free Image':(mode==='pro'?'Generate PRO Movie (Single Full Clip)':(mode==='auto'?'Generate Episodes':'Generate Single Video'));
   calc();
 });
 
-\$('izeBtnTime').onclick = () => {
+$('izeBtnTime').onclick = () => {
   izeMode = 'time';
-  \(('izeRowTime').style.display = 'flex';\)('izeRowEp').style.display = 'none';
-  \(('izeBtnTime').style.borderColor = '#38bdf8'; \)('izeBtnTime').style.color = '#38bdf8';
-  \(('izeBtnEp').style.borderColor = '#334155'; \)('izeBtnEp').style.color = '#94a3b8';
+  $('izeRowTime').style.display = 'flex';
+  $('izeRowEp').style.display = 'none';
+  $('izeBtnTime').style.borderColor = '#38bdf8'; $('izeBtnTime').style.color = '#38bdf8';
+  $('izeBtnEp').style.borderColor = '#334155'; $('izeBtnEp').style.color = '#94a3b8';
   calc();
 };
 
-\$('izeBtnEp').onclick = () => {
+$('izeBtnEp').onclick = () => {
   izeMode = 'episode';
-  \(('izeRowTime').style.display = 'none';\)('izeRowEp').style.display = 'block';
-  \(('izeBtnEp').style.borderColor = '#38bdf8'; \)('izeBtnEp').style.color = '#38bdf8';
-  \(('izeBtnTime').style.borderColor = '#334155'; \)('izeBtnTime').style.color = '#94a3b8';
+  $('izeRowTime').style.display = 'none';
+  $('izeRowEp').style.display = 'block';
+  $('izeBtnEp').style.borderColor = '#38bdf8'; $('izeBtnEp').style.color = '#38bdf8';
+  $('izeBtnTime').style.borderColor = '#334155'; $('izeBtnTime').style.color = '#94a3b8';
   calc();
 };
 
-('autoImg').onclick = () => autoImg=!autoImg; ('autoImg').innerText='Free Auto-Img: '+(autoImg?'ON':'OFF'); };
-('audChip').onclick = () => audio=!audio; ('audChip').innerText='Audio: '+(audio?'ON':'OFF'); };
+$('autoImg').onclick = () => { autoImg=!autoImg; $('autoImg').innerText='Free Auto-Img: '+(autoImg?'ON':'OFF'); };
+$('audChip').onclick = () => { audio=!audio; $('audChip').innerText='Audio: '+(audio?'ON':'OFF'); };
 
 function getTargetClips() {
-  const d = mode === 'auto' ? (parseInt(\$('dur').value) || 10) : 10;
+  const d = mode === 'auto' ? (parseInt($('dur').value) || 10) : 10;
   if (mode === 'manual') return 1;
   if (mode === 'auto') return 3;
   if (izeMode === 'time') {
-    const val = Math.max(1, parseFloat(\$('izeTimeVal').value || 20));
-    const unit = \$('izeTimeUnit').value;
+    const val = Math.max(1, parseFloat($('izeTimeVal').value || 20));
+    const unit = $('izeTimeUnit').value;
     const totalSec = unit === 'sec' ? val : (unit === 'min' ? val * 60 : val * 3600);
     return Math.max(1, Math.ceil(totalSec / d));
   } else {
-    return Math.max(1, parseInt(\$('izeEpCount').value || 3));
+    return Math.max(1, parseInt($('izeEpCount').value || 3));
   }
 }
 
 function calc() {
   if (mode==='image') {
-    const isGem = \(('imgProvider').value==='gemini';\)('costTxt').innerText = isGem ? 'Free Image Mode: \$0.00 (TZS 0)' : 'ChatGPT Image: \(0.04 (~TZS 106)';\)('btnGen').innerText = isGem ? 'Generate Free Image' : 'Generate Image (ChatGPT)';
+    const isGem = $('imgProvider').value==='gemini';
+    $('costTxt').innerText = isGem ? 'Free Image Mode: $0.00 (TZS 0)' : 'ChatGPT Image: $0.04 (~TZS 106)';
+    $('btnGen').innerText = isGem ? 'Generate Free Image' : 'Generate Image (ChatGPT)';
     return 0;
   }
-  const r = parseFloat(\$('model').selectedOptions[0].dataset.r);
-  const d = mode === 'auto' ? (parseInt(\$('dur').value) || 10) : 10;
+  const r = parseFloat($('model').selectedOptions[0].dataset.r);
+  const d = mode === 'auto' ? (parseInt($('dur').value) || 10) : 10;
   const singleCost = r * d;
   const clips = getTargetClips();
   const totalCost = singleCost * clips;
   const totalSec = clips * d;
 
-  \$('budget').value = totalCost.toFixed(2);
+  $('budget').value = totalCost.toFixed(2);
 
   if (mode === 'pro') {
     const label = izeMode === 'time'
-      ? `Movie Moja Kamili: \${totalSec}s (itaunganishwa kuwa Clip 1)`
-      : `Episodes clips ({totalSec}s jumla -> Clip 1)`;
-    $('costTxt').innerText = `\({label} \vert{} Jumla:\)totalCost.toFixed(2) (~TZS {Math.round(totalCost * 2650).toLocaleString()})`;
+      ? `Continuous Movie: ${totalSec}s (merged into 1 clip)`
+      : `Episodes: ${clips} (${totalSec}s total -> 1 clip)`;
+    $('costTxt').innerText = `${label} | Total: $${totalCost.toFixed(2)} (~TZS ${Math.round(totalCost * 2650).toLocaleString()})`;
   } else if (mode === 'auto') {
-    $('costTxt').innerText = `1 Ep (ds): \${singleCost.toFixed(2)} | Jumla (clips Ep): \${totalCost.toFixed(2)} (~TZS \({Math.round(totalCost * 2650).toLocaleString()})`; } else { $('costTxt').innerText = `Single Shot: \)singleCost.toFixed(2) (~TZS {Math.round(singleCost * 2650).toLocaleString()})`;
+    $('costTxt').innerText = `1 Ep (${d}s): $${singleCost.toFixed(2)} | Total (${clips} Ep): $${totalCost.toFixed(2)} (~TZS ${Math.round(totalCost * 2650).toLocaleString()})`;
+  } else {
+    $('costTxt').innerText = `Single Shot: $${singleCost.toFixed(2)} (~TZS ${Math.round(singleCost * 2650).toLocaleString()})`;
   }
   return singleCost;
 }
@@ -279,29 +290,30 @@ $('izeEpCount').oninput = calc;
 calc();
 
 function renderSheet() {
-  $('btnSheet').innerText = 'Read Story & Open Unlimited Sheet — FREE ('+sheet.length+')';
+  $('btnSheet').innerText = 'Read Story & Open Unlimited Sheet — FREE (' + sheet.length + ')';
   $('btnGenAllChars').style.display = sheet.some(c => !c.img) ? 'block' : 'none';
   $('sheetGrid').innerHTML = sheet.map((c,i) => `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div><b>\${c.name}</b> <span style="font-size:0.65rem;color:#38bdf8;">\({c.type\vert{}\vert{}''}</span></div>\){c.img ? `<span onclick="clearCharImg(${i})" style="font-size:0.68rem;color:#fca5a5;cursor:pointer;">X</span>` : ''}
+        <div><b>${c.name}</b> <span style="font-size:0.65rem;color:#38bdf8;">${c.type || ''}</span></div>
+        ${c.img ? `<span onclick="clearCharImg(${i})" style="font-size:0.68rem;color:#fca5a5;cursor:pointer;">X</span>` : ''}
       </div>
       <div style="display:flex;gap:4px;margin-top:6px;">
-        <button id="btnChar_\({i}" class="pill" style="flex:1;background:#1d4ed8;padding:6px 4px;font-size:0.7rem;" onclick="genChar(\){i})">Free Image</button>
+        <button id="btnChar_${i}" class="pill" style="flex:1;background:#1d4ed8;padding:6px 4px;font-size:0.7rem;" onclick="genChar(${i})">Free Image</button>
         <label class="pill" style="flex:1;background:#0f766e;border-color:#14b8a6;text-align:center;padding:6px 4px;font-size:0.7rem;cursor:pointer;">
-          + Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg(\${i}, this)">
+          + Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg(${i}, this)">
         </label>
       </div>
-      \${c.img ? `<img src="${c.img}" class="out">` : ''}
+      ${c.img ? `<img src="${c.img}" class="out">` : ''}
     </div>
   `).join('');
-  $('planList').innerHTML = eps.map((e,i) => `<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Scene \${i+1} (\({(e.charactersInScene\vert{}\vert{}[e.character]).join(', ')}):</b>\){e.scene}</div>`).join('');
+  $('planList').innerHTML = eps.map((e,i) => `<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Scene ${i+1} (${(e.charactersInScene || [e.character]).join(', ')}):</b> ${e.scene}</div>`).join('');
 }
 
 $('btnSheet').onclick = async () => {
   $('errBox').style.display='none';
   const story = $('prompt').value.trim(); if (!story) return err('Write your story first!');
-  $('btnSheet').innerText = 'AI Inachambua Kila Kitu Bila Kikomo...';
+  $('btnSheet').innerText = 'AI Analyzing All Elements (Unlimited)...';
   const count = getTargetClips();
   const gk = localStorage.getItem('gem_api_key') || '';
   const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount: count, geminiKey: gk }) });
@@ -313,11 +325,11 @@ $('btnGenAllChars').onclick = async () => {
   $('btnGenAllChars').disabled = true;
   for (let i = 0; i < sheet.length; i++) {
     if (!sheet[i].img) {
-      $('btnGenAllChars').innerText = `⏳ Inatengeneza Picha \${i + 1}/sheet.length ({sheet[i].name})...`;
+      $('btnGenAllChars').innerText = `⏳ Generating Asset ${i + 1}/${sheet.length} (${sheet[i].name})...`;
       await window.genChar(i);
     }
   }
-  $('btnGenAllChars').innerText = '⚡ Generate All Missing Images (Bila Kikomo)';
+  $('btnGenAllChars').innerText = '⚡ Generate All Missing Images (Unlimited)';
   $('btnGenAllChars').disabled = false;
 };
 
@@ -349,7 +361,7 @@ window.genChar = async i => {
 $('btnStopJob').onclick = async () => {
   if (!activeJobId) return;
   await fetch('/api/job/' + activeJobId + '/cancel', { method: 'POST' });
-  $('progTxt').innerText = 'Inasimamisha...';
+  $('progTxt').innerText = 'Stopping...';
 };
 
 $('btnGen').onclick = async () => {
@@ -362,10 +374,10 @@ $('btnGen').onclick = async () => {
     const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:prov, prompt:text, aspectRatio:$('imgAr').value, geminiKey:gk, openaiKey:ok, apiKey:rk }) });
     const d = await r.json(); $('progBox').style.display='none';
     if (!r.ok) return err(d.error);
-    $('out').innerHTML = `<div class="box"><img src="\${d.url}" class="out"><a href="\${d.url}" download="IZE_Img.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Image</a></div>`;
+    $('out').innerHTML = `<div class="box"><img src="${d.url}" class="out"><a href="${d.url}" download="IZE_Img.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Image</a></div>`;
     saveH('Generated Image', d.url, 'image', text); return;
   }
-  if (!rk) return err('Weka Replicate API Key (r8_...) kwa ajili ya Video!');
+  if (!rk) return err('Please enter your Replicate API Key (r8_...) for Video!');
   const s = calc(), count = getTargetClips(), dVal = mode === 'auto' ? $('dur').value : '10';
   $('progBox').style.display='block'; $('btnStopJob').style.display='inline-block'; $('pbarFill').style.width='5%'; $('out').innerHTML='';
   const r = await fetch('/api/start-job', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ mode:mode==='manual'?'manual':'auto', isProMovie: mode==='pro', model:$('model').value, prompt:text, idea:text, count, aspectRatio:$('ar').value, duration:dVal, enableAudio:audio, imageBase64:refImg, autoImage:autoImg, characterSheet:sheet, plannedEpisodes:eps, apiKey:rk, openaiKey:ok, geminiKey:gk, singleUsd:s }) });
@@ -377,7 +389,7 @@ $('btnGen').onclick = async () => {
     $('progTxt').innerText = j.stepText;
     $('pct').innerText = j.progress+'%';
     $('pbarFill').style.width = j.progress+'%';
-    $('out').innerHTML = (j.autoImgUrl?`<div class="box"><b>Ref Image</b><img src="\${j.autoImgUrl}" class="out"></div>`:'') + j.videos.map(v => `<div class="box"><b>\${v.title}</b><video src="\${v.url}" controls playsinline></video><a href="\${v.url}" download="IZE_Cinema_Movie.mp4" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Full MP4</a></div>`).join('');
+    $('out').innerHTML = (j.autoImgUrl?`<div class="box"><b>Ref Image</b><img src="${j.autoImgUrl}" class="out"></div>`:'') + j.videos.map(v => `<div class="box"><b>${v.title}</b><video src="${v.url}" controls playsinline></video><a href="${v.url}" download="IZE_Cinema_Movie.mp4" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Full MP4</a></div>`).join('');
     if (j.status==='completed'||j.status==='failed') {
       clearInterval(pollT);
       $('btnStopJob').style.display='none';
@@ -394,9 +406,9 @@ $('btnGen').onclick = async () => {
 $('btnFullStory').onclick = async () => {
   $('errBox').style.display='none';
   const promptText = $('prompt').value.trim();
-  if (!promptText) return err('Andika wazo lako la story kwanza!');
+  if (!promptText) return err('Please enter your story idea first!');
   $('storyOut').style.display = 'block';
-  $('storyOut').innerText = '⏳ AI inapanga scenes na kuandika story nzima yenye mvuto wa drama...';
+  $('storyOut').innerText = '⏳ AI is planning scenes and writing the full dramatic script...';
   try {
     const res = await fetch('/api/full-story', {
       method: 'POST',
@@ -414,9 +426,9 @@ $('btnFullStory').onclick = async () => {
     });
     const raw = await res.text();
     let data = {};
-    try { data = JSON.parse(raw); } catch (e) { throw new Error('Seva bado inawaka (Render Deploy). Subiri sekunde 30 kisha jaribu tena.'); }
-    if (!res.ok) throw new Error(data.error || 'Hitilafu ya seva');
-    $('storyOut').innerText = data.story || data.result || 'Hakuna majibu.';
+    try { data = JSON.parse(raw); } catch (e) { throw new Error('Server is still restarting (Render Deploy). Wait 30 seconds and try again.'); }
+    if (!res.ok) throw new Error(data.error || 'Server error');
+    $('storyOut').innerText = data.story || data.result || 'No response received.';
   } catch (e) {
     $('storyOut').innerText = '⚠️ ' + e.message;
   }
@@ -432,4 +444,8 @@ $('btnHist').onclick = () => {
   $('hist').style.display = show?'block':'none'; $('studio').style.display = show?'none':'block';
   if (!show) return;
   const h = JSON.parse(localStorage.getItem('ize_hist')||'[]');
-  $('hist').innerHTML = `<div class="grid2">` + h.map(x => `<
+  $('hist').innerHTML = `<div class="grid2">` + h.map(x => `<div class="card">${x.type==='image'?`<img src="${x.url}" class="out" onerror="this.style.display='none'">`:`<video src="${x.url}" controls class="out"></video>`}<div style="font-size:0.72rem;color:#38bdf8;margin-top:5px;"><b>${x.title}</b></div><div style="font-size:0.7rem;color:#cbd5e1;margin:4px 0;">${(x.prompt||'').slice(0,70)}...</div><button class="pill" style="width:100%" onclick="navigator.clipboard.writeText(${JSON.stringify(x.prompt||'')})">Copy Prompt</button></div>`).join('') + `</div>`;
+};
+</script>
+</body>
+</html>
