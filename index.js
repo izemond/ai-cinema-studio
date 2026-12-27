@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 const ffmpegPath = require('ffmpeg-static');
 
 const app = express();
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({ limit: '60mb' }));
 app.use(express.static(__dirname));
 
 const jobs = {};
@@ -173,6 +173,68 @@ Return ONLY valid JSON (no markdown) in this exact format:
   return localAnalyzeStory(story || '', count);
 }
 
+app.post('/api/analyze-video', async (req, res) => {
+  try {
+    const { videoBase64, mimeType, userNotes, episodeCount, geminiKey } = req.body;
+    const apiKey = process.env.GEMINI_API_KEY || geminiKey;
+    if (!apiKey) return res.status(400).json({ error: 'Please enter your Gemini FREE API Key (AIza...) in the top menu first!' });
+    if (!videoBase64) return res.status(400).json({ error: 'No video data provided.' });
+
+    const count = Math.max(1, parseInt(episodeCount) || 1);
+    const cleanBase64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
+    const mType = mimeType || 'video/mp4';
+
+    const promptTxt = `You are a master AI Film Director & Motion-Preserving Character Swap Specialist.
+Watch this reference video carefully and extract EVERY single character, key prop/object, and exact environment/location needed so the user can replace ONLY the characters while keeping the EXACT same camera movements, choreography, timing, and scene structure.
+${userNotes ? `User character replacement instructions: "${userNotes}"` : ''}
+
+Return ONLY valid JSON (no markdown) in this exact structure:
+{
+  "storySummary": "Exact frame-by-frame motion and camera choreography description from the reference video so only the characters are swapped without changing the action or camera movement.",
+  "characters": [
+    {
+      "name": "CHARACTER_1_OR_ELEMENT_NAME",
+      "type": "Character | Prop | Location",
+      "visual": "Detailed 8k cinematic film-still prompt of this character or element inside the exact scene environment (no white studio wall)"
+    }
+  ],
+  "episodes": [
+    {
+      "character": "PRIMARY_CHARACTER_NAME",
+      "charactersInScene": ["ALL_CHARACTERS_AND_PROPS_IN_SCENE"],
+      "scene": "Preserve the exact camera movement, blocking, timing, lighting, and action from the reference video, replacing only the characters with the new reference subjects provided."
+    }
+  ]
+}`;
+
+    const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+    const response = await fetch(gemUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: mType, data: cleanBase64 } },
+            { text: promptTxt }
+          ]
+        }]
+      })
+    });
+
+    const rawText = await response.text();
+    let data = {};
+    try { data = JSON.parse(rawText); } catch (e) { return res.status(500).json({ error: 'Invalid response from Gemini Video Analyzer.' }); }
+    if (!response.ok) return res.status(response.status).json({ error: data.error?.message || 'Failed to analyze reference video.' });
+
+    let txt = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    txt = txt.replace(/```json/gi, '').replace(/```/g, '').trim();
+    const parsed = JSON.parse(txt);
+    res.json(parsed);
+  } catch (err) {
+    res.status(500).json({ error: 'Video Analysis Error: ' + err.message });
+  }
+});
+
 async function mergeVideosToSingleClip(videoUrls, jobId) {
   const outDir = path.join(__dirname, 'renders');
   if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
@@ -229,8 +291,8 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, isProMovie, model, prompt, idea, count, aspectRatio, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, openaiKey, geminiKey, singleUsd } = req.body;
-  jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing Unlimited Engine...', videos: [], autoImgUrl: null, error: null, cancelled: false };
+  const { mode, isProMovie, isVidClone, refVideoBase64, model, prompt, idea, count, aspectRatio, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, openaiKey, geminiKey, singleUsd } = req.body;
+  jobs[jobId] = { id: jobId, status: 'running', progress: 5, stepText: 'Initializing Studio Engine...', videos: [], autoImgUrl: null, error: null, cancelled: false };
   res.json({ jobId });
   (async () => {
     const job = jobs[jobId];
@@ -263,10 +325,37 @@ app.post('/api/start-job', async (req, res) => {
         job.autoImgUrl = fallbackImg;
       }
 
-      const buildInput = (txt, imgsList) => {
+      const buildInput = (txt, imgsList, refVid) => {
         const p = txt + (enableAudio ? ', realistic sound effects' : '');
         const d = parseInt(duration) || 10;
         const primaryImg = imgsList[0] || null;
+
+        if (refVid) {
+          const swapPrompt = `Exact motion, camera movement, timing, and background from the reference video, replacing only the characters with the provided reference character images. ${p}`;
+          if (model.includes('seedance')) {
+            const inp = {
+              prompt: swapPrompt,
+              video: refVid,
+              duration: Math.min(12, Math.max(4, d)),
+              aspect_ratio: aspectRatio || '16:9',
+              resolution: '720p',
+              generate_audio: !!enableAudio
+            };
+            if (imgsList.length > 0) inp.reference_images = imgsList.slice(0, 4);
+            if (primaryImg) inp.image = primaryImg;
+            return inp;
+          }
+          const inp = {
+            prompt: swapPrompt,
+            video: refVid,
+            duration: Math.min(15, Math.max(5, d)),
+            aspect_ratio: aspectRatio || '16:9',
+            resolution: '720p'
+          };
+          if (imgsList.length > 0) inp.reference_images = imgsList.slice(0, 4);
+          if (primaryImg) inp.start_image = primaryImg;
+          return inp;
+        }
 
         if (model.includes('minimax/video-01')) {
           const inp = { prompt: p, prompt_optimizer: true };
@@ -295,11 +384,22 @@ app.post('/api/start-job', async (req, res) => {
         return inp;
       };
 
-      if (mode === 'manual') {
+      if (isVidClone) {
+        if (!refVideoBase64) throw new Error('Please upload a Reference Video first!');
+        const allCharImgs = sheet.filter(c => c.img).map(c => c.img);
+        if (!allCharImgs.length && fallbackImg) allCharImgs.push(fallbackImg);
+        if (!allCharImgs.length) throw new Error('Please upload or generate at least one new character image in the sheet!');
+
+        job.stepText = 'Cloning Reference Video Motion with New Characters...';
+        job.progress = 35;
+        const cloneDesc = (plannedEpisodes && plannedEpisodes[0] && plannedEpisodes[0].scene) ? plannedEpisodes[0].scene : (idea || prompt);
+        const url = await callReplicate(model, buildInput(cloneDesc, allCharImgs, refVideoBase64), apiKey, job);
+        job.videos.push({ title: 'Cloned Video (New Characters)', desc: cloneDesc, url, cost: singleUsd });
+      } else if (mode === 'manual') {
         job.stepText = 'Rendering shot...'; job.progress = 35;
         const allImgs = sheet.filter(c => c.img).map(c => c.img);
         if (!allImgs.length && fallbackImg) allImgs.push(fallbackImg);
-        const url = await callReplicate(model, buildInput(prompt, allImgs), apiKey, job);
+        const url = await callReplicate(model, buildInput(prompt, allImgs, null), apiKey, job);
         job.videos.push({ title: 'Generated Shot', desc: prompt, url, cost: singleUsd });
       } else {
         const num = parseInt(count) || 3;
@@ -330,7 +430,7 @@ app.post('/api/start-job', async (req, res) => {
             ? `Rendering Movie Part ${i + 1}/${scenes.length}...`
             : `Rendering Ep ${i + 1}/${scenes.length}...`;
           job.progress = Math.round(25 + ((i / scenes.length) * 65));
-          const url = await callReplicate(model, buildInput(it.scene, sceneImgs), apiKey, job);
+          const url = await callReplicate(model, buildInput(it.scene, sceneImgs, null), apiKey, job);
           renderedUrls.push(url);
 
           if (!isProMovie) {
@@ -405,4 +505,4 @@ Write a COMPLETE FULL STORY SCRIPT including:
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log('IZE Cinema Unlimited Live on ' + PORT));
+app.listen(PORT, () => console.log('IZE Cinema Live on ' + PORT));
