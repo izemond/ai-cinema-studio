@@ -77,7 +77,7 @@
     </div>
 
     <div style="display:flex;gap:8px;align-items:flex-start;">
-      <textarea id="prompt" placeholder="Write your story idea or custom instructions here..."></textarea>
+      <textarea id="prompt" placeholder="Write your story idea, custom character names, or director instructions here..."></textarea>
       <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;"><img id="refThumb" style="width:54px;height:54px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;"><span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;">Remove</span></div>
     </div>
 
@@ -121,7 +121,7 @@
         <div id="assetCountLbl" style="font-size:0.75rem;color:#94a3b8;margin:4px 0;">1. Upload or Gen EVERY Character, Environment & Prop:</div>
         <div style="display:flex;gap:6px;margin-bottom:6px;">
           <button id="btnGenAllChars" class="btn-s" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin:0;">⚡ Gen Missing Assets</button>
-          <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Detect New Cast & Env</button>
+          <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Apply Prompt & Casts</button>
         </div>
         <div id="sheetGrid" class="grid2"></div>
         <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Exact Frame-by-Frame Action Previews:</div>
@@ -311,16 +311,17 @@ el('btnAnalyzeRefVid').onclick=async()=>{
   if(sheet.length>0){const show=el('sheetBody').style.display==='none';el('sheetBody').style.display=show?'block':'none';el('btnAnalyzeRefVid').innerText=show?'▲ Hide Sheet & Timeline ('+sheet.length+')':'🔍 Open Sheet & Timeline ('+sheet.length+')';return;}
   const gk=localStorage.getItem('gem_api_key')||'';if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
   el('btnAnalyzeRefVid').disabled=true;
+  const userTyped=el('prompt').value.trim();
   try{
     setAnalyzeBar('Step 1/3: Preparing full video stream...',18);
     if(!refVidData){refVidData=await new Promise(r=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.readAsDataURL(refVidFileObj);});}
-    startAnalyzeBar('Step 2/3: AI watching full video frame-by-frame...',42);
-    const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoBase64:refVidData,videoMime:refVidFileObj.type||'video/mp4',videoDuration:refVidDur,userNotes:el('prompt').value.trim(),geminiKey:gk})});
+    startAnalyzeBar('Step 2/3: AI watching full video & reading your prompt...',42);
+    const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoBase64:refVidData,videoMime:refVidFileObj.type||'video/mp4',videoDuration:refVidDur,userNotes:userTyped,geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to analyze video.');
     endAnalyzeBar(true,'✓ Full Video Analyzed!');
     fullVidSummary=d.storySummary||'';
     fullVidMasterScript=d.fullScript||'';
-    if(fullVidSummary)el('prompt').value=fullVidSummary;
+    if(!userTyped&&fullVidSummary)el('prompt').value=fullVidSummary;
     sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;
     el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
     renderSegButtons();renderSheet();calc();
@@ -332,18 +333,22 @@ el('btnRechar').onclick=async()=>{
   el('errBox').style.display='none';
   const gk=localStorage.getItem('gem_api_key')||'';
   if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
-  if(!sheet.some(c=>c.img&&c.img.startsWith('data:image')))return err('Please upload at least 1 new character or environment image (+ Upload) first!');
+  const userPrompt=el('prompt').value.trim();
+  const hasImg=sheet.some(c=>c.img&&c.img.startsWith('data:image'));
+  if(!hasImg&&!userPrompt)return err('Upload at least 1 image (+ Upload) OR write your custom prompt instructions first!');
   el('btnRechar').disabled=true;
-  startAnalyzeBar('🔄 Updating Casts & Rewriting Frame Image Prompts...',25);
+  startAnalyzeBar('🔄 Applying Your Prompt, New Cast & Environment...',25);
   try{
-    const res=await fetch('/api/recharacterize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,episodes:eps,storySummary:fullVidSummary,fullScript:fullVidMasterScript,geminiKey:gk})});
-    const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to update new cast.');
-    endAnalyzeBar(true,'✅ Casts & Image Prompts Updated!');
+    const res=await fetch('/api/recharacterize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,episodes:eps,storySummary:fullVidSummary,fullScript:fullVidMasterScript,userPrompt,geminiKey:gk})});
+    const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to apply prompt & new cast.');
+    endAnalyzeBar(true,'✅ Prompt & Cast Applied!');
     if(d.storySummary)fullVidSummary=d.storySummary;
     if(d.fullScript)fullVidMasterScript=d.fullScript;
     if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name||sheet[i].name;if(nc.videoObservation)sheet[i].videoObservation=nc.videoObservation;const pVal=nc.imagePrompt||nc.visual;if(pVal){sheet[i].imagePrompt=pVal;sheet[i].visual=pVal;}}});
     if(Array.isArray(d.episodes))eps=d.episodes;
+    const savedPrompt=el('prompt').value;
     window.selectSeg(selectedSeg);
+    if(savedPrompt.trim())el('prompt').value=savedPrompt;
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnRechar').disabled=false;}
 };
 
