@@ -182,8 +182,8 @@ app.post('/api/analyze-video', async (req, res) => {
       'A) "videoObservation" / "action": Literally what you SEE in the original video at that timestamp (so the user can verify you understood the original video).\n' +
       'B) "imagePrompt": A dedicated, standalone AI image-generation prompt specifying camera angle, pose, lighting, and subjects so an image generator can draw that exact frame.\n' +
       'Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps, and inside each segment provide 4 sequential panels in "microShots".\n' +
-      (userNotes ? 'User Notes: ' + userNotes + '\n' : '') +
-      'Return ONLY valid JSON: {"storySummary":"Literal summary of what happens in the video","fullScript":"Complete scene-by-scene breakdown from 0s to ' + totalSec + 's","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"How this character/location/prop looks in the original video","imagePrompt":"Detailed standalone portrait or environment image prompt","visual":"Detailed standalone portrait or environment image prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Literal action seen in the original video at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Detailed standalone image generation prompt with camera angle, pose, and environment"}],"storyboardPrompt":"Detailed composition prompt","deepScript":"Literal frame-by-frame script for this segment","scene":"Video motion prompt preserving exact choreography."}]}';
+      (userNotes ? ('CRITICAL USER DIRECTOR PROMPT (APPLY TO NAMES, STYLE & DESCRIPTIONS): "' + userNotes + '"\n') : '') +
+      'Return ONLY valid JSON: {"storySummary":"Literal summary of what happens in the video","fullScript":"Complete scene-by-scene breakdown from 0s to ' + totalSec + 's","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"How this character/location/prop looks in the video","imagePrompt":"Detailed standalone portrait or environment image prompt","visual":"Detailed standalone portrait or environment image prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Literal action seen in the video at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Detailed standalone image generation prompt with camera angle, pose, and environment"}],"storyboardPrompt":"Detailed composition prompt","deepScript":"Literal frame-by-frame script for this segment","scene":"Video motion prompt preserving exact choreography."}]}';
 
     const parts = [
       { inline_data: { mime_type: mime, data: b64 } },
@@ -234,11 +234,12 @@ app.post('/api/analyze-video', async (req, res) => {
 
 app.post('/api/recharacterize', async (req, res) => {
   try {
-    const { sheet, episodes, storySummary, fullScript, geminiKey } = req.body;
+    const { sheet, episodes, storySummary, fullScript, userPrompt, geminiKey } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || geminiKey;
     if (!apiKey) return res.status(400).json({ error: 'Enter Gemini FREE API Key (AIza...) first!' });
     const uploaded = (sheet || []).filter(c => c.img && c.img.startsWith('data:image'));
-    if (!uploaded.length) return res.status(400).json({ error: 'Please upload at least 1 custom image (+ Upload) on the sheet first!' });
+    const notes = String(userPrompt || '').trim();
+    if (!uploaded.length && !notes) return res.status(400).json({ error: 'Upload at least 1 custom image (+ Upload) OR write your prompt instructions first!' });
 
     const parts = [];
     uploaded.forEach((c, idx) => {
@@ -254,18 +255,19 @@ app.post('/api/recharacterize', async (req, res) => {
       microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action, imagePrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are a strict Continuity Rewriter.\n' +
+    const sysText = 'You are a strict Film Continuity Director & Prompt Interpreter.\n' +
       'NEVER write "..." or placeholders in any field!\n' +
-      'Look closely at each uploaded replacement image:\n' +
-      '1) For each replaced character/location, write a fitting NEW name and full detailed "imagePrompt" describing the exact person, outfit, mask/hair, or scenery in the uploaded image.\n' +
-      '2) Keep "action" (what happens in the original video) accurate for user reference, OR update cast names clearly, AND rewrite EVERY "imagePrompt" in "microShots", plus "scene" and "deepScript", so that 100% of old character/environment names are replaced with the NEW uploaded cast & environment details while keeping the exact poses and camera angles!\n' +
+      (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY — FOLLOW THESE INSTRUCTIONS STRICTLY):\n"' + notes + '"\n\n') : '') +
+      '1) Look closely at the uploaded replacement image(s) AND the User Director Prompt above.\n' +
+      '2) For each replaced or renamed character/location, assign the exact NEW name requested by the user (or a fitting descriptive name matching the image/prompt) and write a full detailed "imagePrompt" and "videoObservation".\n' +
+      '3) MANDATORY REWRITE: Rewrite EVERY SINGLE field—including "storySummary", "scene", "deepScript", AND EVERY microShot "action" AND "imagePrompt"—so that ZERO old names (like "Goku" or "Majin Buu") remain anywhere, and every frame reflects the User Director Prompt + uploaded images while keeping the original video poses and camera angles!\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY compact valid JSON: {"storySummary":"Updated summary","characters":[{"name":"New or kept name","videoObservation":"Original video role","imagePrompt":"Full detailed visual description matching uploaded image","visual":"Full detailed visual description matching uploaded image"}],"episodes":[{"idx":0,"scene":"Updated scene with new cast/env","deepScript":"Updated script with new cast/env","microShots":[{"time":"0-1.5s","action":"Video action with new cast names","imagePrompt":"Full image generation prompt using ONLY new character/env descriptions + exact pose & camera angle"}]}]}';
+      'Return ONLY compact valid JSON: {"storySummary":"Updated summary reflecting user prompt & new cast","characters":[{"name":"New or kept name","videoObservation":"Role using new cast name","imagePrompt":"Full detailed visual description matching uploaded image & user prompt","visual":"Full detailed visual description matching uploaded image & user prompt"}],"episodes":[{"idx":0,"scene":"Updated scene reflecting user prompt & new cast","deepScript":"Updated script reflecting user prompt & new cast","microShots":[{"time":"0-1.5s","action":"Updated video action using ONLY new cast names & user prompt","imagePrompt":"Full image generation prompt using ONLY new character/env descriptions + user prompt + exact pose & camera angle"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 35000);
-    let lastErr = 'Timed out or failed to detect new cast.';
+    let lastErr = 'Timed out or failed to apply prompt & cast.';
     try {
       for (const mdl of GEM_MODELS) {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
@@ -283,21 +285,33 @@ app.post('/api/recharacterize', async (req, res) => {
             const nameMap = {};
             (sheet || []).forEach((oldC, i) => {
               const newC = (p.characters || [])[i];
-              if (newC && newC.name) nameMap[oldC.name] = newC.name;
+              if (newC && newC.name) {
+                nameMap[oldC.name] = newC.name;
+                oldC.name.split(/\s+/).forEach(part => { if (part.length > 2) nameMap[part] = newC.name; });
+              }
             });
-            const mapNames = arr => (arr || []).map(n => nameMap[n] || n);
+            const replaceStr = str => {
+              let out = String(str || '');
+              Object.keys(nameMap).sort((a, b) => b.length - a.length).forEach(oldN => {
+                const re = new RegExp('\\b' + oldN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
+                out = out.replace(re, nameMap[oldN]);
+              });
+              return out;
+            };
+            const mapNames = arr => (arr || []).map(n => nameMap[n] || replaceStr(n));
             const mergedEps = (episodes || []).map((orig, i) => {
               const upd = (p.episodes || []).find(x => x.idx === i) || (p.episodes || [])[i] || {};
               const mergedMicro = (orig.microShots || []).map((om, k) => {
                 const um = (upd.microShots || [])[k] || {};
-                const newImgPrm = um.imagePrompt || um.prompt || om.imagePrompt || om.prompt;
-                return { ...om, action: um.action || om.action, imagePrompt: newImgPrm, prompt: newImgPrm, elements: mapNames(om.elements) };
+                const newAct = replaceStr(um.action || om.action);
+                const newImgPrm = replaceStr(um.imagePrompt || um.prompt || om.imagePrompt || om.prompt);
+                return { ...om, action: newAct, imagePrompt: newImgPrm, prompt: newImgPrm, elements: mapNames(om.elements) };
               });
-              return { ...orig, charactersInScene: mapNames(orig.charactersInScene), scene: upd.scene || orig.scene, deepScript: upd.deepScript || upd.scene || orig.deepScript, microShots: mergedMicro };
+              return { ...orig, charactersInScene: mapNames(orig.charactersInScene), scene: replaceStr(upd.scene || orig.scene), deepScript: replaceStr(upd.deepScript || upd.scene || orig.deepScript), microShots: mergedMicro };
             });
-            const rebuiltFull = (p.storySummary || storySummary) + '\n\n' + mergedEps.map(e => '=== ' + e.timeRange + ' ===\n' + e.deepScript).join('\n\n');
+            const rebuiltFull = replaceStr(p.storySummary || storySummary) + '\n\n' + mergedEps.map(e => '=== ' + e.timeRange + ' ===\n' + e.deepScript).join('\n\n');
             clearTimeout(timer);
-            return res.json({ storySummary: p.storySummary || storySummary, fullScript: rebuiltFull, characters: p.characters || sheet, episodes: mergedEps });
+            return res.json({ storySummary: replaceStr(p.storySummary || storySummary), fullScript: rebuiltFull, characters: p.characters || sheet, episodes: mergedEps });
           } catch (e) { lastErr = e.message; }
         }
       }
@@ -367,7 +381,8 @@ app.post('/api/start-job', async (req, res) => {
 
       const buildIn = (txt, imgs, refVid, startFrame, segDur, beatGuide) => {
         const beats = beatGuide ? (' Follow exact frame-by-frame action escalation: ' + beatGuide + '.') : '';
-        const p = txt + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', full-color live-action cinema';
+        const userNote = prompt && prompt !== txt ? (' Director Instructions: ' + prompt + '.') : '';
+        const p = txt + userNote + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', full-color live-action cinema';
         const d = Math.min(15, Math.max(4, parseInt(segDur) || parseInt(duration) || 10));
         const primaryFrame = startFrame || imgs[0] || null;
         if (refVid) {
