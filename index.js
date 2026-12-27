@@ -29,7 +29,7 @@ function getImgDims(ar, res) {
 async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, isStoryboard) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
   const styleTag = isStoryboard
-    ? ', 3D clay greyscale cinema animatic storyboard pre-vis frame, monochrome shaded 3D render, dynamic mid-motion body pose, dramatic camera perspective, movie production storyboard panel'
+    ? ', 3D clay greyscale cinema animatic storyboard pre-vis frame, monochrome shaded 3D render, exact character pose and camera framing, movie production storyboard panel'
     : ', realistic live-action cinema still inside exact story environment, 35mm lens, no white wall';
   const p = prompt + styleTag + qTag;
 
@@ -122,8 +122,7 @@ async function aiBreakdown(story, count, apiKey) {
   if (apiKey && story) {
     const prompt = 'You are an Action Film Pre-Vis Storyboard Director.\n' +
       'Extract EVERY visible character, opponent, prop, and location.\n' +
-      'Break the story into ' + count + ' sequential 10s segments. Inside each segment list 4 rapid beat-by-beat panels in "microShots" (every 2-2.5 seconds).\n' +
-      'CRITICAL ACTION RULE: NEVER make characters stand still in Panel 1! Start with immediate physical motion (running, lunging, dodging, striking, camera pushing in), and make EVERY consecutive panel advance the physical body pose, camera distance, and story progression so the viewer clearly sees the action unfolding frame-by-frame!\n' +
+      'Break the story into ' + count + ' sequential 10s segments. Inside each segment list 4 rapid beat-by-beat panels in "microShots" (every 2-2.5 seconds) showing continuous physical progression so the viewer clearly sees the action unfolding frame-by-frame.\n' +
       'Story: "' + story + '"\n' +
       'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Portrait/establishing prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-2s","action":"Active beat-by-beat physical motion","elements":["NAMES"],"prompt":"CAMERA_FRAMING + active mid-motion body pose, trajectory, and environment continuity"}],"storyboardPrompt":"CAMERA_FRAMING + active composition","scene":"Cinematic video prompt."}]}';
     for (const mdl of GEM_MODELS) {
@@ -145,29 +144,28 @@ async function aiBreakdown(story, count, apiKey) {
 
 app.post('/api/analyze-video', async (req, res) => {
   try {
-    const { frames, frameTimestamps, userNotes, videoDuration, geminiKey } = req.body;
+    const { videoBase64, videoMime, userNotes, videoDuration, geminiKey } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || geminiKey;
     if (!apiKey) return res.status(400).json({ error: 'Enter Gemini FREE API Key (AIza...) first!' });
-    if (!Array.isArray(frames) || !frames.length) return res.status(400).json({ error: 'No video frames received.' });
+    if (!videoBase64) return res.status(400).json({ error: 'No video data received.' });
 
     const totalSec = Math.max(1, Math.round(parseFloat(videoDuration) || 10));
     const suggestedSegs = totalSec <= 12 ? 1 : Math.min(10, Math.max(2, Math.round(totalSec / 6)));
-    const parts = [];
-    frames.forEach((f, idx) => {
-      const ts = Array.isArray(frameTimestamps) && frameTimestamps[idx] ? frameTimestamps[idx] : ('Frame ' + (idx + 1));
-      parts.push({ text: 'Frame at timestamp ' + ts + ':' });
-      parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.includes(',') ? f.split(',')[1] : f } });
-    });
+    const b64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
+    const mime = videoMime || 'video/mp4';
 
-    const sysText = 'You are an Action Film Pre-Vis Storyboard Director & Continuity Supervisor.\n' +
-      'EXACT VIDEO DURATION: ' + totalSec + ' seconds (0s to ' + totalSec + 's).\n' +
-      '1) SEGMENTATION RULE: Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments (e.g. ' + (suggestedSegs === 1 ? ('"0-' + totalSec + 's"') : '"0-6s", "6-12s", ...') + ') ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
-      '2) FRAME-BY-FRAME ACTION ESCALATION RULE (CRITICAL): Inside EACH segment in "episodes", break down 4 rapid sequential storyboard panels in "microShots" (e.g., for "0-6s": "0-1.5s", "1.5-3s", "3-4.5s", "4.5-6s"). NEVER describe characters just standing still! Even in the opening 0-2s, describe the immediate forward kinetic movement (sprinting, lunging, camera pushing in fast, wind/debris moving, opponent reacting), and ensure EVERY next panel advances the physical action, body pose, and camera position step-by-step so a viewer can follow the entire story visually frame-by-frame!\n' +
-      '3) Every "prompt" in "microShots" must clearly state the progressive camera angle and exact active body pose (e.g. "Low-angle tracking shot from behind as hero sprints forward...", "Mid-shot as hero leaps and drives fist forward...", "Impact close-up as opponent doubles over from the blow...").\n' +
-      '4) Extract EVERY visible character, opponent/villain, location, and prop in "characters" and list them in "charactersInScene".\n' +
+    const sysText = 'Watch this attached video carefully from 0.0s to ' + totalSec + '.0s.\n' +
+      'STRICT RULE: Describe ONLY what you literally SEE happening in the video at each exact timestamp. Do NOT invent, guess, or add any action that is not visually present in the video!\n' +
+      '1) Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
+      '2) Inside EACH segment in "episodes", break down 4 sequential panels in "microShots" matching the exact sub-timestamps (e.g. for "0-6s": "0-1.5s", "1.5-3s", "3-4.5s", "4.5-6s") stating ONLY the exact visual action, characters, and camera angle seen in the video during those exact seconds.\n' +
+      '3) List EVERY visible character, opponent, prop, and location in "characters", and include EVERY subject visible in each shot inside "charactersInScene" and "elements".\n' +
       (userNotes ? 'User Notes: ' + userNotes + '\n' : '') +
-      'Return ONLY valid JSON: {"storySummary":"Summary","fullScript":"FULL SCRIPT (0-' + totalSec + 's)...","characters":[{"name":"NAME","type":"Character | Location | Prop","visual":"Portrait/environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-1.5s","action":"Immediate kinetic action beat","elements":["NAMES"],"prompt":"CAMERA_ANGLE + active mid-motion body pose, trajectory, and environment continuity"}],"storyboardPrompt":"CAMERA_FRAMING + active composition","deepScript":"Frame-by-frame script for this segment","scene":"Video motion prompt preserving exact choreography."}]}';
-    parts.push({ text: sysText });
+      'Return ONLY valid JSON: {"storySummary":"Literal summary of what happens in the video","fullScript":"FULL SCRIPT (0-' + totalSec + 's)...","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Literal visual description from the video"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Literal action seen in the video at this exact second","elements":["ALL_VISIBLE_NAMES"],"prompt":"CAMERA_ANGLE + literal visual pose, characters, and environment seen at this exact second"}],"storyboardPrompt":"CAMERA_FRAMING + literal composition","deepScript":"Literal frame-by-frame script for this segment","scene":"Video motion prompt preserving exact choreography."}]}';
+
+    const parts = [
+      { inline_data: { mime_type: mime, data: b64 } },
+      { text: sysText }
+    ];
 
     let lastErr = 'Failed to analyze video.';
     for (const mdl of GEM_MODELS) {
@@ -234,7 +232,7 @@ app.post('/api/recharacterize', async (req, res) => {
     }));
 
     const sysText = 'You are a fast Continuity Rewriter.\n' +
-      'Look at the uploaded replacement image(s). Update the character/environment descriptions so they match the NEW uploaded image(s), while keeping 100% of the ORIGINAL camera angles, active mid-motion poses, choreography, and timing!\n' +
+      'Look at the uploaded replacement image(s). Update the character/environment descriptions so they match the NEW uploaded image(s), while keeping 100% of the ORIGINAL camera angles, active poses, choreography, and timing!\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ name: c.name, visual: c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
       'Return ONLY compact valid JSON: {"storySummary":"Updated summary","characters":[{"name":"Updated or original name","visual":"Updated visual matching uploaded image"}],"episodes":[{"idx":0,"scene":"Updated scene keeping original motion","storyboardPrompt":"Updated prompt","microShots":[{"time":"0-1.5s","action":"Updated action","prompt":"Updated active camera prompt"}]}]}';
     parts.push({ text: sysText });
