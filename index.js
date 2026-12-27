@@ -26,10 +26,40 @@ function getImgDims(ar, res) {
   return r[ar] || r['16:9'];
 }
 
-async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfiles) {
+async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfiles, videoFrame) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
-  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' [Cast & Set Details: ' + castProfiles.join(' | ') + ']') : '';
-  const p = prompt + castTxt + ', full-color live-action cinema still, dynamic mid-action pose, 35mm lens, dramatic lighting, no white wall' + qTag;
+  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Cast & Environment: ' + castProfiles.join(' | ') + '.') : '';
+  const p = (videoFrame
+    ? 'Using Image 1 as the EXACT pose, camera angle, framing, and physical action layout, replace the characters and setting with the EXACT people, outfits, and environment shown in the subsequent reference cast images. Action: ' + prompt + '.' + castTxt
+    : prompt + castTxt) + ', full-color live-action cinema still, 35mm lens, dramatic lighting, no white wall' + qTag;
+
+  if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
+    try {
+      const parts = [];
+      if (videoFrame && videoFrame.startsWith('data:image')) {
+        parts.push({ text: 'Image 1 (Target Pose, Camera Angle & Action Layout from Video):' });
+        parts.push({ inline_data: { mime_type: 'image/jpeg', data: videoFrame.split(',')[1] } });
+      }
+      (refImgs || []).slice(0, 3).forEach((im, idx) => {
+        if (im && im.startsWith('data:image')) {
+          parts.push({ text: 'Reference Cast/Environment Image #' + (idx + 1) + ':' });
+          parts.push({ inline_data: { mime_type: 'image/jpeg', data: im.split(',')[1] } });
+        }
+      });
+      parts.push({ text: p });
+      const r = await fetch(gemHost + '/v1beta/models/gemini-2.5-flash-image:generateContent?key=' + encodeURIComponent(gemKey), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts }] })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        const imgPart = (d.candidates?.[0]?.content?.parts || []).find(pt => pt.inlineData || pt.inline_data);
+        const b64 = imgPart?.inlineData?.data || imgPart?.inline_data?.data;
+        const mime = imgPart?.inlineData?.mimeType || imgPart?.inline_data?.mime_type || 'image/png';
+        if (b64) return 'data:' + mime + ';base64,' + b64;
+      }
+    } catch (e) {}
+  }
 
   if (gemKey) {
     try {
@@ -302,8 +332,8 @@ app.post('/api/analyze-story', async (req, res) => {
 
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { provider, prompt, aspectRatio, resolution, openaiKey, geminiKey, apiKey, model, refImgs, castProfiles } = req.body;
-    const url = provider === 'gemini' ? await callFreeImg(prompt, aspectRatio, resolution, geminiKey, apiKey, refImgs, castProfiles) : await callOpenAIImg(prompt, aspectRatio, openaiKey, model);
+    const { provider, prompt, aspectRatio, resolution, openaiKey, geminiKey, apiKey, model, refImgs, castProfiles, videoFrame } = req.body;
+    const url = provider === 'gemini' ? await callFreeImg(prompt, aspectRatio, resolution, geminiKey, apiKey, refImgs, castProfiles, videoFrame) : await callOpenAIImg(prompt, aspectRatio, openaiKey, model);
     res.json({ url });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -326,7 +356,7 @@ app.post('/api/start-job', async (req, res) => {
         for (let k = 0; k < sheet.length; k++) {
           if (!sheet[k].img) {
             job.stepText = 'Generating Asset ' + (k + 1) + '/' + sheet.length + ': ' + sheet[k].name + '...';
-            try { sheet[k].img = await callFreeImg(sheet[k].visual, aspectRatio, resolution, gemK, apiKey, null, null); } catch (e) {}
+            try { sheet[k].img = await callFreeImg(sheet[k].visual, aspectRatio, resolution, gemK, apiKey, null, null, null); } catch (e) {}
           }
         }
       }
@@ -380,11 +410,11 @@ app.post('/api/start-job', async (req, res) => {
           if (!sImgs.length && fallback) sImgs.push(fallback);
 
           const beatGuide = Array.isArray(it.microShots) ? it.microShots.map(m => '[' + (m.time || '') + '] ' + (m.action || '')).join(' -> ') : '';
-          const colorStartFrame = sImgs[0] || fallback || null;
+          const firstMicroImg = Array.isArray(it.microShots) && it.microShots[0]?.img ? it.microShots[0].img : (sImgs[0] || fallback || null);
           const rangeLbl = it.timeRange ? (' [' + it.timeRange + ']') : '';
           job.stepText = (isProMovie || isVidClone) ? ('Rendering Shot ' + (i + 1) + '/' + scenes.length + rangeLbl + ' (' + (resolution || '720p') + ')...') : ('Rendering Ep ' + (i + 1) + '/' + scenes.length + '...');
           job.progress = Math.round(25 + ((i / scenes.length) * 65));
-          const url = await callReplicate(model, buildIn(it.scene, sImgs, isVidClone ? refVideoBase64 : null, colorStartFrame, it.durationSec, beatGuide), apiKey, job);
+          const url = await callReplicate(model, buildIn(it.scene, sImgs, isVidClone ? refVideoBase64 : null, firstMicroImg, it.durationSec, beatGuide), apiKey, job);
           urls.push(url);
           if (!isProMovie && !isVidClone) job.videos.push({ title: 'Episode ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
         }
