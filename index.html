@@ -88,8 +88,7 @@
       <div id="planList"></div>
     </div>
     <div id="proWrap" class="card" style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:0.8rem;">
-        <span>Episodes:</span>
+      <div style="margin-bottom:6px;font-size:0.8rem;">
         <select id="epLen"><option value="3">3 Episodes</option><option value="6">6 Episodes</option><option value="12">12 Episodes</option></select>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:0.8rem;">
@@ -280,7 +279,6 @@ $('btnHist').onclick = () => {
 (function initIzeUpgrades() {
   let izeMode = 'time';
 
-  // 1. Tafuta dropdown ya zamani ya Episodes (3 Episodes) na uiweke vitufe 2: Time na Episode
   const allSelects = Array.from(document.querySelectorAll('select'));
   const epSelect = allSelects.find(s => /episode/i.test(s.innerHTML));
 
@@ -289,7 +287,7 @@ $('btnHist').onclick = () => {
     epSelect.style.display = 'none';
 
     const wrap = document.createElement('div');
-    wrap.style.cssText = 'width:100%;margin-top:8px;';
+    wrap.style.cssText = 'width:100%;';
     wrap.innerHTML = `
       <div style="display:flex;gap:8px;margin-bottom:8px;">
         <button type="button" id="izeBtnTime" style="flex:1;padding:9px;border-radius:10px;border:1px solid #38bdf8;background:#1e293b;color:#38bdf8;font-weight:700;cursor:pointer;">⏱️ Time (Sec / Hrs)</button>
@@ -323,7 +321,6 @@ $('btnHist').onclick = () => {
       } else {
         epsEquivalent = Math.max(1, parseInt(document.getElementById('izeEpCount').value || 3));
       }
-      // Sasisha dropdown ya zamani ili bajeti calculation ibaki vilevile 100%
       if (!Array.from(epSelect.options).some(o => Number(o.value) === epsEquivalent)) {
         const opt = document.createElement('option');
         opt.value = epsEquivalent;
@@ -357,7 +354,6 @@ $('btnHist').onclick = () => {
     document.getElementById('izeEpCount').oninput = syncToOriginalBudget;
   }
 
-  // 2. Ongeza kitufe cha 'Generate Full Story' chini ya kitufe cha zambarau cha Generate PRO Movie Episodes
   const allBtns = Array.from(document.querySelectorAll('button'));
   const genMovieBtn = allBtns.find(b => /Generate PRO Movie/i.test(b.innerText));
 
@@ -390,7 +386,10 @@ $('btnHist').onclick = () => {
             mode: izeMode,
             timeVal: document.getElementById('izeTimeVal')?.value || 30,
             timeUnit: document.getElementById('izeTimeUnit')?.value || 'sec',
-            episodeCount: document.getElementById('izeEpCount')?.value || 3
+            episodeCount: document.getElementById('izeEpCount')?.value || 3,
+            apiKey: localStorage.getItem('gem_api_key') || '',
+            model: document.getElementById('model')?.selectedOptions?.[0]?.text || 'Kling 3.0 Pro',
+            ratio: document.getElementById('ar')?.value || '16:9'
           })
         });
         const data = await res.json();
