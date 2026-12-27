@@ -118,7 +118,7 @@ async function aiBreakdown(story, count, apiKey) {
   if (apiKey && story) {
     const prompt = 'You are an exhaustive Hollywood Production Designer & Storyboard Director.\n' +
       'Extract EVERY SINGLE visible element—characters, opponents, small props, and every location!\n' +
-      'Break the story into ' + count + ' sequential 10s film segments, and inside each segment list every step-by-step micro-action in "microShots".\n' +
+      'Break the story into ' + count + ' sequential 10s film segments, and inside each segment list every step-by-step micro-action in "microShots" with ZERO gaps.\n' +
       'Story: "' + story + '"\n' +
       'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Ultra-detailed 8k photorealistic film still prompt inside scene lighting, no white studio wall"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_CHARACTERS_LOCATIONS_AND_PROPS"],"microShots":[{"time":"0-3s","action":"Step-by-step action","elements":["NAMES"],"prompt":"Exact visual keyframe prompt for this micro-shot"}],"storyboardPrompt":"Exact visual composition for this segment","scene":"Complete English cinematic video prompt describing camera lens, movement, lighting, character action, and sound effects."}]}';
     for (const mdl of GEM_MODELS) {
@@ -145,7 +145,7 @@ app.post('/api/analyze-video', async (req, res) => {
     if (!apiKey) return res.status(400).json({ error: 'Enter Gemini FREE API Key (AIza...) first!' });
     if (!Array.isArray(frames) || !frames.length) return res.status(400).json({ error: 'No video frames received.' });
 
-    const totalSec = Math.round(parseFloat(videoDuration) || 10);
+    const totalSec = Math.max(1, Math.round(parseFloat(videoDuration) || 10));
     const parts = [];
     frames.forEach((f, idx) => {
       const ts = Array.isArray(frameTimestamps) && frameTimestamps[idx] ? frameTimestamps[idx] : ('Frame ' + (idx + 1));
@@ -153,14 +153,17 @@ app.post('/api/analyze-video', async (req, res) => {
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.includes(',') ? f.split(',')[1] : f } });
     });
 
-    const sysText = 'You are an Exhaustive Film Director, Prop Master & Micro-Shot Storyboard Artist.\n' +
-      'Total reference video duration: ' + totalSec + ' seconds.\n' +
-      '1) Divide the video into NATURAL whole-number time segments based on actual scene shifts from 0s to ' + totalSec + 's (e.g., "0-6s", "6-12s" — clean whole integers only!).\n' +
-      '2) Extract EVERY SINGLE visible character, opponent/attacker, environment/location, and small prop (even a spoon, fist, blood wipe, arrow, energy blast) in the "characters" array.\n' +
-      '3) CRITICAL: Inside EACH segment in "episodes", break down EVERY single micro-action step-by-step in the "microShots" array (e.g., if 0-6s has 4 distinct actions like slap, wiping blood, dodging arrow, counter-punch, list ALL of them in "microShots" with their exact sub-timestamp, exact elements involved, and a standalone image generation prompt for each micro-shot!).\n' +
+    const sysText = 'You are an Intelligent Film Director, Prop Master & Adaptive Storyboard Architect.\n' +
+      'EXACT TOTAL VIDEO DURATION: ' + totalSec + ' seconds (from 0s to ' + totalSec + 's).\n' +
+      '1) ADAPTIVE DURATION RULE: Automatically decide the smartest segmentation scale based on the video length (' + totalSec + 's) and its actual visual pacing:\n' +
+      '   - If the video is short (e.g., 1s to 10s), DO NOT force artificial splits—keep it as 1 single unified segment ("0-' + totalSec + 's") and break down its internal beat-by-beat actions in "microShots".\n' +
+      '   - If the video is medium (e.g., 11s to 180s), split naturally at real camera cuts and major action shifts (e.g., 5s to 15s per segment).\n' +
+      '   - If the video is very long (minutes to hours), group automatically into logical chapters/scenes based on major story shifts.\n' +
+      '2) CONTINUOUS ZERO-GAP RULE: Every segment in "episodes" and every sub-action in "microShots" MUST flow back-to-back with ZERO missing seconds, starting at "0s" and ending at EXACTLY "' + totalSec + 's" (use clean whole integer seconds only).\n' +
+      '3) Extract EVERY SINGLE visible character, opponent/attacker, environment/location, and small prop in the "characters" array.\n' +
       '4) In "charactersInScene" for each segment, list EVERY character, villain, prop, and location visible in those seconds.\n' +
       (userNotes ? 'User Custom Instructions: ' + userNotes + '\n' : '') +
-      'Return ONLY valid JSON: {"storySummary":"Overall choreography & camera summary","fullScript":"FULL MASTER PRODUCTION SCRIPT (0-' + totalSec + 's)...","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Standalone 8k photorealistic image prompt inside exact scene lighting, no white wall"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY_SUBJECT","charactersInScene":["EVERY_CHARACTER_VILLAIN_PROP_AND_LOCATION_IN_THIS_SEGMENT"],"microShots":[{"time":"0-2s","action":"Detailed description of exact micro-action","elements":["EXACT_ASSETS_IN_THIS_SHOT"],"prompt":"Detailed 8k storyboard keyframe prompt showing the exact pose, expression, elements, and camera angle for this micro-shot"}],"storyboardPrompt":"Main storyboard keyframe for this segment","deepScript":"EXHAUSTIVE STEP-BY-STEP SCRIPT FOR THIS SEGMENT (Every micro-shot timestamp, camera lens, motion, lighting, SFX)","scene":"Preserve exact camera movement, choreography, timing, and micro-actions from the reference video, placing custom uploaded reference subjects directly into the scene."}]}';
+      'Return ONLY valid JSON: {"storySummary":"Overall choreography & camera summary","fullScript":"FULL MASTER PRODUCTION SCRIPT (0-' + totalSec + 's)...","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Standalone 8k photorealistic image prompt inside exact scene lighting, no white wall"}],"episodes":[{"timeRange":"0-' + totalSec + 's","durationSec":' + totalSec + ',"character":"PRIMARY_SUBJECT","charactersInScene":["EVERY_CHARACTER_VILLAIN_PROP_AND_LOCATION_IN_THIS_SEGMENT"],"microShots":[{"time":"0-2s","action":"Detailed description of exact micro-action","elements":["EXACT_ASSETS_IN_THIS_SHOT"],"prompt":"Detailed 8k storyboard keyframe prompt showing the exact pose, expression, elements, and camera angle for this micro-shot"}],"storyboardPrompt":"Main storyboard keyframe for this segment","deepScript":"EXHAUSTIVE STEP-BY-STEP SCRIPT FOR THIS SEGMENT (Every micro-shot timestamp, camera lens, motion, lighting, SFX)","scene":"Preserve exact camera movement, choreography, timing, and micro-actions from the reference video, placing custom uploaded reference subjects directly into the scene."}]}';
     parts.push({ text: sysText });
 
     let lastErr = 'Failed to analyze video.';
@@ -175,7 +178,33 @@ app.post('/api/analyze-video', async (req, res) => {
       if (!r.ok) { lastErr = d.error?.message || ('Error ' + r.status); continue; }
       const m = (d.candidates?.[0]?.content?.parts?.[0]?.text || '').match(/\{[\s\S]*\}/);
       if (m) {
-        try { const p = JSON.parse(m[0]); if (p.characters && p.episodes) return res.json(p); } catch (e) { lastErr = e.message; }
+        try {
+          const p = JSON.parse(m[0]);
+          if (p.characters && Array.isArray(p.episodes) && p.episodes.length) {
+            let cursor = 0;
+            p.episodes.forEach((ep, idx) => {
+              const em = String(ep.timeRange || '').match(/(\d+)\s*-\s*(\d+)/);
+              let endSec = em ? parseInt(em[2]) : (cursor + (parseInt(ep.durationSec) || 5));
+              if (idx === p.episodes.length - 1 || endSec > totalSec) endSec = totalSec;
+              if (endSec <= cursor) endSec = Math.min(totalSec, cursor + 1);
+              ep.timeRange = cursor + '-' + endSec + 's';
+              ep.durationSec = Math.max(1, endSec - cursor);
+              if (Array.isArray(ep.microShots) && ep.microShots.length) {
+                let mCur = cursor;
+                ep.microShots.forEach((ms, mIdx) => {
+                  const mm = String(ms.time || '').match(/(\d+)\s*-\s*(\d+)/);
+                  let mEnd = mm ? parseInt(mm[2]) : (mCur + Math.max(1, Math.round(ep.durationSec / ep.microShots.length)));
+                  if (mIdx === ep.microShots.length - 1 || mEnd > endSec) mEnd = endSec;
+                  if (mEnd <= mCur) mEnd = Math.min(endSec, mCur + 1);
+                  ms.time = mCur + '-' + mEnd + 's';
+                  mCur = mEnd;
+                });
+              }
+              cursor = endSec;
+            });
+            return res.json(p);
+          }
+        } catch (e) { lastErr = e.message; }
       }
     }
     res.status(500).json({ error: lastErr });
