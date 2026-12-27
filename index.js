@@ -13,7 +13,16 @@ const repHost = ['https://', 'api.', 'replicate.com'].join('');
 const oaiHost = ['https://', 'api.', 'openai.com'].join('');
 const gemHost = ['https://', 'generativelanguage.', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
-const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+const GEM_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+
+const CINEMA_7_RULES =
+  'MANDATORY 7-POINT HOLLYWOOD CINEMATOGRAPHY RULES FOR EVERY FRAME & SCENE:\n' +
+  '1) CAMERA PLACEMENT & EXCLUSIONS: State exact camera position, lens perspective, foreground vs midground/background depth, and what is cropped out of frame.\n' +
+  '2) BODY STANCE & ATTACK VECTOR: Specify exact body posture, weight distribution, and exact direction/trajectory of the strike (left/right/front/high/low).\n' +
+  '3) DEFENSIVE MECHANICS: Explain precisely how the defender absorbs, deflects, or blocks the incoming force (arm angle, grip, counter-leverage).\n' +
+  '4) FACE, MUSCLES & WARDROBE: Detail exact facial expression, eye line, muscle tension, sweat/dust on skin, and fabric folds/armor textures.\n' +
+  '5) COLLISION IMPACT PHYSICS: Describe shockwaves, displaced dust clouds, flying debris, lighting shifts, and air distortion on contact.\n' +
+  '6) STRICT CHARACTER & ENVIRONMENT CONTINUITY: Maintain 100% identical character appearance, outfits, skin/mask details, and environment across every single frame.\n';
 
 function getImgDims(ar, res) {
   const map = {
@@ -28,21 +37,21 @@ function getImgDims(ar, res) {
 
 async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfiles, videoFrame) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
-  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Cast & Environment: ' + castProfiles.join(' | ') + '.') : '';
+  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast & Environment Appearance: ' + castProfiles.join(' | ') + '.') : '';
   const p = (videoFrame
-    ? 'Using Image 1 ONLY for body pose, camera angle, and composition layout, generate a NEW scene matching this exact Image Prompt: ' + prompt + '.' + castTxt + ' Replace all characters and scenery with the EXACT people and environment shown in the subsequent reference images.'
-    : prompt + castTxt) + ', full-color live-action cinema still, 35mm lens, dramatic lighting, no white wall' + qTag;
+    ? 'CINEMATIC FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/background depth, body stance, attack vector, and blocking geometry. Preserve the exact framing and physical contact while rendering the EXACT replacement characters, outfits, muscle/face details, and environment shown in the subsequent reference images and described in this 7-point director prompt: ' + prompt + '.' + castTxt
+    : prompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, natural outdoor sunlight, strict character continuity' + qTag;
 
   if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
     try {
       const parts = [];
       if (videoFrame && videoFrame.startsWith('data:image')) {
-        parts.push({ text: 'Image 1 (Pose & Camera Angle Reference Only):' });
+        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground/Background Composition, Stance & Strike Vector from Video):' });
         parts.push({ inline_data: { mime_type: 'image/jpeg', data: videoFrame.split(',')[1] } });
       }
       (refImgs || []).slice(0, 3).forEach((im, idx) => {
         if (im && im.startsWith('data:image')) {
-          parts.push({ text: 'Target Cast/Environment Reference #' + (idx + 1) + ':' });
+          parts.push({ text: 'Locked Cast/Environment Reference #' + (idx + 1) + ':' });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: im.split(',')[1] } });
         }
       });
@@ -141,12 +150,13 @@ function localAnalyze(story, count) {
 
 async function aiBreakdown(story, count, apiKey) {
   if (apiKey && story) {
-    const prompt = 'You are an Action Film Pre-Vis Storyboard Director.\n' +
+    const prompt = 'You are an Elite Action Film Director & Cinematographer.\n' +
+      CINEMA_7_RULES +
       'Extract EVERY visible character, opponent, prop, and location.\n' +
       'Break the story into ' + count + ' sequential 10s segments. Inside each segment list 4 rapid beat-by-beat panels in "microShots" (every 2-2.5 seconds).\n' +
-      'NEVER output placeholder ellipsis "..." in any field—write complete, rich English sentences.\n' +
+      'NEVER output placeholder ellipsis "..." or short one-liners—write rich, 4-sentence cinematic breakdowns covering all 7 rules above.\n' +
       'Story: "' + story + '"\n' +
-      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Role in story","imagePrompt":"Full detailed image generation prompt","visual":"Full detailed image generation prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-2s","action":"Story beat description","elements":["NAMES"],"imagePrompt":"Full image generation prompt with camera framing and pose"}],"storyboardPrompt":"Full image prompt","scene":"Cinematic video prompt."}]}';
+      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Deep visual description of face, build, outfit, and gear","imagePrompt":"Detailed portrait/establishing prompt","visual":"Detailed portrait/establishing prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-2s","action":"Deep 4-sentence description covering camera placement, body stance, strike direction, defensive mechanics, face/muscles/wardrobe, and collision impact","elements":["NAMES"],"imagePrompt":"Deep 4-sentence photorealistic cinema image prompt covering camera framing, foreground/background depth, body stance, strike vector, defensive block, facial/muscle/wardrobe details, and collision physics"}],"storyboardPrompt":"Deep composition prompt","scene":"Rich 4-sentence cinematic video motion prompt covering camera work, body mechanics, impact physics, and character continuity."}]}';
     for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
@@ -176,14 +186,12 @@ app.post('/api/analyze-video', async (req, res) => {
     const b64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
     const mime = videoMime || 'video/mp4';
 
-    const sysText = 'Watch this attached video carefully from 0.0s to ' + totalSec + '.0s.\n' +
-      'NEVER write "..." or placeholders in any field! Every field must contain full descriptive sentences.\n' +
-      'Provide TWO distinct descriptions for every character/environment and every micro-shot:\n' +
-      'A) "videoObservation" / "action": Literally what you SEE in the original video at that timestamp (so the user can verify you understood the original video).\n' +
-      'B) "imagePrompt": A dedicated, standalone AI image-generation prompt specifying camera angle, pose, lighting, and subjects so an image generator can draw that exact frame.\n' +
+    const sysText = 'You are an Elite Forensic Film Director analyzing this video from 0.0s to ' + totalSec + '.0s.\n' +
+      'NEVER write "..." or short generic summaries like "Character A blocks a punch from Character B"! Every single micro-shot MUST be a hyper-detailed 4-to-5 sentence cinematic blueprint.\n' +
+      CINEMA_7_RULES +
       'Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps, and inside each segment provide 4 sequential panels in "microShots".\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT (APPLY TO NAMES, STYLE & DESCRIPTIONS): "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"Literal summary of what happens in the video","fullScript":"Complete scene-by-scene breakdown from 0s to ' + totalSec + 's","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"How this character/location/prop looks in the video","imagePrompt":"Detailed standalone portrait or environment image prompt","visual":"Detailed standalone portrait or environment image prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Literal action seen in the video at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Detailed standalone image generation prompt with camera angle, pose, and environment"}],"storyboardPrompt":"Detailed composition prompt","deepScript":"Literal frame-by-frame script for this segment","scene":"Video motion prompt preserving exact choreography."}]}';
+      'Return ONLY valid JSON: {"storySummary":"Detailed 3-sentence summary of the exact visual events in the video","fullScript":"Deep frame-by-frame forensic script from 0s to ' + totalSec + 's","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Deep 3-sentence visual observation of face, build, outfit, skin/hair/features, and accessories","imagePrompt":"Detailed standalone portrait or environment image prompt","visual":"Detailed standalone portrait or environment image prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Deep 4-to-5 sentence forensic description covering: (1) exact camera placement & foreground/background exclusions, (2) body stance & strike direction, (3) defensive blocking mechanics, (4) facial expression, muscle tension & wardrobe folds, and (5) collision impact & dust physics","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Deep 4-to-5 sentence photorealistic cinema image generation prompt specifying exact camera placement, foreground objects, body stance, strike direction, defensive mechanics, facial/muscle/wardrobe details, collision impact, and natural lighting"}],"storyboardPrompt":"Detailed composition prompt","deepScript":"Deep forensic frame-by-frame script for this segment","scene":"Detailed 4-to-5 sentence video motion prompt preserving exact camera work, body mechanics, impact physics, and character continuity."}]}';
 
     const parts = [
       { inline_data: { mime_type: mime, data: b64 } },
@@ -255,20 +263,22 @@ app.post('/api/recharacterize', async (req, res) => {
       microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action, imagePrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are a Hollywood Cinematographer & Continuity Prompt Writer.\n' +
-      'NEVER write "..." or repeat words (e.g., never repeat location names twice).\n' +
+    const sysText = 'You are an Elite Hollywood Cinematographer & Deep Continuity Prompt Director.\n' +
+      'NEVER write "..." or shorten descriptions! NEVER repeat words (e.g., never repeat location names twice).\n' +
+      CINEMA_7_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY — APPLY TO EVERY FRAME & DESCRIPTION):\n"' + notes + '"\n\n') : '') +
-      '1) Look closely at the uploaded replacement image(s) AND the User Director Prompt above.\n' +
-      '2) For each slot in "characters", assign a clean, single NEW name (e.g., "Horned Warrior", "Elder Warlord", "Red Rock Canyon") and write a clean, vivid "imagePrompt" describing ONLY what is visible in the uploaded image.\n' +
-      '3) Rewrite EVERY field cleanly:\n' +
-      '   - "action": 1 crisp, natural sentence describing the exact physical movement from the video using the NEW cast names.\n' +
-      '   - "imagePrompt": A clean, natural 1-2 sentence AI image prompt written like a film director (Camera angle + exact physical pose from video + exact visual look of the new cast & environment + lighting). Do NOT repeat any noun twice.\n' +
+      '1) Examine the uploaded replacement image(s) AND the User Director Prompt above.\n' +
+      '2) For each slot in "characters", assign a clean NEW name and write a deep 3-sentence "imagePrompt" and "videoObservation" detailing the exact face/mask, muscle build, outfit fabrics/armor, and accessories shown in the uploaded image.\n' +
+      '3) Rewrite EVERY field as a rich 4-to-5 sentence cinematic blueprint covering all 7 rules:\n' +
+      '   - "action": Deep 4-sentence description preserving the exact camera placement, body stance, strike direction, defensive blocking mechanics, face/muscle/wardrobe details, and collision impact from the original video, using the NEW cast names and new visual details.\n' +
+      '   - "imagePrompt": Deep 4-to-5 sentence photorealistic image generation prompt preserving the EXACT camera placement, foreground/background exclusions, body stance, strike direction, and defensive block from the video while locking 100% consistent NEW cast faces, outfits, and environment.\n' +
+      '   - "scene": Deep 4-to-5 sentence video generation prompt instructing the video AI on body mechanics, impact physics, camera movement, and strict character continuity.\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY clean valid JSON: {"storySummary":"Clean 2-sentence summary","characters":[{"name":"Clean single name","videoObservation":"Clean role description","imagePrompt":"Clean visual prompt matching uploaded image","visual":"Clean visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Clean cinematic video prompt","deepScript":"Clean frame-by-frame script","microShots":[{"time":"0-1.5s","action":"Clean 1-sentence video action with new cast names","imagePrompt":"Clean, non-repetitive cinematic image generation prompt matching exact pose, new cast, and environment"}]}]}';
+      'Return ONLY clean valid JSON: {"storySummary":"Deep 3-sentence updated summary","characters":[{"name":"Clean single name","videoObservation":"Deep 3-sentence role & visual description","imagePrompt":"Deep 3-sentence visual prompt matching uploaded image","visual":"Deep 3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Deep 4-to-5 sentence cinematic video prompt","deepScript":"Deep forensic frame-by-frame script","microShots":[{"time":"0-1.5s","action":"Deep 4-sentence forensic video action with new cast names and visual details","imagePrompt":"Deep 4-to-5 sentence photorealistic image generation prompt covering all 7 cinematography points"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 35000);
+    const timer = setTimeout(() => controller.abort(), 45000);
     let lastErr = 'Timed out or failed to apply prompt & cast.';
     try {
       for (const mdl of GEM_MODELS) {
@@ -379,9 +389,9 @@ app.post('/api/start-job', async (req, res) => {
       let fallback = imageBase64 || allSheetImgs[0] || null;
 
       const buildIn = (txt, imgs, refVid, startFrame, segDur, beatGuide) => {
-        const beats = beatGuide ? (' Follow exact frame-by-frame action escalation: ' + beatGuide + '.') : '';
+        const beats = beatGuide ? (' Follow exact frame-by-frame cinematic action escalation: ' + beatGuide + '.') : '';
         const userNote = prompt && prompt !== txt ? (' Director Instructions: ' + prompt + '.') : '';
-        const p = txt + userNote + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', full-color live-action cinema';
+        const p = txt + userNote + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', full-color live-action cinema, strict character continuity';
         const d = Math.min(15, Math.max(4, parseInt(segDur) || parseInt(duration) || 10));
         const primaryFrame = startFrame || imgs[0] || null;
         if (refVid) {
