@@ -37,14 +37,21 @@ async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
       if (buf.length > 5000) return 'data:' + cType + ';base64,' + buf.toString('base64');
     }
   } catch (e) {}
+  
+  const altHost = ['https://', 'image.pollinations.', 'ai/prompt/'].join('');
+  const seed2 = Math.floor(Math.random() * 999999);
+  const rFree = await fetch(altHost + encodeURIComponent(fullPrompt) + '?width=768&height=1024&model=turbo&seed=' + seed2 + '&nologo=true');
+  if (rFree.ok) {
+    const bufFree = Buffer.from(await rFree.arrayBuffer());
+    return 'data:image/jpeg;base64,' + bufFree.toString('base64');
+  }
   if (repKey) {
-    const url = await callReplicate('black-forest-labs/flux-schnell', { prompt: fullPrompt, aspect_ratio: aspectRatio || '9:16', output_format: 'jpg' }, repKey, null);
+    const url = await callReplicate('google/imagen-3-fast', { prompt: fullPrompt, aspect_ratio: aspectRatio }, repKey);
     const r3 = await fetch(url);
     const buf = Buffer.from(await r3.arrayBuffer());
     return 'data:image/jpeg;base64,' + buf.toString('base64');
   }
-  throw new Error('Weka Replicate Key (r8_...) au ChatGPT Key (sk-...)!');
-}
+  throw new Error('Please check your internet connection and try Free Portrait again!');
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
   if (!openaiKey) throw new Error('Weka kwanza ChatGPT API Key (sk-...)!');
@@ -170,4 +177,45 @@ app.post('/api/start-job', async (req, res) => {
 app.get('/api/job/:id', (req, res) => jobs[req.params.id] ? res.json(jobs[req.params.id]) : res.status(404).json({ error: 'Expired' }));
 app.post('/api/job/:id/cancel', (req, res) => { if (jobs[req.params.id]) jobs[req.params.id].cancelled = true; res.json({ ok: true }); });
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+
+app.post('/api/full-story', async (req, res) => {
+  try {
+    const { prompt, mode, timeVal, timeUnit, episodeCount, model, ratio } = req.body;
+    const apiKey = process.env.GEMINI_API_KEY || req.body.apiKey;
+
+    const durationRule = mode === 'episode'
+      ? `Format: DRAMA SERIES with ${episodeCount} Episodes. As an AI Showrunner, automatically determine the ideal number of scenes per episode to create gripping pacing, emotional depth, and strong cliffhangers.`
+      : `Format: TIMED FILM / VIDEO of ${timeVal} ${timeUnit === 'sec' ? 'Seconds' : 'Hours'}. As an AI Director, automatically determine the ideal number of scenes and pacing so the complete story fits naturally within ${timeVal} ${timeUnit}.`;
+
+    const fullPrompt = `You are a master film and drama screenwriter.
+User Story Idea: "${prompt}"
+${durationRule}
+Visual Style: ${model || 'Kling 3.0 Pro'} (${ratio || '16:9'}).
+
+Write a COMPLETE FULL STORY SCRIPT including:
+1. TITLE
+2. MAIN CHARACTERS
+3. FULL SCENE-BY-SCENE BREAKDOWN & DIALOGUE with strong dramatic flow.`;
+
+    const gemUrl = [
+      'https://',
+      'generativelanguage.',
+      'googleapis.com',
+      '/v1beta/models/gemini-2.5-flash:generateContent?key='
+    ].join('') + apiKey;
+
+    const response = await fetch(gemUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }] })
+    });
+    const data = await response.json();
+    const story = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Failed to generate full story.';
+    res.json({ story, result: story });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
 app.listen(3000, () => console.log('IZE Cinema Live on 3000'));
