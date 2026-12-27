@@ -124,8 +124,8 @@
           <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Detect New Cast & Env</button>
         </div>
         <div id="sheetGrid" class="grid2"></div>
-        <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Frame-by-Frame Action Storyboard:</div>
-        <button id="btnGenStoryboard" class="btn-s" style="background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin-top:0;">🎞️ Gen All Micro-Shot Images (Matched to Your Assets)</button>
+        <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Exact Frame-by-Frame Action Previews:</div>
+        <button id="btnGenStoryboard" class="btn-s" style="background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin-top:0;">🎞️ Gen All Exact Frame Images (Matched to Casts)</button>
         <div id="microGrid" class="grid2"></div>
       </div>
     </div>
@@ -434,8 +434,8 @@ function renderSheet(){
     const list=Array.isArray(ep.microShots)&&ep.microShots.length?ep.microShots:[{time:ep.timeRange||'',action:ep.scene,elements:ep.charactersInScene||[],prompt:ep.storyboardPrompt||ep.scene,img:ep.sbImg}];
     list.forEach((m,mIdx)=>allMicros.push({epIdx,mIdx,m}));
   });
-  el('microTitleLbl').innerText='2. Frame-by-Frame Action Storyboard ('+allMicros.length+' Sequential Panels):';
-  el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Frame '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.68rem;color:#e2e8f0;margin-top:2px;">'+(m.action||'')+'</div><div style="font-size:0.62rem;color:#38bdf8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">3D Storyboard</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>').join('');
+  el('microTitleLbl').innerText='2. Exact Frame-by-Frame Action Previews ('+allMicros.length+' Sequential Frames):';
+  el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Frame '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.68rem;color:#e2e8f0;margin-top:2px;">'+(m.action||'')+'</div><div style="font-size:0.62rem;color:#38bdf8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Exact Frame</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>').join('');
 }
 
 window.uploadMicroImg=(epIdx,mIdx,inp)=>{if(inp.files[0])compressImg(inp.files[0],u=>{if(!eps[epIdx].microShots)eps[epIdx].microShots=[{time:eps[epIdx].timeRange,action:eps[epIdx].scene}];eps[epIdx].microShots[mIdx].img=u;renderSheet();});};
@@ -446,13 +446,13 @@ window.genMicroImg=async(epIdx,mIdx)=>{
   const m=ep.microShots[mIdx];
   const b=el('btnMs_'+epIdx+'_'+mIdx);if(b){b.innerText='...';b.disabled=true;}
   const names=Array.isArray(m.elements)&&m.elements.length?m.elements:(ep.charactersInScene||[]);
-  const matchedImgs=[];
-  names.forEach(nm=>{const f=sheet.find(c=>c.img&&(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);});
+  const matchedImgs=[],castProfiles=[];
+  names.forEach(nm=>{const f=sheet.find(c=>(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f){castProfiles.push(f.name+': '+f.visual);if(f.img&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);}});
   if(!matchedImgs.length){const anyImg=sheet.find(c=>c.img);if(anyImg)matchedImgs.push(anyImg.img);}
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:'3D greyscale animatic storyboard keyframe showing the exact scene using the characters, props, and environment from the reference images: '+(m.prompt||m.action),aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:(m.prompt||m.action),castProfiles,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);m.img=d.url;renderSheet();
-  }catch(e){if(b){b.innerText='3D Storyboard';b.disabled=false;}err(e.message);}
+  }catch(e){if(b){b.innerText='Exact Frame';b.disabled=false;}err(e.message);}
 };
 
 el('btnGenStoryboard').onclick=async()=>{
@@ -464,12 +464,12 @@ el('btnGenStoryboard').onclick=async()=>{
     const list=Array.isArray(targetEps[i].microShots)&&targetEps[i].microShots.length?targetEps[i].microShots:[{time:targetEps[i].timeRange,action:targetEps[i].scene}];
     for(let k=0;k<list.length;k++){
       if(!list[k].img){
-        el('btnGenStoryboard').innerText='⏳ Drawing Panel '+(k+1)+'/'+list.length+'...';
+        el('btnGenStoryboard').innerText='⏳ Drawing Frame '+(k+1)+'/'+list.length+'...';
         await window.genMicroImg(epIdx,k);
       }
     }
   }
-  el('btnGenStoryboard').innerText='🎞️ Gen All Micro-Shot Images (Matched to Your Assets)';
+  el('btnGenStoryboard').innerText='🎞️ Gen All Exact Frame Images (Matched to Casts)';
   el('btnGenStoryboard').disabled=false;
 };
 
