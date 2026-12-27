@@ -57,11 +57,11 @@ async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
     return 'data:image/jpeg;base64,' + buf.toString('base64');
   }
 
-  throw new Error('Seva ya picha za bure iko busy. Pakia picha (+ Upload) au weka Replicate Key!');
+  throw new Error('Free image server is busy. Please upload an image (+ Upload) or add a Replicate Key!');
 }
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
-  if (!openaiKey) throw new Error('Weka kwanza ChatGPT API Key (sk-...)!');
+  if (!openaiKey) throw new Error('Please enter your ChatGPT API Key (sk-...) first!');
   const mdl = modelName || 'gpt-image-1';
   let size = aspectRatio === '16:9' ? '1536x1024' : (aspectRatio === '1:1' ? '1024x1024' : '1024x1536');
   if (mdl === 'dall-e-3') size = aspectRatio === '16:9' ? '1792x1024' : (aspectRatio === '1:1' ? '1024x1024' : '1024x1792');
@@ -86,7 +86,7 @@ async function callReplicate(model, input, apiKey, job) {
   });
   const raw = await res.text();
   let pred = {};
-  try { pred = JSON.parse(raw); } catch (e) { throw new Error('Model (' + model + ') haikupatikana kwenye Replicate (HTTP ' + res.status + ').'); }
+  try { pred = JSON.parse(raw); } catch (e) { throw new Error('Model (' + model + ') not found on Replicate (HTTP ' + res.status + ').'); }
   if (!res.ok) throw new Error('Replicate (' + res.status + '): ' + (pred.detail || pred.title || JSON.stringify(pred)));
   while (pred.status !== 'succeeded' && pred.status !== 'failed' && pred.status !== 'canceled') {
     if (job && job.cancelled) throw new Error('Stopped by user.');
@@ -100,12 +100,11 @@ async function callReplicate(model, input, apiKey, job) {
 
 function localAnalyzeStory(story, episodeCount) {
   const count = Math.max(1, parseInt(episodeCount) || 3);
-  const stop = new Set(['The','This','That','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her','Action','Kwa','Lakini','Hapo','Siku','Muda','Watu','Vijana','Nchi']);
+  const stop = new Set(['The','This','That','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her','Action']);
   const matches = story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || [];
   const freq = {};
   matches.forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
 
-  // Bila kikomo: chukua wahusika na maeneo yote yaliyotajwa
   const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).map(name => ({
     name,
     type: 'Character/Element',
@@ -239,10 +238,9 @@ app.post('/api/start-job', async (req, res) => {
       const sheet = Array.isArray(characterSheet) ? JSON.parse(JSON.stringify(characterSheet)) : [];
       const gemK = process.env.GEMINI_API_KEY || geminiKey;
 
-      // Kama Auto-Img imewashwa, tengeneza picha za wahusika na vitu VYOTE vilivyokosekana bila kikomo!
       if (autoImage) {
         if (!sheet.length) {
-          job.progress = 8; job.stepText = 'Inachambua Wahusika & Vitu Vyote...';
+          job.progress = 8; job.stepText = 'Extracting All Characters & Assets...';
           const autoPlan = await generateAIBreakdown(idea || prompt, parseInt(count) || 3, gemK);
           autoPlan.characters.forEach(c => sheet.push(c));
         }
@@ -250,7 +248,7 @@ app.post('/api/start-job', async (req, res) => {
           if (job.cancelled) break;
           if (!sheet[k].img) {
             job.progress = Math.round(10 + ((k / Math.max(1, sheet.length)) * 12));
-            job.stepText = `Inatengeneza Picha (${k + 1}/${sheet.length}): ${sheet[k].name}...`;
+            job.stepText = `Generating Asset (${k + 1}/${sheet.length}): ${sheet[k].name}...`;
             try {
               sheet[k].img = await callGeminiOrFreeImage(sheet[k].visual, aspectRatio, gemK, apiKey);
             } catch (imgErr) {}
@@ -308,7 +306,7 @@ app.post('/api/start-job', async (req, res) => {
         let scenes = (Array.isArray(plannedEpisodes) && plannedEpisodes.length) ? plannedEpisodes.slice(0, num) : null;
 
         if (!scenes) {
-          job.stepText = 'AI Inaunda Story & Scenes Zote...'; job.progress = 24;
+          job.stepText = 'Building Story & Full Scene Breakdown...'; job.progress = 24;
           const autoPlan = await generateAIBreakdown(idea || prompt, num, gemK);
           scenes = autoPlan.episodes;
         }
@@ -321,7 +319,6 @@ app.post('/api/start-job', async (req, res) => {
             ? it.charactersInScene
             : (it.character ? [it.character] : []);
 
-          // Kusanya picha ZOTE za wahusika na vitu vilivyomo kwenye scene hii
           const sceneImgs = [];
           namesInScene.forEach(nm => {
             const found = sheet.find(c => c.img && c.name.toLowerCase().includes(nm.toLowerCase()));
@@ -330,7 +327,7 @@ app.post('/api/start-job', async (req, res) => {
           if (!sceneImgs.length && fallbackImg) sceneImgs.push(fallbackImg);
 
           job.stepText = isProMovie
-            ? `Inatengeneza Sehemu ${i + 1}/${scenes.length} ya Movie...`
+            ? `Rendering Movie Part ${i + 1}/${scenes.length}...`
             : `Rendering Ep ${i + 1}/${scenes.length}...`;
           job.progress = Math.round(25 + ((i / scenes.length) * 65));
           const url = await callReplicate(model, buildInput(it.scene, sceneImgs), apiKey, job);
@@ -342,7 +339,7 @@ app.post('/api/start-job', async (req, res) => {
         }
 
         if (isProMovie && renderedUrls.length > 0 && !job.cancelled) {
-          job.stepText = 'Inaunganisha Movie Nzima kuwa Clip Moja...';
+          job.stepText = 'Merging Full Movie into Single Clip...';
           job.progress = 94;
           let singleMovieUrl = renderedUrls[0];
           if (renderedUrls.length > 1) {
@@ -373,7 +370,7 @@ app.post('/api/full-story', async (req, res) => {
   try {
     const { prompt, mode, timeVal, timeUnit, episodeCount, model, ratio } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || req.body.apiKey;
-    if (!apiKey) return res.status(400).json({ error: 'Weka kwanza Gemini API Key (AIza...) kwenye kitufe cha Rep/API juu!' });
+    if (!apiKey) return res.status(400).json({ error: 'Please enter your Gemini API Key (AIza...) in the top menu first!' });
 
     const durationRule = mode === 'episode'
       ? `Format: DRAMA SERIES with ${episodeCount} Episodes. As an AI Showrunner, automatically determine the ideal number of scenes per episode to create gripping pacing, emotional depth, and strong cliffhangers.`
@@ -397,10 +394,10 @@ Write a COMPLETE FULL STORY SCRIPT including:
     });
     const rawText = await response.text();
     let data = {};
-    try { data = JSON.parse(rawText); } catch (e) { return res.status(500).json({ error: 'Gemini API imerudisha majibu yasiyo sahihi: ' + rawText.slice(0, 120) }); }
-    if (!response.ok) return res.status(response.status).json({ error: data.error?.message || 'Hitilafu ya Gemini API' });
+    try { data = JSON.parse(rawText); } catch (e) { return res.status(500).json({ error: 'Invalid response from Gemini API: ' + rawText.slice(0, 120) }); }
+    if (!response.ok) return res.status(response.status).json({ error: data.error?.message || 'Gemini API Error' });
 
-    const story = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Imeshindwa kutengeneza story.';
+    const story = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Failed to generate full story.';
     res.json({ story, result: story });
   } catch (err) {
     res.status(500).json({ error: err.message });
