@@ -13,7 +13,7 @@ const repHost = ['https://', 'api.', 'replicate.com'].join('');
 const oaiHost = ['https://', 'api.', 'openai.com'].join('');
 const gemHost = ['https://', 'generativelanguage.', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
-const GEM_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 async function callFreeImg(prompt, ar, gemKey, repKey) {
   const p = prompt + ', realistic live-action cinema still inside exact story environment, 35mm lens, no white studio wall';
