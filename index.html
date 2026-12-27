@@ -28,6 +28,8 @@
   .api-row{display:flex;align-items:center;gap:8px;background:#090d16;border:1px solid #334155;padding:9px;border-radius:10px;margin-bottom:8px}
   .logo{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
   .err{background:#450a0a;border:1px solid #ef4444;color:#fca5a5;padding:10px;border-radius:10px;font-size:0.8rem;margin-bottom:10px;display:none}
+  .pbar-wrap{width:100%;height:12px;background:#090d16;border:1px solid #334155;border-radius:99px;overflow:hidden;margin-top:8px}
+  .pbar-fill{height:100%;width:0%;background:linear-gradient(90deg,#8b5cf6,#06b6d4,#10b981);transition:width 0.4s ease}
   video,img.out{width:100%;border-radius:10px;margin-top:8px;display:block}
 </style>
 </head>
@@ -104,14 +106,14 @@
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;border-top:1px solid #283548;padding-top:7px;">
         <span>Jumla ya Bajeti ($):</span>
-        <input type="number" id="budget" value="2.40" step="0.01" style="width:90px;text-align:right;color:#fbbf24;font-weight:800;font-size:0.9rem;">
+        <input type="number" id="budget" value="4.50" step="0.01" style="width:90px;text-align:right;color:#fbbf24;font-weight:800;font-size:0.9rem;">
       </div>
     </div>
     <div id="vidChips" class="chips">
       <div class="chip"><select id="model">
-        <option value="minimax/hailuo-2.3" data-r="0.08">MiniMax Hailuo 2.3 ($0.08/s)</option>
-        <option value="kwaivgi/kling-v3-video" data-r="0.17">Kling 3.0 Audio ($0.17/s)</option>
         <option value="kwaivgi/kling-v4.0" data-r="0.15">Kling 4.0 Cinema ($0.15/s)</option>
+        <option value="bytedance/seedance-2.0" data-r="0.16">Seedance 2.0 Audio ($0.16/s)</option>
+        <option value="kwaivgi/kling-v3-video" data-r="0.17">Kling 3.0 Audio ($0.17/s)</option>
         <option value="minimax/video-01" data-r="0.08">MiniMax 01 ($0.08/s)</option>
       </select></div>
       <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
@@ -129,13 +131,19 @@
     <button type="button" id="btnFullStory" style="width:100%;margin-top:10px;padding:13px;border-radius:12px;border:none;background:linear-gradient(90deg,#10b981,#059669);color:#030712;font-weight:800;font-size:0.95rem;cursor:pointer;">📖 Generate Full Story (Script Nzima)</button>
     <div id="storyOut" style="display:none;white-space:pre-wrap;background:#090d16;border:1px solid #1e293b;color:#f8fafc;padding:14px;border-radius:12px;margin-top:12px;font-size:0.9rem;line-height:1.55;max-height:420px;overflow-y:auto;"></div>
   </div>
-  <div id="progBox" class="box" style="display:none;"><b id="progTxt">Starting...</b> (<span id="pct">0%</span>)</div>
+  <div id="progBox" class="box" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div><b id="progTxt">Starting...</b> (<span id="pct">0%</span>)</div>
+      <button type="button" id="btnStopJob" class="pill" style="background:#7f1d1d;border-color:#ef4444;color:#fecaca;display:none;">Stop</button>
+    </div>
+    <div class="pbar-wrap"><div id="pbarFill" class="pbar-fill"></div></div>
+  </div>
   <div id="out"></div>
 </div>
 <div id="hist" style="display:none;"></div>
 
 <script>
-let mode='pro', izeMode='time', autoImg=false, audio=true, refImg=null, sheet=[], eps=[], pollT=null;
+let mode='pro', izeMode='time', autoImg=false, audio=true, refImg=null, sheet=[], eps=[], pollT=null, activeJobId=null;
 const $ = id => document.getElementById(id);
 const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
 
@@ -302,9 +310,10 @@ function renderSheet() {
 $('btnSheet').onclick = async () => {
   $('errBox').style.display='none';
   const story = $('prompt').value.trim(); if (!story) return err('Write your story first!');
-  $('btnSheet').innerText = 'Reading Story...';
+  $('btnSheet').innerText = 'AI Inachambua Story...';
   const count = getTargetClips();
-  const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount: count }) });
+  const gk = localStorage.getItem('gem_api_key') || '';
+  const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount: count, geminiKey: gk }) });
   const d = await r.json(); sheet = d.characters||[]; eps = d.episodes||[];
   renderSheet();
 };
@@ -334,13 +343,19 @@ window.genChar = async i => {
   }
 };
 
+$('btnStopJob').onclick = async () => {
+  if (!activeJobId) return;
+  await fetch('/api/job/' + activeJobId + '/cancel', { method: 'POST' });
+  $('progTxt').innerText = 'Inasimamisha...';
+};
+
 $('btnGen').onclick = async () => {
   $('errBox').style.display='none';
   const text = $('prompt').value.trim(); if (!text) return err('Write prompt/story first!');
   const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
   if (mode==='image') {
     const prov = $('imgProvider').value;
-    $('progBox').style.display='block'; $('progTxt').innerText = 'Generating Image...'; $('pct').innerText='50%';
+    $('progBox').style.display='block'; $('progTxt').innerText = 'Generating Image...'; $('pct').innerText='50%'; $('pbarFill').style.width='50%';
     const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:prov, prompt:text, aspectRatio:$('imgAr').value, geminiKey:gk, openaiKey:ok, apiKey:rk }) });
     const d = await r.json(); $('progBox').style.display='none';
     if (!r.ok) return err(d.error);
@@ -349,16 +364,20 @@ $('btnGen').onclick = async () => {
   }
   if (!rk) return err('Weka Replicate API Key (r8_...) kwa ajili ya Video!');
   const s = calc(), count = getTargetClips(), dVal = mode === 'auto' ? $('dur').value : '10';
-  $('progBox').style.display='block'; $('out').innerHTML='';
+  $('progBox').style.display='block'; $('btnStopJob').style.display='inline-block'; $('pbarFill').style.width='5%'; $('out').innerHTML='';
   const r = await fetch('/api/start-job', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ mode:mode==='manual'?'manual':'auto', model:$('model').value, prompt:text, idea:text, count, aspectRatio:$('ar').value, duration:dVal, enableAudio:audio, imageBase64:refImg, autoImage:autoImg, characterSheet:sheet, plannedEpisodes:eps, apiKey:rk, openaiKey:ok, geminiKey:gk, singleUsd:s }) });
   const d = await r.json();
+  activeJobId = d.jobId;
   clearInterval(pollT);
   pollT = setInterval(async () => {
     const j = await (await fetch('/api/job/'+d.jobId)).json();
-    $('progTxt').innerText = j.stepText; $('pct').innerText = j.progress+'%';
+    $('progTxt').innerText = j.stepText;
+    $('pct').innerText = j.progress+'%';
+    $('pbarFill').style.width = j.progress+'%';
     $('out').innerHTML = (j.autoImgUrl?`<div class="box"><b>Ref Image</b><img src="${j.autoImgUrl}" class="out"></div>`:'') + j.videos.map(v => `<div class="box"><b>${v.title}</b><video src="${v.url}" controls playsinline></video><a href="${v.url}" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download MP4</a></div>`).join('');
     if (j.status==='completed'||j.status==='failed') {
       clearInterval(pollT);
+      $('btnStopJob').style.display='none';
       if (j.error) err(j.error);
       j.videos.forEach(v => {
         saveH(v.title, v.url, 'video', v.desc);
@@ -370,6 +389,7 @@ $('btnGen').onclick = async () => {
 };
 
 $('btnFullStory').onclick = async () => {
+  $('errBox').style.display='none';
   const promptText = $('prompt').value.trim();
   if (!promptText) return err('Andika wazo lako la story kwanza!');
   $('storyOut').style.display = 'block';
@@ -389,10 +409,13 @@ $('btnFullStory').onclick = async () => {
         ratio: $('ar').value
       })
     });
-    const data = await res.json();
-    $('storyOut').innerText = data.story || data.result || data.error || 'Hakuna majibu.';
+    const raw = await res.text();
+    let data = {};
+    try { data = JSON.parse(raw); } catch (e) { throw new Error('Seva bado inawaka (Render Deploy). Subiri sekunde 30 kisha jaribu tena.'); }
+    if (!res.ok) throw new Error(data.error || 'Hitilafu ya seva');
+    $('storyOut').innerText = data.story || data.result || 'Hakuna majibu.';
   } catch (e) {
-    $('storyOut').innerText = 'Hitilafu: ' + e.message;
+    $('storyOut').innerText = '⚠️ ' + e.message;
   }
 };
 
