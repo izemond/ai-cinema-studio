@@ -101,7 +101,15 @@ function localAnalyze(story, count) {
   const episodes = Array.from({ length: n }, (_, i) => {
     const ch = sents[i % Math.max(1, sents.length)] || story;
     const inv = characters.map(c => c.name);
-    return { timeRange: (i * 10) + '-' + ((i + 1) * 10) + 's', durationSec: 10, character: inv[0], charactersInScene: inv, storyboardPrompt: 'Storyboard panel ' + (i + 1) + ': ' + ch + ', wide cinematic composition', scene: ch + '. Live-action cinema, smooth tracking shot, 24fps.' };
+    return {
+      timeRange: (i * 10) + '-' + ((i + 1) * 10) + 's',
+      durationSec: 10,
+      character: inv[0],
+      charactersInScene: inv,
+      microShots: [{ time: (i * 10) + '-' + ((i + 1) * 10) + 's', action: ch, elements: inv, prompt: 'Storyboard keyframe: ' + ch }],
+      storyboardPrompt: 'Storyboard panel ' + (i + 1) + ': ' + ch,
+      scene: ch + '. Live-action cinema, smooth tracking shot, 24fps.'
+    };
   });
   return { characters, episodes };
 }
@@ -109,10 +117,10 @@ function localAnalyze(story, count) {
 async function aiBreakdown(story, count, apiKey) {
   if (apiKey && story) {
     const prompt = 'You are an exhaustive Hollywood Production Designer & Storyboard Director.\n' +
-      'Extract EVERY SINGLE visible element—even small props like a spoon, cup, weapon, background villain, vehicle, and every location!\n' +
-      'Break the story into ' + count + ' sequential storyboard shots & continuous 10s film scenes.\n' +
+      'Extract EVERY SINGLE visible element—characters, opponents, small props, and every location!\n' +
+      'Break the story into ' + count + ' sequential 10s film segments, and inside each segment list every step-by-step micro-action in "microShots".\n' +
       'Story: "' + story + '"\n' +
-      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Ultra-detailed 8k photorealistic film still prompt inside scene lighting, no white studio wall"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_CHARACTERS_LOCATIONS_AND_PROPS_IN_THIS_SHOT"],"storyboardPrompt":"Exact visual composition for this storyboard panel matching the listed assets","scene":"Complete English cinematic video prompt describing camera lens, movement, lighting, character action, and sound effects."}]}';
+      'Return ONLY valid JSON: {"characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Ultra-detailed 8k photorealistic film still prompt inside scene lighting, no white studio wall"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_CHARACTERS_LOCATIONS_AND_PROPS"],"microShots":[{"time":"0-3s","action":"Step-by-step action","elements":["NAMES"],"prompt":"Exact visual keyframe prompt for this micro-shot"}],"storyboardPrompt":"Exact visual composition for this segment","scene":"Complete English cinematic video prompt describing camera lens, movement, lighting, character action, and sound effects."}]}';
     for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
@@ -145,13 +153,14 @@ app.post('/api/analyze-video', async (req, res) => {
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.includes(',') ? f.split(',')[1] : f } });
     });
 
-    const sysText = 'You are an Exhaustive Film Director, Prop Master & Storyboard Artist.\n' +
+    const sysText = 'You are an Exhaustive Film Director, Prop Master & Micro-Shot Storyboard Artist.\n' +
       'Total reference video duration: ' + totalSec + ' seconds.\n' +
-      '1) Divide the video into NATURAL scene/action segments based on actual camera cuts and action shifts from 0s to ' + totalSec + 's (e.g., "0-6s", "6-12s", "12-18s" — NEVER use decimal numbers, use clean whole integer seconds matching actual scene changes!).\n' +
-      '2) Extract EVERY SINGLE visible object, character, opponent/villain, environment, and small prop (even a spoon, fist, energy blast, rock, or sky) in the "characters" array.\n' +
-      '3) CRITICAL: In "charactersInScene" for EACH timeRange, you MUST list EVERY SINGLE character, opponent/attacker, prop, and location visible during those exact seconds (use the exact same "name" strings from the "characters" array so zero subjects are omitted in any shot!).\n' +
+      '1) Divide the video into NATURAL whole-number time segments based on actual scene shifts from 0s to ' + totalSec + 's (e.g., "0-6s", "6-12s" — clean whole integers only!).\n' +
+      '2) Extract EVERY SINGLE visible character, opponent/attacker, environment/location, and small prop (even a spoon, fist, blood wipe, arrow, energy blast) in the "characters" array.\n' +
+      '3) CRITICAL: Inside EACH segment in "episodes", break down EVERY single micro-action step-by-step in the "microShots" array (e.g., if 0-6s has 4 distinct actions like slap, wiping blood, dodging arrow, counter-punch, list ALL of them in "microShots" with their exact sub-timestamp, exact elements involved, and a standalone image generation prompt for each micro-shot!).\n' +
+      '4) In "charactersInScene" for each segment, list EVERY character, villain, prop, and location visible in those seconds.\n' +
       (userNotes ? 'User Custom Instructions: ' + userNotes + '\n' : '') +
-      'Return ONLY valid JSON: {"storySummary":"Overall choreography & camera summary","fullScript":"FULL MASTER PRODUCTION SCRIPT (0-' + totalSec + 's)...","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Standalone 8k photorealistic image prompt inside exact scene lighting, no white wall"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY_SUBJECT","charactersInScene":["EVERY_EXACT_NAME_VISIBLE_IN_THOSE_SECONDS"],"storyboardPrompt":"Storyboard keyframe for this segment","deepScript":"VERY DEEP TECHNICAL SCRIPT FOR THIS EXACT TIME RANGE (Camera, Lens, Framing, Action, Lighting, Sound Effects)","scene":"Preserve exact camera movement, blocking, timing, and action for this exact segment, placing custom uploaded reference subjects into the scene."}]}';
+      'Return ONLY valid JSON: {"storySummary":"Overall choreography & camera summary","fullScript":"FULL MASTER PRODUCTION SCRIPT (0-' + totalSec + 's)...","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","visual":"Standalone 8k photorealistic image prompt inside exact scene lighting, no white wall"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY_SUBJECT","charactersInScene":["EVERY_CHARACTER_VILLAIN_PROP_AND_LOCATION_IN_THIS_SEGMENT"],"microShots":[{"time":"0-2s","action":"Detailed description of exact micro-action","elements":["EXACT_ASSETS_IN_THIS_SHOT"],"prompt":"Detailed 8k storyboard keyframe prompt showing the exact pose, expression, elements, and camera angle for this micro-shot"}],"storyboardPrompt":"Main storyboard keyframe for this segment","deepScript":"EXHAUSTIVE STEP-BY-STEP SCRIPT FOR THIS SEGMENT (Every micro-shot timestamp, camera lens, motion, lighting, SFX)","scene":"Preserve exact camera movement, choreography, timing, and micro-actions from the reference video, placing custom uploaded reference subjects directly into the scene."}]}';
     parts.push({ text: sysText });
 
     let lastErr = 'Failed to analyze video.';
@@ -173,36 +182,30 @@ app.post('/api/analyze-video', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/scan-new-cast', async (req, res) => {
+app.post('/api/recharacterize', async (req, res) => {
   try {
-    const { sheet, episodes, storySummary, fullScript, userNotes, geminiKey } = req.body;
+    const { sheet, episodes, storySummary, fullScript, geminiKey } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || geminiKey;
     if (!apiKey) return res.status(400).json({ error: 'Enter Gemini FREE API Key (AIza...) first!' });
-    if (!Array.isArray(sheet) || !sheet.length) return res.status(400).json({ error: 'No assets found in sheet.' });
+    const uploaded = (sheet || []).filter(c => c.img && c.img.startsWith('data:image'));
+    if (!uploaded.length) return res.status(400).json({ error: 'Please upload at least 1 custom image (+ Upload) on the sheet first!' });
 
     const parts = [];
-    const assetList = [];
-    sheet.forEach((c, idx) => {
-      const hasImg = c.img && typeof c.img === 'string' && c.img.startsWith('data:image');
-      assetList.push({ index: idx, name: c.name, type: c.type || 'Asset', hasCustomImage: hasImg, oldVisual: c.visual || '' });
-      if (hasImg) {
-        parts.push({ text: 'Custom Uploaded Image for Slot ' + idx + ' (' + c.name + ' - ' + (c.type || 'Asset') + '):' });
-        parts.push({ inline_data: { mime_type: 'image/jpeg', data: c.img.split(',')[1] } });
-      }
+    uploaded.forEach((c, idx) => {
+      parts.push({ text: 'Custom Uploaded Reference Image #' + (idx + 1) + ' assigned to slot "' + c.name + '" (' + (c.type || 'Asset') + '):' });
+      parts.push({ inline_data: { mime_type: 'image/jpeg', data: c.img.split(',')[1] } });
     });
 
-    const sysPrompt = 'You are a Hollywood Continuity Director & VFX Supervisor.\n' +
-      'The user has replaced one or more characters, props, or locations with NEW custom images.\n' +
-      'CRITICAL RULE: You MUST preserve 100% of the EXACT original video camera movements, lens angles, timing, action choreography, punches, speed, and blocking from the original episodes, while updating the character names/appearances, environment descriptions, deepScripts, storyboardPrompts, and scene prompts to match the NEW uploaded images!\n' +
-      'Slots info: ' + JSON.stringify(assetList) + '\n' +
-      'Original Summary: ' + (storySummary || '') + '\n' +
-      'Original Episodes: ' + JSON.stringify(episodes || []) + '\n' +
-      (userNotes ? 'User Notes: ' + userNotes + '\n' : '') +
-      'Return ONLY valid JSON with the EXACT same array lengths:\n' +
-      '{"storySummary":"Updated choreography summary keeping 100% original video motion with new cast/env","fullScript":"Updated DEEP PRODUCTION SCRIPT keeping exact original camera/timing/motion with new cast/env","characters":[{"name":"Updated descriptive name matching uploaded image","type":"Character | Location | Prop","visual":"Detailed 8k photorealistic prompt describing the NEW character/environment/prop from the uploaded image"}],"episodes":[{"timeRange":"EXACT_SAME_TIME_RANGE","durationSec":6,"character":"UPDATED_PRIMARY_NAME","charactersInScene":["UPDATED_EXACT_NAMES_IN_THIS_SHOT"],"storyboardPrompt":"Updated storyboard keyframe prompt showing the NEW cast/env in the exact original pose & camera framing","deepScript":"Updated VERY DEEP TECHNICAL SCRIPT for this exact timeRange keeping 100% original camera/action/timing with the NEW cast/env","scene":"Updated video generation prompt preserving 100% exact camera movement, choreography, and timing of the original video while placing the NEW uploaded subjects/environment into the exact positions."}]}';
-    parts.push({ text: sysPrompt });
+    const sysText = 'You are a Continuity Director & Script Rewriter.\n' +
+      'The user has uploaded custom replacement images for specific characters, props, or environments.\n' +
+      '1) Inspect each uploaded custom image carefully (appearance, clothing, age, gender, colors, environment details).\n' +
+      '2) Update the "visual" descriptions in "characters", and rewrite ALL "scene", "deepScript", "storyboardPrompt", and "microShots" prompts in "episodes", plus "storySummary" and "fullScript", so they describe the NEW uploaded subjects/environments accurately.\n' +
+      '3) CRITICAL RULE: Keep 100% of the ORIGINAL camera angles, camera movements, choreography, timing, actions, and fight/motion blocking unchanged!\n' +
+      'Current JSON Data:\n' + JSON.stringify({ storySummary, fullScript, characters: sheet.map(c => ({ name: c.name, type: c.type, visual: c.visual, hasCustomUpload: !!c.img })), episodes }) + '\n' +
+      'Return ONLY valid JSON with the exact same structure: {"storySummary":"...","fullScript":"...","characters":[{"name":"...","type":"...","visual":"Updated visual description matching uploaded image"}],"episodes":[...]}';
+    parts.push({ text: sysText });
 
-    let lastErr = 'Failed to scan new cast.';
+    let lastErr = 'Failed to update cast & environment descriptions.';
     for (const mdl of GEM_MODELS) {
       const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -285,7 +288,7 @@ app.post('/api/start-job', async (req, res) => {
         const d = Math.min(15, Math.max(4, parseInt(segDur) || parseInt(duration) || 10));
         const primaryFrame = sbImg || imgs[0] || null;
         if (refVid) {
-          const sp = 'Strictly preserve 100% of the exact camera movement, motion speed, choreography, and timing from the reference video, while placing the provided custom reference characters/environment into those exact positions. ' + p;
+          const sp = 'Strictly preserve 100% of the original camera movement, choreography, blocking, and timing from the reference video, placing the new subjects/environments from the provided reference images into those exact positions. ' + p;
           const inp = { prompt: sp, video: refVid, duration: Math.min(12, d), aspect_ratio: aspectRatio || '16:9', resolution: vidRes };
           if (imgs.length) inp.reference_images = imgs.slice(0, 4);
           if (primaryFrame) model.includes('seedance') ? (inp.image = primaryFrame) : (inp.start_image = primaryFrame);
@@ -325,10 +328,11 @@ app.post('/api/start-job', async (req, res) => {
           allSheetImgs.forEach(im => { if (!sImgs.includes(im) && sImgs.length < 4) sImgs.push(im); });
           if (!sImgs.length && fallback) sImgs.push(fallback);
 
+          const firstMicroImg = Array.isArray(it.microShots) && it.microShots[0]?.img ? it.microShots[0].img : (it.sbImg || null);
           const rangeLbl = it.timeRange ? (' [' + it.timeRange + ']') : '';
           job.stepText = (isProMovie || isVidClone) ? ('Rendering Shot ' + (i + 1) + '/' + scenes.length + rangeLbl + ' (' + (resolution || '720p') + ')...') : ('Rendering Ep ' + (i + 1) + '/' + scenes.length + '...');
           job.progress = Math.round(25 + ((i / scenes.length) * 65));
-          const url = await callReplicate(model, buildIn(it.scene, sImgs, isVidClone ? refVideoBase64 : null, it.sbImg || null, it.durationSec), apiKey, job);
+          const url = await callReplicate(model, buildIn(it.scene, sImgs, isVidClone ? refVideoBase64 : null, firstMicroImg, it.durationSec), apiKey, job);
           urls.push(url);
           if (!isProMovie && !isVidClone) job.videos.push({ title: 'Episode ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
         }
