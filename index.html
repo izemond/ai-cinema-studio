@@ -217,10 +217,10 @@ function getActiveSheet(){return sheet;}
 
 function buildCurrentVidScript(){
   const curEps=getActiveEps(),curSheet=getActiveSheet();
-  const promptsTxt=curSheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nImage Prompt: '+c.visual).join('\n\n');
+  const promptsTxt=curSheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nVideo Observation: '+(c.videoObservation||c.visual||'')+'\nImage Prompt: '+(c.imagePrompt||c.visual||'')).join('\n\n');
   if(selectedSeg!=='all'&&curEps[0]){
     const ep=curEps[0];
-    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Frame '+(k+1)+' ['+(m.time||'')+']: '+m.action+'\n    Elements: '+(m.elements||[]).join(', ')+'\n    Prompt: '+m.prompt).join('\n\n');
+    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Frame '+(k+1)+' ['+(m.time||'')+']:\n    Video: '+m.action+'\n    Image Prompt: '+(m.imagePrompt||m.prompt||'')+'\n    Elements: '+(m.elements||[]).join(', ')).join('\n\n');
     return '=== SELECTED SEGMENT: '+(ep.timeRange||'Shot')+' ===\n\n'+(ep.deepScript||ep.scene)+'\n\n==============================\nFRAME-BY-FRAME MICRO-SHOTS ('+(ep.microShots||[]).length+')\n==============================\n\n'+msTxt+'\n\n==============================\nALL ASSETS & ENVIRONMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt;
   }
   const sbTxt=curEps.map((e,i)=>'Segment '+(i+1)+' ['+(e.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+']: '+(e.storyboardPrompt||e.scene)).join('\n\n');
@@ -334,14 +334,14 @@ el('btnRechar').onclick=async()=>{
   if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
   if(!sheet.some(c=>c.img&&c.img.startsWith('data:image')))return err('Please upload at least 1 new character or environment image (+ Upload) first!');
   el('btnRechar').disabled=true;
-  startAnalyzeBar('🔄 Detecting new cast & environment while locking original motion...',25);
+  startAnalyzeBar('🔄 Updating Casts & Rewriting Frame Image Prompts...',25);
   try{
     const res=await fetch('/api/recharacterize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,episodes:eps,storySummary:fullVidSummary,fullScript:fullVidMasterScript,geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to update new cast.');
-    endAnalyzeBar(true,'✅ New Cast & Env Applied!');
+    endAnalyzeBar(true,'✅ Casts & Image Prompts Updated!');
     if(d.storySummary)fullVidSummary=d.storySummary;
     if(d.fullScript)fullVidMasterScript=d.fullScript;
-    if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name||sheet[i].name;sheet[i].visual=nc.visual||sheet[i].visual;}});
+    if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name||sheet[i].name;if(nc.videoObservation)sheet[i].videoObservation=nc.videoObservation;const pVal=nc.imagePrompt||nc.visual;if(pVal){sheet[i].imagePrompt=pVal;sheet[i].visual=pVal;}}});
     if(Array.isArray(d.episodes))eps=d.episodes;
     window.selectSeg(selectedSeg);
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnRechar').disabled=false;}
@@ -417,8 +417,8 @@ function calc(){
 }
 el('model').onchange=calc;el('dur').onchange=calc;el('vidRes').onchange=calc;el('imgRes').onchange=calc;el('izeTimeVal').oninput=calc;el('izeTimeUnit').onchange=calc;el('izeEpCount').oninput=calc;calc();
 
-window.copyAssetPrompt=(idx,b)=>{if(!sheet[idx])return;navigator.clipboard.writeText(sheet[idx].visual||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
-window.copyMicroPrompt=(epIdx,mIdx,b)=>{const ms=eps[epIdx]?.microShots?.[mIdx];if(!ms)return;navigator.clipboard.writeText(ms.prompt||ms.action||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
+window.copyAssetPrompt=(idx,b)=>{if(!sheet[idx])return;navigator.clipboard.writeText(sheet[idx].imagePrompt||sheet[idx].visual||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
+window.copyMicroPrompt=(epIdx,mIdx,b)=>{const ms=eps[epIdx]?.microShots?.[mIdx];if(!ms)return;navigator.clipboard.writeText(ms.imagePrompt||ms.prompt||ms.action||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
 
 function renderSheet(){
   const open=el('sheetBody').style.display!=='none';
@@ -426,16 +426,23 @@ function renderSheet(){
   const visibleSheet=getActiveSheet(),visibleEps=getActiveEps();
   el('assetCountLbl').innerText='1. All Characters, Environments & Props ('+visibleSheet.length+' items — Upload/Gen):';
   el('btnGenAllChars').style.display=visibleSheet.some(c=>!c.img)?'inline-block':'none';
-  el('sheetGrid').innerHTML=visibleSheet.map((c,idx)=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;color:#38bdf8;">'+(c.type||'')+'</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.68rem;color:#94a3b8;margin-top:3px;">'+(c.visual||'').slice(0,65)+'...</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div>'+(c.img?'<img src="'+c.img+'" class="out">':'')+'</div>').join('');
+  el('sheetGrid').innerHTML=visibleSheet.map((c,idx)=>{
+    const obs=c.videoObservation||c.visual||'Detected in video';
+    const prm=c.imagePrompt||c.visual||('Cinematic portrait of '+c.name);
+    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;color:#38bdf8;">'+(c.type||'')+'</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#cbd5e1;margin-top:3px;"><b style="color:#38bdf8;">👁️ Video:</b> '+obs+'</div><div style="font-size:0.65rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+prm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div>'+(c.img?'<img src="'+c.img+'" class="out">':'')+'</div>';
+  }).join('');
 
   const allMicros=[];
   visibleEps.forEach(ep=>{
     const epIdx=eps.indexOf(ep);
-    const list=Array.isArray(ep.microShots)&&ep.microShots.length?ep.microShots:[{time:ep.timeRange||'',action:ep.scene,elements:ep.charactersInScene||[],prompt:ep.storyboardPrompt||ep.scene,img:ep.sbImg}];
+    const list=Array.isArray(ep.microShots)&&ep.microShots.length?ep.microShots:[{time:ep.timeRange||'',action:ep.scene,elements:ep.charactersInScene||[],imagePrompt:ep.storyboardPrompt||ep.scene,img:ep.sbImg}];
     list.forEach((m,mIdx)=>allMicros.push({epIdx,mIdx,m}));
   });
   el('microTitleLbl').innerText='2. Exact Frame-by-Frame Action Previews ('+allMicros.length+' Sequential Frames):';
-  el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Frame '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.68rem;color:#e2e8f0;margin-top:2px;">'+(m.action||'')+'</div><div style="font-size:0.62rem;color:#38bdf8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Exact Frame</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>').join('');
+  el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>{
+    const imgPrm=m.imagePrompt||m.prompt||m.action||'';
+    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Frame '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#e2e8f0;margin-top:2px;"><b style="color:#38bdf8;">👁️ Video:</b> '+(m.action||'')+'</div><div style="font-size:0.64rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+imgPrm+'</div><div style="font-size:0.62rem;color:#94a3b8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Exact Frame</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>';
+  }).join('');
 }
 
 async function grabVidFrameAt(sec){
@@ -456,18 +463,19 @@ window.uploadMicroImg=(epIdx,mIdx,inp)=>{if(inp.files[0])compressImg(inp.files[0
 window.clearMicroImg=(epIdx,mIdx)=>{if(eps[epIdx]?.microShots?.[mIdx])eps[epIdx].microShots[mIdx].img=null;renderSheet();};
 window.genMicroImg=async(epIdx,mIdx)=>{
   const ep=eps[epIdx];if(!ep)return;
-  if(!Array.isArray(ep.microShots)||!ep.microShots.length)ep.microShots=[{time:ep.timeRange,action:ep.scene,elements:ep.charactersInScene||[],prompt:ep.storyboardPrompt||ep.scene}];
+  if(!Array.isArray(ep.microShots)||!ep.microShots.length)ep.microShots=[{time:ep.timeRange,action:ep.scene,elements:ep.charactersInScene||[],imagePrompt:ep.storyboardPrompt||ep.scene}];
   const m=ep.microShots[mIdx];
   const b=el('btnMs_'+epIdx+'_'+mIdx);if(b){b.innerText='...';b.disabled=true;}
   const names=Array.isArray(m.elements)&&m.elements.length?m.elements:(ep.charactersInScene||[]);
   const matchedImgs=[],castProfiles=[];
-  names.forEach(nm=>{const f=sheet.find(c=>(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f){castProfiles.push(f.name+': '+f.visual);if(f.img&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);}});
+  names.forEach(nm=>{const f=sheet.find(c=>(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f){castProfiles.push(f.name+': '+(f.imagePrompt||f.visual));if(f.img&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);}});
   sheet.forEach(c=>{if(c.img&&!matchedImgs.includes(c.img)&&matchedImgs.length<4)matchedImgs.push(c.img);});
   const tm=String(m.time||'').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
   const midSec=tm?(parseFloat(tm[1])+parseFloat(tm[2]))/2:(epIdx*6+mIdx*1.5+0.7);
   const vidFrame=await grabVidFrameAt(midSec);
+  const finalImgPrompt=m.imagePrompt||m.prompt||m.action;
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:(m.prompt||m.action),castProfiles,videoFrame:vidFrame,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:finalImgPrompt,castProfiles,videoFrame:vidFrame,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);m.img=d.url;renderSheet();
   }catch(e){if(b){b.innerText='Exact Frame';b.disabled=false;}err(e.message);}
 };
@@ -507,7 +515,7 @@ window.clearCharImg=i=>{sheet[i].img=null;renderSheet();};
 window.genChar=async i=>{
   const b=el('btnChar_'+i);if(b){b.innerText='...';b.disabled=true;}
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:sheet[i].visual,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key')})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:(sheet[i].imagePrompt||sheet[i].visual),aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key')})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);sheet[i].img=d.url;renderSheet();
   }catch(e){if(b){b.innerText='Free Img';b.disabled=false;}err(e.message);}
 };
