@@ -175,6 +175,7 @@ app.post('/api/full-story', async (req, res) => {
   try {
     const { prompt, mode, timeVal, timeUnit, episodeCount, model, ratio } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || req.body.apiKey;
+    if (!apiKey) return res.status(400).json({ error: 'Weka kwanza Gemini API Key!' });
 
     const durationRule = mode === 'episode'
       ? `Format: DRAMA SERIES with ${episodeCount} Episodes. As an AI Showrunner, automatically determine the ideal number of scenes per episode to create gripping pacing, emotional depth, and strong cliffhangers.`
@@ -190,7 +191,7 @@ Write a COMPLETE FULL STORY SCRIPT including:
 2. MAIN CHARACTERS
 3. FULL SCENE-BY-SCENE BREAKDOWN & DIALOGUE with strong dramatic flow.`;
 
-    const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey;
+    const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
 
     const response = await fetch(gemUrl, {
       method: 'POST',
@@ -205,4 +206,5 @@ Write a COMPLETE FULL STORY SCRIPT including:
   }
 });
 
-app.listen(3000, () => console.log('IZE Cinema Live on 3000'));
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log('IZE Cinema Live on ' + PORT));
