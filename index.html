@@ -9,22 +9,22 @@
   .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
   .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem}
   .ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#8b5cf6,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.8rem}
-  .pill{background:#1e293b;border:1px solid #334155;color:#fff;padding:6px 10px;border-radius:20px;font-size:0.75rem;font-weight:700}
+  .pill{background:#1e293b;border:1px solid #334155;color:#fff;padding:6px 10px;border-radius:20px;font-size:0.75rem;font-weight:700;cursor:pointer}
   .box{background:#111622;border:1px solid #312e81;border-radius:16px;padding:13px;margin-bottom:14px}
   .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#07090e;padding:4px;border-radius:11px;margin-bottom:10px}
-  .tab{background:none;border:none;color:#94a3b8;padding:7px 2px;border-radius:8px;font-size:0.72rem;font-weight:700}
+  .tab{background:none;border:none;color:#94a3b8;padding:7px 2px;border-radius:8px;font-size:0.72rem;font-weight:700;cursor:pointer}
   .tab.on{background:#8b5cf6;color:#fff}
   .tab.pro{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}
   .tab.gem{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}
   textarea{width:100%;background:none;border:none;color:#fff;font-size:0.95rem;min-height:85px;outline:none;resize:none}
-  .btn-sheet{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:8px 0}
+  .btn-sheet{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:8px 0;cursor:pointer}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
   .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
   .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff;display:inline-flex;align-items:center}
   select,input[type=number],input[type=text]{background:transparent;border:none;color:#fff;font-size:0.78rem;outline:none}
   select option{background:#0f172a}
-  .gen{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800}
+  .gen{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800;cursor:pointer}
   .api-row{display:flex;align-items:center;gap:8px;background:#090d16;border:1px solid #334155;padding:9px;border-radius:10px;margin-bottom:8px}
   .logo{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
   .err{background:#450a0a;border:1px solid #ef4444;color:#fca5a5;padding:10px;border-radius:10px;font-size:0.8rem;margin-bottom:10px;display:none}
@@ -139,8 +139,7 @@ $('btnSyncBal').onclick = () => {
   if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateBal(); }
 };
 
-$('refFile').onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
+function compressImgFile(file, cb) {
   const r = new FileReader();
   r.onload = ev => {
     const im = new Image();
@@ -148,12 +147,19 @@ $('refFile').onchange = e => {
       const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
       if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
       c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
-      refImg = c.toDataURL('image/jpeg', 0.92);
-      $('refThumb').src = refImg; $('refWrap').style.display = 'block'; $('refLbl').innerText = 'Img Ready';
+      cb(c.toDataURL('image/jpeg', 0.92));
     };
     im.src = ev.target.result;
   };
-  r.readAsDataURL(f);
+  r.readAsDataURL(file);
+}
+
+$('refFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  compressImgFile(f, dataUrl => {
+    refImg = dataUrl;
+    $('refThumb').src = refImg; $('refWrap').style.display = 'block'; $('refLbl').innerText = 'Img Ready';
+  });
 };
 $('btnClearRef').onclick = () => { refImg = null; $('refFile').value = ''; $('refWrap').style.display = 'none'; $('refLbl').innerText = '+ Ref Img'; };
 
@@ -207,23 +213,67 @@ function calc() {
 }
 $('model').onchange = calc; $('dur').onchange = calc; $('epLen').onchange = calc; $('budget').oninput = calc; calc();
 
+function renderSheet() {
+  $('btnSheet').innerText = 'Read Story & Open Sheet — FREE ('+sheet.length+')';
+  $('sheetGrid').innerHTML = sheet.map((c,i) => `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b>${c.name}</b>
+        ${c.img ? `<span onclick="clearCharImg(${i})" style="font-size:0.68rem;color:#fca5a5;cursor:pointer;">X</span>` : ''}
+      </div>
+      <div style="display:flex;gap:4px;margin-top:6px;">
+        <button id="btnChar_${i}" class="pill" style="flex:1;background:#1d4ed8;padding:6px 4px;font-size:0.7rem;" onclick="genChar(${i})">Free Portrait</button>
+        <label class="pill" style="flex:1;background:#0f766e;border-color:#14b8a6;text-align:center;padding:6px 4px;font-size:0.7rem;cursor:pointer;">
+          + Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg(${i}, this)">
+        </label>
+      </div>
+      ${c.img ? `<img src="${c.img}" class="out">` : ''}
+    </div>
+  `).join('');
+  $('planList').innerHTML = eps.map((e,i) => `<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Ep ${i+1} (${e.character}):</b> ${e.scene}</div>`).join('');
+}
+
 $('btnSheet').onclick = async () => {
   $('errBox').style.display='none';
   const story = $('prompt').value.trim(); if (!story) return err('Write your story first!');
   $('btnSheet').innerText = 'Reading Story...';
   const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount:$('epLen').value }) });
   const d = await r.json(); sheet = d.characters||[]; eps = d.episodes||[];
-  $('btnSheet').innerText = 'Read Story & Open Sheet — FREE ('+sheet.length+')';
-  $('sheetGrid').innerHTML = sheet.map((c,i) => `<div class="card"><b>${c.name}</b><br><button class="pill" style="margin-top:6px;width:100%;background:#1d4ed8;" onclick="genChar(${i})">Free Portrait</button>${c.img?`<img src="${c.img}" class="out">`:''}</div>`).join('');
-  $('planList').innerHTML = eps.map((e,i) => `<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Ep ${i+1} (${e.character}):</b> ${e.scene}</div>`).join('');
+  renderSheet();
+};
+
+window.uploadCharImg = (i, input) => {
+  const f = input.files[0]; if (!f) return;
+  compressImgFile(f, dataUrl => {
+    sheet[i].img = dataUrl;
+    renderSheet();
+  });
+};
+
+window.clearCharImg = i => {
+  sheet[i].img = null;
+  renderSheet();
 };
 
 window.genChar = async i => {
-  const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
-  const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:'gemini', prompt:sheet[i].visual, aspectRatio:$('ar').value, geminiKey:gk, apiKey:rk, openaiKey:ok }) });
-  const d = await r.json(); if (!r.ok) return err(d.error);
-  sheet[i].img = d.url; saveH(sheet[i].name + ' (Portrait)', d.url, 'image', sheet[i].visual);
-  $('btnSheet').click();
+  $('errBox').style.display='none';
+  const btn = document.getElementById('btnChar_' + i);
+  if (btn) { btn.innerText = 'Loading...'; btn.disabled = true; }
+  try {
+    const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
+    const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:'gemini', prompt:sheet[i].visual, aspectRatio:$('ar').value, geminiKey:gk, apiKey:rk, openaiKey:ok }) });
+    const d = await r.json();
+    if (!r.ok) {
+      if (btn) { btn.innerText = 'Free Portrait'; btn.disabled = false; }
+      return err(d.error);
+    }
+    sheet[i].img = d.url;
+    saveH(sheet[i].name + ' (Portrait)', d.url, 'image', sheet[i].visual);
+    renderSheet();
+  } catch (e) {
+    if (btn) { btn.innerText = 'Free Portrait'; btn.disabled = false; }
+    err(e.message);
+  }
 };
 
 $('btnGen').onclick = async () => {
