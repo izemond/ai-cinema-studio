@@ -13,12 +13,9 @@
   .box{background:#111622;border:1px solid #312e81;border-radius:16px;padding:13px;margin-bottom:14px}
   .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#07090e;padding:4px;border-radius:11px;margin-bottom:10px}
   .tab{background:none;border:none;color:#94a3b8;padding:7px 2px;border-radius:8px;font-size:0.68rem;font-weight:700;cursor:pointer}
-  .tab.on{background:#8b5cf6;color:#fff}
-  .tab.pro{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}
-  .tab.gem{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}
-  .tab.clone{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
-  textarea{width:100%;background:none;border:none;color:#fff;font-size:0.95rem;min-height:85px;outline:none;resize:none}
-  .btn-sheet{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:8px 0;cursor:pointer}
+  .tab.on{background:#8b5cf6;color:#fff}.tab.pro{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}.tab.gem{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}.tab.clone{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
+  textarea{width:100%;background:none;border:none;color:#fff;font-size:0.95rem;min-height:80px;outline:none;resize:none}
+  .btn-s{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:6px 0;cursor:pointer}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
   .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -29,44 +26,40 @@
   .api-row{display:flex;align-items:center;gap:8px;background:#090d16;border:1px solid #334155;padding:9px;border-radius:10px;margin-bottom:8px}
   .logo{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
   .err{background:#450a0a;border:1px solid #ef4444;color:#fca5a5;padding:10px;border-radius:10px;font-size:0.8rem;margin-bottom:10px;display:none}
-  .pbar-wrap{width:100%;height:12px;background:#090d16;border:1px solid #334155;border-radius:99px;overflow:hidden;margin-top:8px}
-  .pbar-fill{height:100%;width:0%;background:linear-gradient(90deg,#8b5cf6,#06b6d4,#10b981);transition:width 0.4s ease}
+  .pbar-wrap{width:100%;height:11px;background:#090d16;border:1px solid #334155;border-radius:99px;overflow:hidden;margin-top:6px}
+  .pbar-fill{height:100%;width:0%;background:linear-gradient(90deg,#8b5cf6,#06b6d4,#10b981);transition:width 0.3s ease}
+  .fetch-box{display:none;margin:8px 0;padding:10px;background:#090d16;border-radius:10px;border:1px solid #0284c7}
+  .fs-modal{display:none;position:fixed;inset:0;background:#07090e;z-index:9999;flex-direction:column;padding:14px}
+  .fs-body{flex:1;overflow-y:auto;white-space:pre-wrap;background:#0b101b;border:1px solid #1e293b;border-radius:12px;padding:14px;font-size:0.9rem;line-height:1.6}
   video,img.out{width:100%;border-radius:10px;margin-top:8px;display:block}
 </style>
 </head>
 <body>
 <div class="hdr">
   <div class="brand"><div class="ico">IZE</div><span>IZE Cinema</span></div>
-  <div>
-    <button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button>
-    <button class="pill" id="btnHist">History</button>
-  </div>
+  <div><button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button> <button class="pill" id="btnHist">History</button></div>
 </div>
 <div id="errBox" class="err"></div>
 
+<div id="fsModal" class="fs-modal">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <b style="color:#38bdf8;">📜 Full Script & Image Prompts</b>
+    <div style="display:flex;gap:6px;">
+      <button type="button" id="btnFsCopy" class="pill" style="background:#059669;">📋 Copy All</button>
+      <button type="button" id="btnFsClose" class="pill" style="background:#7f1d1d;">✕ Close</button>
+    </div>
+  </div>
+  <div id="fsBody" class="fs-body"></div>
+</div>
+
 <div id="apiBox" class="box" style="display:none;">
-  <div class="api-row">
-    <div class="logo" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;">G</div>
-    <input type="text" id="gemKey" placeholder="Paste Gemini FREE Key (AIza...)" style="flex:1">
-    <span id="gemOk" style="color:#38bdf8;font-size:0.75rem;font-weight:700;display:none;">Free Active</span>
-  </div>
-  <div class="api-row">
-    <div class="logo" style="background:#fff;color:#000;">R</div>
-    <input type="text" id="repKey" placeholder="Paste Replicate Key (r8_...)" style="flex:1">
-    <span id="repOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span>
-  </div>
-  <div class="api-row">
-    <div class="logo" style="background:#10a37f;color:#fff;">AI</div>
-    <input type="text" id="oaiKey" placeholder="Paste ChatGPT Key (sk-...) Optional" style="flex:1">
-    <span id="oaiOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span>
-  </div>
+  <div class="api-row"><div class="logo" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;">G</div><input type="text" id="gemKey" placeholder="Paste Gemini FREE Key (AIza...)" style="flex:1"><span id="gemOk" style="color:#38bdf8;font-size:0.75rem;font-weight:700;display:none;">Free Active</span></div>
+  <div class="api-row"><div class="logo" style="background:#fff;color:#000;">R</div><input type="text" id="repKey" placeholder="Paste Replicate Key (r8_...)" style="flex:1"><span id="repOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span></div>
+  <div class="api-row"><div class="logo" style="background:#10a37f;color:#fff;">AI</div><input type="text" id="oaiKey" placeholder="Paste ChatGPT Key (sk-...) Optional" style="flex:1"><span id="oaiOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span></div>
   <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;margin-bottom:10px;">Save API Keys</button>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:#94a3b8;border-top:1px solid #334155;padding-top:9px;">
     <span>Bal: <b id="balFull" style="color:#34d399;">$0.00</b></span>
-    <div>
-      <a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a>
-      <button id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;">Sync $</button>
-    </div>
+    <div><a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a><button id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;">Sync $</button></div>
   </div>
 </div>
 
@@ -81,31 +74,40 @@
     </div>
 
     <div style="display:flex;gap:8px;align-items:flex-start;">
-      <textarea id="prompt" placeholder="Write your story idea here — AI will extract unlimited characters, props & environments and merge into 1 full clip..."></textarea>
-      <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;">
-        <img id="refThumb" style="width:56px;height:56px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;display:block;">
-        <span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;">Remove</span>
-      </div>
+      <textarea id="prompt" placeholder="Write your story idea here..."></textarea>
+      <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;"><img id="refThumb" style="width:54px;height:54px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;"><span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;">Remove</span></div>
     </div>
 
-    <!-- VID CLONE UPLOAD & ANALYZE BOX -->
     <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
         <span style="font-size:0.78rem;font-weight:800;color:#f472b6;">🎬 Reference Video (Motion & Scene Lock)</span>
         <span id="btnClearRefVid" style="font-size:0.72rem;color:#fca5a5;font-weight:700;cursor:pointer;display:none;">Remove</span>
       </div>
-      <label class="btn-sheet" style="display:block;text-align:center;background:#4a044e;border-color:#ec4899;color:#fbcfe8;margin:4px 0;">
+      <label class="btn-s" style="display:block;text-align:center;background:#4a044e;border-color:#ec4899;color:#fbcfe8;">
         <span id="refVidLbl">+ Upload Reference Video (Max 35MB)</span>
         <input type="file" id="refVidFile" accept="video/*" style="display:none;">
       </label>
-      <video id="refVidPreview" controls playsinline style="display:none;max-height:170px;border-radius:8px;margin-top:6px;"></video>
-      <button type="button" id="btnAnalyzeRefVid" class="btn-sheet" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;margin-bottom:0;">🔍 Analyze Ref Video & Open Character Sheet — FREE</button>
+      <video id="refVidPreview" controls playsinline style="display:none;max-height:160px;border-radius:8px;"></video>
+      <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Analyze Ref Video & Open Sheet — FREE</button>
+    </div>
+
+    <!-- VISIBLE FETCHING BAR FOR STORY & VIDEO ANALYSIS -->
+    <div id="analyzeProgBox" class="fetch-box">
+      <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:#38bdf8;font-weight:800;">
+        <span id="analyzeProgTxt">⏳ Fetching & Analyzing...</span>
+        <span id="analyzeProgPct">15%</span>
+      </div>
+      <div class="pbar-wrap"><div id="analyzeProgBar" class="pbar-fill" style="width:15%;"></div></div>
     </div>
 
     <div id="sheetWrap">
-      <button id="btnSheet" class="btn-sheet">Read Story & Open Unlimited Sheet — FREE</button>
+      <button id="btnSheet" class="btn-s">Read Story & Open Unlimited Sheet — FREE</button>
       <div id="sheetBody" style="display:none;">
-        <button id="btnGenAllChars" class="btn-sheet" style="display:none;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin-top:0;">⚡ Generate All Missing Images (Unlimited)</button>
+        <div id="vidScriptBar" style="display:none;gap:6px;margin-bottom:8px;">
+          <button type="button" id="btnViewFullVidScript" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;padding:8px;">⛶ Full Screen Script</button>
+          <button type="button" id="btnCopyVidScript" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;padding:8px;">📋 Copy Script</button>
+        </div>
+        <button id="btnGenAllChars" class="btn-s" style="display:none;background:#064e3b;border-color:#10b981;color:#6ee7b7;">⚡ Generate All Missing Images (Unlimited)</button>
         <div id="sheetGrid" class="grid2"></div>
         <div id="planList"></div>
       </div>
@@ -113,33 +115,21 @@
 
     <div id="proWrap" class="card" style="margin-bottom:8px;">
       <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <button type="button" id="izeBtnTime" style="flex:1;padding:9px;border-radius:10px;border:1px solid #38bdf8;background:#1e293b;color:#38bdf8;font-weight:700;cursor:pointer;">⏱️ Time (Min / Sec / Hrs)</button>
-        <button type="button" id="izeBtnEp" style="flex:1;padding:9px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-weight:700;cursor:pointer;">📺 Episode (1 - 100+)</button>
+        <button type="button" id="izeBtnTime" style="flex:1;padding:8px;border-radius:10px;border:1px solid #38bdf8;background:#1e293b;color:#38bdf8;font-weight:700;cursor:pointer;">⏱️ Time (Min/Sec/Hrs)</button>
+        <button type="button" id="izeBtnEp" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-weight:700;cursor:pointer;">📺 Episode (1 - 100+)</button>
       </div>
       <div id="izeRowTime" style="display:flex;gap:8px;margin-bottom:8px;">
-        <input type="number" id="izeTimeVal" value="20" min="1" step="any" placeholder="Enter duration (e.g. 20)" style="flex:1;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;" />
-        <select id="izeTimeUnit" style="width:95px;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
-          <option value="sec">Sec</option>
-          <option value="min" selected>Min</option>
-          <option value="hrs">Hrs</option>
-        </select>
+        <input type="number" id="izeTimeVal" value="20" min="1" step="any" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
+        <select id="izeTimeUnit" style="width:90px;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"><option value="sec">Sec</option><option value="min" selected>Min</option><option value="hrs">Hrs</option></select>
       </div>
-      <div id="izeRowEp" style="display:none;margin-bottom:8px;">
-        <input type="number" id="izeEpCount" value="3" min="1" placeholder="Enter Episode count (1, 2, 3, 100...)" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;" />
-      </div>
+      <div id="izeRowEp" style="display:none;margin-bottom:8px;"><input type="number" id="izeEpCount" value="3" min="1" style="width:100%;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;border-top:1px solid #283548;padding-top:7px;">
-        <span>Total Budget ($):</span>
-        <input type="number" id="budget" value="180.00" step="0.01" style="width:95px;text-align:right;color:#fbbf24;font-weight:800;font-size:0.9rem;">
+        <span>Total Budget ($):</span><input type="number" id="budget" value="180.00" step="0.01" style="width:95px;text-align:right;color:#fbbf24;font-weight:800;font-size:0.9rem;">
       </div>
     </div>
 
     <div id="vidChips" class="chips">
-      <div class="chip"><select id="model">
-        <option value="kwaivgi/kling-v4.0" data-r="0.15">Kling 4.0 Cinema ($0.15/s)</option>
-        <option value="bytedance/seedance-2.0" data-r="0.16">Seedance 2.0 Audio ($0.16/s)</option>
-        <option value="kwaivgi/kling-v3-video" data-r="0.17">Kling 3.0 Audio ($0.17/s)</option>
-        <option value="minimax/video-01" data-r="0.08">MiniMax 01 ($0.08/s)</option>
-      </select></div>
+      <div class="chip"><select id="model"><option value="kwaivgi/kling-v4.0" data-r="0.15">Kling 4.0 Cinema ($0.15/s)</option><option value="bytedance/seedance-2.0" data-r="0.16">Seedance 2.0 Audio ($0.16/s)</option><option value="kwaivgi/kling-v3-video" data-r="0.17">Kling 3.0 Audio ($0.17/s)</option><option value="minimax/video-01" data-r="0.08">MiniMax 01 ($0.08/s)</option></select></div>
       <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
       <div class="chip" id="durChip" style="display:none;"><select id="dur"><option value="6">6s / Ep</option><option value="10" selected>10s / Ep</option></select></div>
       <label class="chip" id="refImgChip" style="border-color:#8b5cf6;color:#ddd6fe;cursor:pointer;"><span id="refLbl">+ Ref Img</span><input type="file" id="refFile" accept="image/*" style="display:none;"></label>
@@ -152,10 +142,17 @@
       <div class="chip"><select id="imgAr"><option value="16:9">16:9 Landscape</option><option value="9:16">9:16 Portrait</option><option value="1:1">1:1 Square</option></select></div>
     </div>
 
-    <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;line-height:1.4;"></div>
+    <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;"></div>
     <button id="btnGen" class="gen">Generate PRO Movie (Single Full Clip)</button>
-    <button type="button" id="btnFullStory" style="width:100%;margin-top:10px;padding:13px;border-radius:12px;border:none;background:linear-gradient(90deg,#10b981,#059669);color:#030712;font-weight:800;font-size:0.95rem;cursor:pointer;">📖 Generate Full Story (Complete Script)</button>
-    <div id="storyOut" style="display:none;white-space:pre-wrap;background:#090d16;border:1px solid #1e293b;color:#f8fafc;padding:14px;border-radius:12px;margin-top:12px;font-size:0.9rem;line-height:1.55;max-height:420px;overflow-y:auto;"></div>
+    <button type="button" id="btnFullStory" style="width:100%;margin-top:10px;padding:12px;border-radius:12px;border:none;background:linear-gradient(90deg,#10b981,#059669);color:#030712;font-weight:800;font-size:0.95rem;cursor:pointer;">📖 Generate Full Story (Complete Script)</button>
+
+    <div id="storyWrap" style="display:none;margin-top:10px;">
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <button type="button" id="btnStoryFs" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;">⛶ Full Screen</button>
+        <button type="button" id="btnStoryCopy" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;">📋 Copy Script</button>
+      </div>
+      <div id="storyOut" style="white-space:pre-wrap;background:#090d16;border:1px solid #1e293b;padding:12px;border-radius:12px;font-size:0.88rem;line-height:1.5;max-height:380px;overflow-y:auto;"></div>
+    </div>
   </div>
 
   <div id="progBox" class="box" style="display:none;">
@@ -165,484 +162,174 @@
     </div>
     <div class="pbar-wrap"><div id="pbarFill" class="pbar-fill"></div></div>
   </div>
-
   <div id="out"></div>
 </div>
 <div id="hist" style="display:none;"></div>
 
 <script>
-let mode='pro', izeMode='time', autoImg=false, audio=true, refImg=null, refVidData=null, refVidMime='video/mp4', sheet=[], eps=[], pollT=null, activeJobId=null;
-let lastSheetStory='', lastFullStoryPrompt='';
-const $ = id => document.getElementById(id);
-const err = m => { $('errBox').innerText = m; $('errBox').style.display = 'block'; };
+let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidData=null,refVidFileObj=null,sheet=[],eps=[],pollT=null,activeJobId=null,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',analyzedFullVidScript='';
+const $=id=>document.getElementById(id),err=m=>{$('errBox').innerText=m;$('errBox').style.display='block';};
 
-function updateBal() {
-  const b = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
-  $('bal').innerText = '$' + b.toFixed(2);
-  $('balFull').innerText = '$' + b.toFixed(2) + ' (TZS ' + Math.round(b * 2650).toLocaleString() + ')';
-}
+function openFs(t){$('fsBody').innerText=t;$('fsModal').style.display='flex';}
+$('btnFsClose').onclick=()=>{$('fsModal').style.display='none';};
+$('btnFsCopy').onclick=()=>{navigator.clipboard.writeText($('fsBody').innerText);$('btnFsCopy').innerText='✓ Copied!';setTimeout(()=>{$('btnFsCopy').innerText='📋 Copy All';},1400);};
+$('btnViewFullVidScript').onclick=()=>{if(analyzedFullVidScript)openFs(analyzedFullVidScript);};
+$('btnCopyVidScript').onclick=()=>{if(!analyzedFullVidScript)return;navigator.clipboard.writeText(analyzedFullVidScript);$('btnCopyVidScript').innerText='✓ Copied!';setTimeout(()=>{$('btnCopyVidScript').innerText='📋 Copy Script';},1400);};
+$('btnStoryFs').onclick=()=>openFs($('storyOut').innerText);
+$('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText($('storyOut').innerText);$('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>{$('btnStoryCopy').innerText='📋 Copy Script';},1400);};
+
+function setAnalyzeBar(txt,pct){$('analyzeProgBox').style.display='block';$('analyzeProgTxt').innerText=txt;$('analyzeProgPct').innerText=pct+'%';$('analyzeProgBar').style.width=pct+'%';}
+function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'AI extracting characters & prompts...':txt,c);}},400);}
+function endAnalyzeBar(ok){clearInterval(analyzeTimer);if(ok){setAnalyzeBar('✓ Analysis Complete!',100);setTimeout(()=>{$('analyzeProgBox').style.display='none';},900);}else{$('analyzeProgBox').style.display='none';}}
+
+function updateBal(){const b=parseFloat(localStorage.getItem('rep_wallet_usd')||'0');$('bal').innerText='$'+b.toFixed(2);$('balFull').innerText='$'+b.toFixed(2)+' (TZS '+Math.round(b*2650).toLocaleString()+')';}
 updateBal();
+$('btnSyncBal').onclick=()=>{const v=prompt('Enter current Replicate USD balance:');if(v&&!isNaN(parseFloat(v))){localStorage.setItem('rep_wallet_usd',parseFloat(v).toFixed(2));updateBal();}};
 
-$('btnSyncBal').onclick = () => {
-  const v = prompt('Enter your current Replicate USD balance (e.g. 5.00):');
-  if (v && !isNaN(parseFloat(v))) { localStorage.setItem('rep_wallet_usd', parseFloat(v).toFixed(2)); updateBal(); }
-};
+function compressImg(f,cb){const r=new FileReader();r.onload=ev=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');let w=im.width,h=im.height,m=1280;if(w>m||h>m){if(w>h){h=Math.round(h*m/w);w=m;}else{w=Math.round(w*m/h);h=m;}}c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',0.92));};im.src=ev.target.result;};r.readAsDataURL(f);}
+$('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;compressImg(f,u=>{refImg=u;$('refThumb').src=u;$('refWrap').style.display='block';$('refLbl').innerText='Img Ready';});};
+$('btnClearRef').onclick=()=>{refImg=null;$('refFile').value='';$('refWrap').style.display='none';$('refLbl').innerText='+ Ref Img';};
 
-function compressImgFile(file, cb) {
-  const r = new FileReader();
-  r.onload = ev => {
-    const im = new Image();
-    im.onload = () => {
-      const c = document.createElement('canvas'); let w = im.width, h = im.height, max = 1280;
-      if (w > max || h > max) { if (w > h) { h = Math.round(h*max/w); w = max; } else { w = Math.round(w*max/h); h = max; } }
-      c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
-      cb(c.toDataURL('image/jpeg', 0.92));
-    };
-    im.src = ev.target.result;
-  };
-  r.readAsDataURL(file);
+async function extractKeyframes(v){
+  if(!v.duration||isNaN(v.duration))await new Promise(r=>{v.onloadedmetadata=r;setTimeout(r,1500);});
+  const d=Math.max(1,v.duration||5),c=document.createElement('canvas'),s=Math.min(1,640/(v.videoWidth||640));
+  c.width=Math.round((v.videoWidth||640)*s);c.height=Math.round((v.videoHeight||360)*s);
+  const ctx=c.getContext('2d'),t=[0.1,d*0.25,d*0.5,d*0.75,Math.max(0.2,d-0.3)],out=[];
+  for(let i=0;i<t.length;i++){setAnalyzeBar(`Step 1/3: Scanning frame ${i+1}/5...`,10+i*7);v.currentTime=t[i];await new Promise(r=>{const fn=()=>{v.removeEventListener('seeked',fn);r();};v.addEventListener('seeked',fn);setTimeout(fn,550);});ctx.drawImage(v,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.75));}
+  v.currentTime=0;return out;
 }
 
-$('refFile').onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  compressImgFile(f, dataUrl => {
-    refImg = dataUrl;
-    $('refThumb').src = refImg; $('refWrap').style.display = 'block'; $('refLbl').innerText = 'Img Ready';
-  });
-};
-$('btnClearRef').onclick = () => { refImg = null; $('refFile').value = ''; $('refWrap').style.display = 'none'; $('refLbl').innerText = '+ Ref Img'; };
+$('refVidFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>35*1024*1024)return err('Max video size is 35MB.');refVidFileObj=f;$('refVidPreview').src=URL.createObjectURL(f);$('refVidPreview').style.display='block';$('btnClearRefVid').style.display='inline';$('btnAnalyzeRefVid').style.display='block';$('refVidLbl').innerText='Change Reference Video';sheet=[];eps=[];analyzedFullVidScript='';$('sheetBody').style.display='none';$('vidScriptBar').style.display='none';};
+$('btnClearRefVid').onclick=()=>{refVidData=null;refVidFileObj=null;analyzedFullVidScript='';$('refVidFile').value='';$('refVidPreview').src='';$('refVidPreview').style.display='none';$('btnClearRefVid').style.display='none';$('btnAnalyzeRefVid').style.display='none';$('analyzeProgBox').style.display='none';$('vidScriptBar').style.display='none';$('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';};
 
-$('refVidFile').onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  if (f.size > 35 * 1024 * 1024) {
-    return err('Reference video is too large (max 35MB). Please upload a shorter clip.');
-  }
-  refVidMime = f.type || 'video/mp4';
-  const r = new FileReader();
-  r.onload = ev => {
-    refVidData = ev.target.result;
-    $('refVidPreview').src = refVidData;
-    $('refVidPreview').style.display = 'block';
-    $('btnClearRefVid').style.display = 'inline';
-    $('btnAnalyzeRefVid').style.display = 'block';
-    $('refVidLbl').innerText = 'Change Reference Video';
-    sheet = []; eps = []; $('sheetBody').style.display = 'none';
-  };
-  r.readAsDataURL(f);
+$('btnAnalyzeRefVid').onclick=async()=>{
+  $('errBox').style.display='none';
+  if(!refVidFileObj)return err('Please upload a Reference Video first!');
+  if(sheet.length>0){const show=$('sheetBody').style.display==='none';$('sheetBody').style.display=show?'block':'none';$('btnAnalyzeRefVid').innerText=show?'▲ Hide Sheet & Script ('+sheet.length+')':'🔍 Open Sheet & Script ('+sheet.length+')';return;}
+  const gk=localStorage.getItem('gem_api_key')||'';if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
+  $('btnAnalyzeRefVid').disabled=true;
+  try{
+    const frames=await extractKeyframes($('refVidPreview'));
+    startAnalyzeBar('Step 2/3: AI generating full script & image prompts...',48);
+    const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({frames,userNotes:$('prompt').value.trim(),geminiKey:gk})});
+    const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to analyze video.');
+    endAnalyzeBar(true);
+    if(d.storySummary)$('prompt').value=d.storySummary;
+    sheet=d.characters||[];eps=d.episodes||[];
+    const promptsTxt=sheet.map((c,i)=>`${i+1}. [${c.type||'Asset'}] ${c.name}\nImage Prompt: ${c.visual}`).join('\n\n');
+    analyzedFullVidScript=`${d.fullScript||d.storySummary||''}\n\n=== COPY-READY IMAGE PROMPTS ===\n\n${promptsTxt}`;
+    $('vidScriptBar').style.display='flex';$('sheetBody').style.display='block';renderSheet();
+    $('btnAnalyzeRefVid').innerText='▲ Hide Sheet & Script ('+sheet.length+')';
+  }catch(e){endAnalyzeBar(false);err(e.message);}finally{$('btnAnalyzeRefVid').disabled=false;}
 };
 
-$('btnClearRefVid').onclick = () => {
-  refVidData = null;
-  $('refVidFile').value = '';
-  $('refVidPreview').src = '';
-  $('refVidPreview').style.display = 'none';
-  $('btnClearRefVid').style.display = 'none';
-  $('btnAnalyzeRefVid').style.display = 'none';
-  $('refVidLbl').innerText = '+ Upload Reference Video (Max 35MB)';
-};
-
-$('btnAnalyzeRefVid').onclick = async () => {
-  $('errBox').style.display = 'none';
-  if (!refVidData) return err('Please upload a Reference Video first!');
-
-  // Toggle close if already analyzed
-  if (sheet.length > 0 && $('sheetBody').style.display === 'block') {
-    $('sheetBody').style.display = 'none';
-    $('btnAnalyzeRefVid').innerText = '🔍 Open Character Sheet (' + sheet.length + ') — FREE';
-    return;
-  }
-  if (sheet.length > 0 && $('sheetBody').style.display === 'none') {
-    $('sheetBody').style.display = 'block';
-    $('btnAnalyzeRefVid').innerText = '▲ Hide Character Sheet (' + sheet.length + ')';
-    return;
-  }
-
-  const gk = localStorage.getItem('gem_api_key') || '';
-  if (!gk) return err('Please enter your Gemini FREE API Key (AIza...) in the top menu first!');
-
-  $('btnAnalyzeRefVid').innerText = '⏳ Watching Video & Extracting Character Sheet...';
-  $('btnAnalyzeRefVid').disabled = true;
-
-  try {
-    const res = await fetch('/api/analyze-video', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        videoBase64: refVidData,
-        mimeType: refVidMime,
-        userNotes: $('prompt').value.trim(),
-        episodeCount: 1,
-        geminiKey: gk
-      })
-    });
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'Failed to analyze video.');
-
-    if (d.storySummary) $('prompt').value = d.storySummary;
-    sheet = d.characters || [];
-    eps = d.episodes || [];
-    $('sheetBody').style.display = 'block';
-    renderSheet();
-    $('btnAnalyzeRefVid').innerText = '▲ Hide Character Sheet (' + sheet.length + ')';
-  } catch (e) {
-    err(e.message);
-    $('btnAnalyzeRefVid').innerText = '🔍 Analyze Ref Video & Open Character Sheet — FREE';
-  } finally {
-    $('btnAnalyzeRefVid').disabled = false;
-  }
-};
-
-function syncKeys() {
-  const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
-  if (gk) { $('gemKey').style.display='none'; $('gemOk').style.display='inline'; }
-  if (rk) { $('repKey').style.display='none'; $('repOk').style.display='inline'; }
-  if (ok) { $('oaiKey').style.display='none'; $('oaiOk').style.display='inline'; }
-  if (!gk && !rk) $('apiBox').style.display='block';
-}
+function syncKeys(){const gk=localStorage.getItem('gem_api_key'),rk=localStorage.getItem('rep_api_key'),ok=localStorage.getItem('oai_api_key');if(gk){$('gemKey').style.display='none';$('gemOk').style.display='inline';}if(rk){$('repKey').style.display='none';$('repOk').style.display='inline';}if(ok){$('oaiKey').style.display='none';$('oaiOk').style.display='inline';}if(!gk&&!rk)$('apiBox').style.display='block';}
 syncKeys();
+$('btnApi').onclick=()=>{$('apiBox').style.display=$('apiBox').style.display==='none'?'block':'none';};
+$('gemOk').onclick=()=>{$('gemKey').style.display='block';$('gemOk').style.display='none';};
+$('repOk').onclick=()=>{$('repKey').style.display='block';$('repOk').style.display='none';};
+$('oaiOk').onclick=()=>{$('oaiKey').style.display='block';$('oaiOk').style.display='none';};
+$('btnSaveKeys').onclick=()=>{if($('gemKey').value.trim())localStorage.setItem('gem_api_key',$('gemKey').value.trim());if($('repKey').value.trim())localStorage.setItem('rep_api_key',$('repKey').value.trim());if($('oaiKey').value.trim())localStorage.setItem('oai_api_key',$('oaiKey').value.trim());syncKeys();$('apiBox').style.display='none';};
 
-$('btnApi').onclick = () => { $('apiBox').style.display = $('apiBox').style.display==='none'?'block':'none'; };
-$('gemOk').onclick = () => { $('gemKey').style.display='block'; $('gemOk').style.display='none'; };
-$('repOk').onclick = () => { $('repKey').style.display='block'; $('repOk').style.display='none'; };
-$('oaiOk').onclick = () => { $('oaiKey').style.display='block'; $('oaiOk').style.display='none'; };
-$('btnSaveKeys').onclick = () => {
-  if ($('gemKey').value.trim()) localStorage.setItem('gem_api_key', $('gemKey').value.trim());
-  if ($('repKey').value.trim()) localStorage.setItem('rep_api_key', $('repKey').value.trim());
-  if ($('oaiKey').value.trim()) localStorage.setItem('oai_api_key', $('oaiKey').value.trim());
-  syncKeys(); $('apiBox').style.display='none';
-};
-
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-  mode = b.dataset.m;
-  document.querySelectorAll('.tab').forEach(x => x.className='tab');
-  b.className = 'tab ' + (mode==='pro'?'pro':(mode==='image'?'gem':(mode==='clone'?'clone':'on')));
-
-  $('proWrap').style.display = mode==='pro'?'block':'none';
-  $('cloneWrap').style.display = mode==='clone'?'block':'none';
-  $('sheetWrap').style.display = (mode==='pro'||mode==='auto'||mode==='clone')?'block':'none';
-  $('btnSheet').style.display = mode==='clone'?'none':'block';
-  $('vidChips').style.display = mode==='image'?'none':'flex';
-  $('imgChips').style.display = mode==='image'?'flex':'none';
-  $('durChip').style.display = mode==='auto'?'inline-flex':'none';
-  $('refImgChip').style.display = mode==='clone'?'none':'inline-flex';
-  $('btnFullStory').style.display = mode==='clone'?'none':'block';
-
-  if (mode === 'clone') {
-    $('prompt').placeholder = 'Optional notes (e.g. Replace characters with new cast, keep exact camera & motion)...';
-    $('btnGen').className = 'gen tab clone';
-    $('btnGen').innerText = 'Generate Cloned Video (New Characters)';
-  } else if (mode === 'image') {
-    $('prompt').placeholder = 'Write your free image prompt here...';
-    $('btnGen').className = 'gen tab gem';
-    $('btnGen').innerText = 'Generate Free Image';
-  } else if (mode === 'pro') {
-    $('prompt').placeholder = 'Write your story idea here — AI will extract unlimited characters, props & environments and merge into 1 full clip...';
-    $('btnGen').className = 'gen';
-    $('btnGen').innerText = 'Generate PRO Movie (Single Full Clip)';
-  } else if (mode === 'auto') {
-    $('prompt').placeholder = 'Write your drama series idea here...';
-    $('btnGen').className = 'gen';
-    $('btnGen').innerText = 'Generate Episodes';
-  } else {
-    $('prompt').placeholder = 'Write your single shot prompt here...';
-    $('btnGen').className = 'gen';
-    $('btnGen').innerText = 'Generate Single Video';
-  }
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m;document.querySelectorAll('.tab').forEach(x=>x.className='tab');
+  b.className='tab '+(mode==='pro'?'pro':(mode==='image'?'gem':(mode==='clone'?'clone':'on')));
+  $('proWrap').style.display=mode==='pro'?'block':'none';$('cloneWrap').style.display=mode==='clone'?'block':'none';
+  $('sheetWrap').style.display=(mode==='pro'||mode==='auto'||mode==='clone')?'block':'none';
+  $('btnSheet').style.display=mode==='clone'?'none':'block';
+  $('vidScriptBar').style.display=(mode==='clone'&&analyzedFullVidScript)?'flex':'none';
+  $('vidChips').style.display=mode==='image'?'none':'flex';$('imgChips').style.display=mode==='image'?'flex':'none';
+  $('durChip').style.display=mode==='auto'?'inline-flex':'none';$('refImgChip').style.display=mode==='clone'?'none':'inline-flex';
+  $('btnFullStory').style.display=mode==='clone'?'none':'block';
+  if(mode==='clone'){$('storyWrap').style.display='none';$('btnGen').className='gen tab clone';$('btnGen').innerText='Generate Cloned Video (New Characters)';}
+  else if(mode==='image'){$('btnGen').className='gen tab gem';$('btnGen').innerText='Generate Free Image';}
+  else{$('btnGen').className='gen';$('btnGen').innerText=mode==='pro'?'Generate PRO Movie (Single Full Clip)':(mode==='auto'?'Generate Episodes':'Generate Single Video');}
   calc();
 });
 
-$('izeBtnTime').onclick = () => {
-  izeMode = 'time';
-  $('izeRowTime').style.display = 'flex';
-  $('izeRowEp').style.display = 'none';
-  $('izeBtnTime').style.borderColor = '#38bdf8'; $('izeBtnTime').style.color = '#38bdf8';
-  $('izeBtnEp').style.borderColor = '#334155'; $('izeBtnEp').style.color = '#94a3b8';
-  calc();
-};
+$('izeBtnTime').onclick=()=>{izeMode='time';$('izeRowTime').style.display='flex';$('izeRowEp').style.display='none';$('izeBtnTime').style.borderColor='#38bdf8';$('izeBtnTime').style.color='#38bdf8';$('izeBtnEp').style.borderColor='#334155';$('izeBtnEp').style.color='#94a3b8';calc();};
+$('izeBtnEp').onclick=()=>{izeMode='episode';$('izeRowTime').style.display='none';$('izeRowEp').style.display='block';$('izeBtnEp').style.borderColor='#38bdf8';$('izeBtnEp').style.color='#38bdf8';$('izeBtnTime').style.borderColor='#334155';$('izeBtnTime').style.color='#94a3b8';calc();};
+$('autoImg').onclick=()=>{autoImg=!autoImg;$('autoImg').innerText='Free Auto-Img: '+(autoImg?'ON':'OFF');};
+$('audChip').onclick=()=>{audio=!audio;$('audChip').innerText='Audio: '+(audio?'ON':'OFF');};
 
-$('izeBtnEp').onclick = () => {
-  izeMode = 'episode';
-  $('izeRowTime').style.display = 'none';
-  $('izeRowEp').style.display = 'block';
-  $('izeBtnEp').style.borderColor = '#38bdf8'; $('izeBtnEp').style.color = '#38bdf8';
-  $('izeBtnTime').style.borderColor = '#334155'; $('izeBtnTime').style.color = '#94a3b8';
-  calc();
-};
+function getTargetClips(){const d=mode==='auto'?(parseInt($('dur').value)||10):10;if(mode==='manual'||mode==='clone')return 1;if(mode==='auto')return 3;if(izeMode==='time'){const v=Math.max(1,parseFloat($('izeTimeVal').value||20)),u=$('izeTimeUnit').value;return Math.max(1,Math.ceil((u==='sec'?v:(u==='min'?v*60:v*3600))/d));}return Math.max(1,parseInt($('izeEpCount').value||3));}
+function calc(){
+  if(mode==='image'){const g=$('imgProvider').value==='gemini';$('costTxt').innerText=g?'Free Image Mode: $0.00':'ChatGPT Image: $0.04';return 0;}
+  const r=parseFloat($('model').selectedOptions[0].dataset.r),d=mode==='auto'?(parseInt($('dur').value)||10):10,s=r*d,c=getTargetClips(),tot=s*c;$('budget').value=tot.toFixed(2);
+  $('costTxt').innerText=(mode==='pro'?`Continuous Movie: ${c*d}s (1 clip)`:(mode==='auto'?`${c} Episodes (${d}s each)`:`10s Clip`)) + ` | Total: $${tot.toFixed(2)} (~TZS ${Math.round(tot*2650).toLocaleString()})`;
+  return s;
+}
+$('model').onchange=calc;$('dur').onchange=calc;$('izeTimeVal').oninput=calc;$('izeTimeUnit').onchange=calc;$('izeEpCount').oninput=calc;calc();
 
-$('autoImg').onclick = () => { autoImg=!autoImg; $('autoImg').innerText='Free Auto-Img: '+(autoImg?'ON':'OFF'); };
-$('audChip').onclick = () => { audio=!audio; $('audChip').innerText='Audio: '+(audio?'ON':'OFF'); };
-
-function getTargetClips() {
-  const d = mode === 'auto' ? (parseInt($('dur').value) || 10) : 10;
-  if (mode === 'manual' || mode === 'clone') return 1;
-  if (mode === 'auto') return 3;
-  if (izeMode === 'time') {
-    const val = Math.max(1, parseFloat($('izeTimeVal').value || 20));
-    const unit = $('izeTimeUnit').value;
-    const totalSec = unit === 'sec' ? val : (unit === 'min' ? val * 60 : val * 3600);
-    return Math.max(1, Math.ceil(totalSec / d));
-  } else {
-    return Math.max(1, parseInt($('izeEpCount').value || 3));
-  }
+window.copyAssetPrompt=(i,b)=>{if(!sheet[i])return;navigator.clipboard.writeText(sheet[i].visual||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
+function renderSheet(){
+  const open=$('sheetBody').style.display!=='none';
+  $('btnSheet').innerText=open?'▲ Hide Unlimited Sheet ('+sheet.length+')':'Read Story & Open Unlimited Sheet — FREE ('+sheet.length+')';
+  $('btnGenAllChars').style.display=sheet.some(c=>!c.img)?'block':'none';
+  $('sheetGrid').innerHTML=sheet.map((c,i)=>`<div class="card"><div style="display:flex;justify-content:space-between;"><b>${c.name}</b>${c.img?`<span onclick="clearCharImg(${i})" style="color:#fca5a5;cursor:pointer;">X</span>`:''}</div><div style="font-size:0.68rem;color:#94a3b8;margin-top:3px;">${(c.visual||'').slice(0,65)}...</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_${i}" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar(${i})">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg(${i},this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt(${i},this)">📋</button></div>${c.img?`<img src="${c.img}" class="out">`:''}</div>`).join('');
+  $('planList').innerHTML=eps.map((e,i)=>`<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Scene ${i+1}:</b> ${e.scene}</div>`).join('');
 }
 
-function calc() {
-  if (mode==='image') {
-    const isGem = $('imgProvider').value==='gemini';
-    $('costTxt').innerText = isGem ? 'Free Image Mode: $0.00 (TZS 0)' : 'ChatGPT Image: $0.04 (~TZS 106)';
-    $('btnGen').innerText = isGem ? 'Generate Free Image' : 'Generate Image (ChatGPT)';
-    return 0;
-  }
-  const r = parseFloat($('model').selectedOptions[0].dataset.r);
-  const d = mode === 'auto' ? (parseInt($('dur').value) || 10) : 10;
-  const singleCost = r * d;
-  const clips = getTargetClips();
-  const totalCost = singleCost * clips;
-  const totalSec = clips * d;
-
-  $('budget').value = totalCost.toFixed(2);
-
-  if (mode === 'pro') {
-    const label = izeMode === 'time'
-      ? `Continuous Movie: ${totalSec}s (merged into 1 clip)`
-      : `Episodes: ${clips} (${totalSec}s total -> 1 clip)`;
-    $('costTxt').innerText = `${label} | Total: $${totalCost.toFixed(2)} (~TZS ${Math.round(totalCost * 2650).toLocaleString()})`;
-  } else if (mode === 'auto') {
-    $('costTxt').innerText = `1 Ep (${d}s): $${singleCost.toFixed(2)} | Total (${clips} Ep): $${totalCost.toFixed(2)} (~TZS ${Math.round(totalCost * 2650).toLocaleString()})`;
-  } else if (mode === 'clone') {
-    $('costTxt').innerText = `Video Character Clone (10s): $${singleCost.toFixed(2)} (~TZS ${Math.round(singleCost * 2650).toLocaleString()})`;
-  } else {
-    $('costTxt').innerText = `Single Shot: $${singleCost.toFixed(2)} (~TZS ${Math.round(singleCost * 2650).toLocaleString()})`;
-  }
-  return singleCost;
-}
-$('model').onchange = calc;
-$('dur').onchange = calc;
-$('izeTimeVal').oninput = calc;
-$('izeTimeUnit').onchange = calc;
-$('izeEpCount').oninput = calc;
-calc();
-
-function renderSheet() {
-  const isOpen = $('sheetBody').style.display !== 'none';
-  $('btnSheet').innerText = isOpen
-    ? '▲ Hide Unlimited Sheet (' + sheet.length + ')'
-    : 'Read Story & Open Unlimited Sheet — FREE (' + sheet.length + ')';
-  $('btnGenAllChars').style.display = sheet.some(c => !c.img) ? 'block' : 'none';
-  $('sheetGrid').innerHTML = sheet.map((c,i) => `
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div><b>${c.name}</b> <span style="font-size:0.65rem;color:#38bdf8;">${c.type || ''}</span></div>
-        ${c.img ? `<span onclick="clearCharImg(${i})" style="font-size:0.68rem;color:#fca5a5;cursor:pointer;">X</span>` : ''}
-      </div>
-      <div style="display:flex;gap:4px;margin-top:6px;">
-        <button id="btnChar_${i}" class="pill" style="flex:1;background:#1d4ed8;padding:6px 4px;font-size:0.7rem;" onclick="genChar(${i})">Free Image</button>
-        <label class="pill" style="flex:1;background:#0f766e;border-color:#14b8a6;text-align:center;padding:6px 4px;font-size:0.7rem;cursor:pointer;">
-          + Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg(${i}, this)">
-        </label>
-      </div>
-      ${c.img ? `<img src="${c.img}" class="out">` : ''}
-    </div>
-  `).join('');
-  $('planList').innerHTML = eps.map((e,i) => `<div class="card" style="margin-bottom:6px;font-size:0.78rem;"><b>Scene ${i+1} (${(e.charactersInScene || [e.character]).join(', ')}):</b> ${e.scene}</div>`).join('');
-}
-
-$('btnSheet').onclick = async () => {
-  $('errBox').style.display='none';
-  const story = $('prompt').value.trim(); if (!story) return err('Please write your story first!');
-
-  // Toggle open/close if story hasn't changed
-  if (story === lastSheetStory && sheet.length > 0) {
-    const show = $('sheetBody').style.display === 'none';
-    $('sheetBody').style.display = show ? 'block' : 'none';
-    renderSheet();
-    return;
-  }
-
-  $('btnSheet').innerText = 'AI Analyzing All Elements (Unlimited)...';
-  const count = getTargetClips();
-  const gk = localStorage.getItem('gem_api_key') || '';
-  const r = await fetch('/api/analyze-story', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ story, episodeCount: count, geminiKey: gk }) });
-  const d = await r.json(); sheet = d.characters||[]; eps = d.episodes||[];
-  lastSheetStory = story;
-  $('sheetBody').style.display = 'block';
-  renderSheet();
+$('btnSheet').onclick=async()=>{
+  $('errBox').style.display='none';const story=$('prompt').value.trim();if(!story)return err('Please write your story first!');
+  if(story===lastSheetStory&&sheet.length>0){const s=$('sheetBody').style.display==='none';$('sheetBody').style.display=s?'block':'none';renderSheet();return;}
+  $('btnSheet').disabled=true;startAnalyzeBar('Fetching & extracting unlimited characters...',15);
+  try{
+    const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:getTargetClips(),geminiKey:localStorage.getItem('gem_api_key')||''})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed to analyze story.');
+    endAnalyzeBar(true);sheet=d.characters||[];eps=d.episodes||[];lastSheetStory=story;$('sheetBody').style.display='block';renderSheet();
+  }catch(e){endAnalyzeBar(false);err(e.message);}finally{$('btnSheet').disabled=false;}
 };
 
-$('btnGenAllChars').onclick = async () => {
-  $('btnGenAllChars').disabled = true;
-  for (let i = 0; i < sheet.length; i++) {
-    if (!sheet[i].img) {
-      $('btnGenAllChars').innerText = `⏳ Generating Asset ${i + 1}/${sheet.length} (${sheet[i].name})...`;
-      await window.genChar(i);
-    }
+$('btnGenAllChars').onclick=async()=>{for(let i=0;i<sheet.length;i++)if(!sheet[i].img)await window.genChar(i);};
+window.uploadCharImg=(i,inp)=>{if(inp.files[0])compressImg(inp.files[0],u=>{sheet[i].img=u;renderSheet();});};
+window.clearCharImg=i=>{sheet[i].img=null;renderSheet();};
+window.genChar=async i=>{
+  const b=$('btnChar_'+i);if(b){b.innerText='...';b.disabled=true;}
+  try{
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:sheet[i].visual,aspectRatio:$('ar').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key')})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);sheet[i].img=d.url;renderSheet();
+  }catch(e){if(b){b.innerText='Free Img';b.disabled=false;}err(e.message);}
+};
+
+$('btnStopJob').onclick=async()=>{if(activeJobId)await fetch('/api/job/'+activeJobId+'/cancel',{method:'POST'});};
+
+$('btnGen').onclick=async()=>{
+  $('errBox').style.display='none';const text=$('prompt').value.trim(),gk=localStorage.getItem('gem_api_key'),rk=localStorage.getItem('rep_api_key'),ok=localStorage.getItem('oai_api_key');
+  if(mode==='clone'&&!refVidFileObj)return err('Upload a Reference Video first!');
+  if(mode!=='clone'&&!text)return err('Write your prompt/story first!');
+  if(mode==='image'){
+    $('progBox').style.display='block';$('progTxt').innerText='Generating Image...';$('pct').innerText='50%';$('pbarFill').style.width='50%';
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:$('imgProvider').value,prompt:text,aspectRatio:$('imgAr').value,geminiKey:gk,openaiKey:ok,apiKey:rk})});
+    const d=await r.json();$('progBox').style.display='none';if(!r.ok)return err(d.error);
+    $('out').innerHTML=`<div class="box"><img src="${d.url}" class="out"><a href="${d.url}" download="IZE.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Image</a></div>`;return;
   }
-  $('btnGenAllChars').innerText = '⚡ Generate All Missing Images (Unlimited)';
-  $('btnGenAllChars').disabled = false;
+  if(!rk)return err('Please enter your Replicate API Key (r8_...) first!');
+  const s=calc(),count=getTargetClips(),dVal=mode==='auto'?$('dur').value:'10';
+  $('progBox').style.display='block';$('btnStopJob').style.display='inline-block';$('pbarFill').style.width='5%';$('out').innerHTML='';
+  if(mode==='clone'&&!refVidData&&refVidFileObj){refVidData=await new Promise(r=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.readAsDataURL(refVidFileObj);});}
+  const r=await fetch('/api/start-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode==='manual'?'manual':'auto',isProMovie:mode==='pro',isVidClone:mode==='clone',refVideoBase64:mode==='clone'?refVidData:null,model:$('model').value,prompt:text,idea:text,count,aspectRatio:$('ar').value,duration:dVal,enableAudio:audio,imageBase64:refImg,autoImage:autoImg,characterSheet:sheet,plannedEpisodes:eps,apiKey:rk,openaiKey:ok,geminiKey:gk,singleUsd:s})});
+  const d=await r.json();activeJobId=d.jobId;clearInterval(pollT);
+  pollT=setInterval(async()=>{
+    const j=await(await fetch('/api/job/'+d.jobId)).json();
+    $('progTxt').innerText=j.stepText;$('pct').innerText=j.progress+'%';$('pbarFill').style.width=j.progress+'%';
+    $('out').innerHTML=j.videos.map(v=>`<div class="box"><b>${v.title}</b><video src="${v.url}" controls playsinline></video><a href="${v.url}" download="IZE_Movie.mp4" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Full MP4</a></div>`).join('');
+    if(j.status==='completed'||j.status==='failed'){clearInterval(pollT);$('btnStopJob').style.display='none';if(j.error)err(j.error);}
+  },2500);
 };
 
-window.uploadCharImg = (i, input) => {
-  const f = input.files[0]; if (!f) return;
-  compressImgFile(f, dataUrl => { sheet[i].img = dataUrl; renderSheet(); });
+$('btnFullStory').onclick=async()=>{
+  $('errBox').style.display='none';const p=$('prompt').value.trim();if(!p)return err('Enter story idea first!');
+  if(p===lastFullStoryPrompt&&$('storyOut').innerText.length>20){const s=$('storyWrap').style.display==='none';$('storyWrap').style.display=s?'block':'none';$('btnFullStory').innerText=s?'▲ Hide Full Story':'📖 Generate Full Story (Complete Script)';return;}
+  $('btnFullStory').disabled=true;$('storyWrap').style.display='block';$('storyOut').innerText='⏳ Generating Full Story...';
+  try{
+    const res=await fetch('/api/full-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,mode:izeMode,timeVal:$('izeTimeVal').value||20,timeUnit:$('izeTimeUnit').value||'min',episodeCount:$('izeEpCount').value||3,apiKey:localStorage.getItem('gem_api_key')||'',model:$('model').selectedOptions[0].text,ratio:$('ar').value})});
+    const d=await res.json();if(!res.ok)throw new Error(d.error||'Error');
+    $('storyOut').innerText=d.story||d.result;lastFullStoryPrompt=p;$('btnFullStory').innerText='▲ Hide Full Story';
+  }catch(e){$('storyOut').innerText='⚠️ '+e.message;$('btnFullStory').innerText='📖 Generate Full Story (Complete Script)';}finally{$('btnFullStory').disabled=false;}
 };
 
-window.clearCharImg = i => { sheet[i].img = null; renderSheet(); };
-
-window.genChar = async i => {
-  $('errBox').style.display='none';
-  const btn = document.getElementById('btnChar_' + i);
-  if (btn) { btn.innerText = 'Loading...'; btn.disabled = true; }
-  try {
-    const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
-    const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:'gemini', prompt:sheet[i].visual, aspectRatio:$('ar').value, geminiKey:gk, apiKey:rk, openaiKey:ok }) });
-    const d = await r.json();
-    if (!r.ok) { if (btn) { btn.innerText = 'Free Image'; btn.disabled = false; } return err(d.error); }
-    sheet[i].img = d.url;
-    saveH(sheet[i].name + ' (Scene Asset)', d.url, 'image', sheet[i].visual);
-    renderSheet();
-  } catch (e) {
-    if (btn) { btn.innerText = 'Free Image'; btn.disabled = false; }
-    err(e.message);
-  }
-};
-
-$('btnStopJob').onclick = async () => {
-  if (!activeJobId) return;
-  await fetch('/api/job/' + activeJobId + '/cancel', { method: 'POST' });
-  $('progTxt').innerText = 'Stopping...';
-};
-
-$('btnGen').onclick = async () => {
-  $('errBox').style.display='none';
-  const text = $('prompt').value.trim();
-  const gk = localStorage.getItem('gem_api_key'), rk = localStorage.getItem('rep_api_key'), ok = localStorage.getItem('oai_api_key');
-
-  if (mode === 'clone') {
-    if (!refVidData) return err('Please upload a Reference Video first!');
-    if (!sheet.some(c => c.img) && !autoImg) return err('Please upload or generate your replacement character images in the sheet first!');
-  } else if (!text) {
-    return err('Please write your prompt/story first!');
-  }
-
-  if (mode==='image') {
-    const prov = $('imgProvider').value;
-    $('progBox').style.display='block'; $('progTxt').innerText = 'Generating Image...'; $('pct').innerText='50%'; $('pbarFill').style.width='50%';
-    const r = await fetch('/api/generate-image', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ provider:prov, prompt:text, aspectRatio:$('imgAr').value, geminiKey:gk, openaiKey:ok, apiKey:rk }) });
-    const d = await r.json(); $('progBox').style.display='none';
-    if (!r.ok) return err(d.error);
-    $('out').innerHTML = `<div class="box"><img src="${d.url}" class="out"><a href="${d.url}" download="IZE_Img.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Image</a></div>`;
-    saveH('Generated Image', d.url, 'image', text); return;
-  }
-
-  if (!rk) return err('Please enter your Replicate API Key (r8_...) for Video!');
-  const s = calc(), count = getTargetClips(), dVal = mode === 'auto' ? $('dur').value : '10';
-  $('progBox').style.display='block'; $('btnStopJob').style.display='inline-block'; $('pbarFill').style.width='5%'; $('out').innerHTML='';
-  const r = await fetch('/api/start-job', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      mode: mode==='manual' ? 'manual' : 'auto',
-      isProMovie: mode==='pro',
-      isVidClone: mode==='clone',
-      refVideoBase64: mode==='clone' ? refVidData : null,
-      model: $('model').value,
-      prompt: text,
-      idea: text,
-      count,
-      aspectRatio: $('ar').value,
-      duration: dVal,
-      enableAudio: audio,
-      imageBase64: refImg,
-      autoImage: autoImg,
-      characterSheet: sheet,
-      plannedEpisodes: eps,
-      apiKey: rk,
-      openaiKey: ok,
-      geminiKey: gk,
-      singleUsd: s
-    })
-  });
-  const d = await r.json();
-  activeJobId = d.jobId;
-  clearInterval(pollT);
-  pollT = setInterval(async () => {
-    const j = await (await fetch('/api/job/'+d.jobId)).json();
-    $('progTxt').innerText = j.stepText;
-    $('pct').innerText = j.progress+'%';
-    $('pbarFill').style.width = j.progress+'%';
-    $('out').innerHTML = (j.autoImgUrl?`<div class="box"><b>Ref Image</b><img src="${j.autoImgUrl}" class="out"></div>`:'') + j.videos.map(v => `<div class="box"><b>${v.title}</b><video src="${v.url}" controls playsinline></video><a href="${v.url}" download="IZE_Cinema_Movie.mp4" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Full MP4</a></div>`).join('');
-    if (j.status==='completed'||j.status==='failed') {
-      clearInterval(pollT);
-      $('btnStopJob').style.display='none';
-      if (j.error) err(j.error);
-      j.videos.forEach(v => {
-        saveH(v.title, v.url, 'video', v.desc);
-        const cur = parseFloat(localStorage.getItem('rep_wallet_usd') || '0');
-        if (cur > 0) { localStorage.setItem('rep_wallet_usd', Math.max(0, cur - (v.cost || s)).toFixed(2)); updateBal(); }
-      });
-    }
-  }, 2500);
-};
-
-$('btnFullStory').onclick = async () => {
-  $('errBox').style.display='none';
-  const promptText = $('prompt').value.trim();
-  if (!promptText) return err('Please enter your story idea first!');
-
-  // Toggle open/close if script already generated for this prompt
-  if (promptText === lastFullStoryPrompt && $('storyOut').innerText.trim().length > 20 && !$('storyOut').innerText.startsWith('⚠️')) {
-    const show = $('storyOut').style.display === 'none';
-    $('storyOut').style.display = show ? 'block' : 'none';
-    $('btnFullStory').innerText = show ? '▲ Hide Full Story' : '📖 Generate Full Story (Complete Script)';
-    return;
-  }
-
-  $('btnFullStory').innerText = '⏳ Generating Full Story...';
-  $('btnFullStory').disabled = true;
-  $('storyOut').style.display = 'block';
-  $('storyOut').innerText = '⏳ AI is planning scenes and writing the full dramatic script...';
-  try {
-    const res = await fetch('/api/full-story', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        prompt: promptText,
-        mode: izeMode,
-        timeVal: $('izeTimeVal').value || 20,
-        timeUnit: $('izeTimeUnit').value || 'min',
-        episodeCount: $('izeEpCount').value || 3,
-        apiKey: localStorage.getItem('gem_api_key') || '',
-        model: $('model').selectedOptions[0].text,
-        ratio: $('ar').value
-      })
-    });
-    const raw = await res.text();
-    let data = {};
-    try { data = JSON.parse(raw); } catch (e) { throw new Error('Server is still restarting (Render Deploy). Wait 30 seconds and try again.'); }
-    if (!res.ok) throw new Error(data.error || 'Server error');
-    $('storyOut').innerText = data.story || data.result || 'No response received.';
-    lastFullStoryPrompt = promptText;
-    $('btnFullStory').innerText = '▲ Hide Full Story';
-  } catch (e) {
-    $('storyOut').innerText = '⚠️ ' + e.message;
-    $('btnFullStory').innerText = '📖 Generate Full Story (Complete Script)';
-  } finally {
-    $('btnFullStory').disabled = false;
-  }
-};
-
-function saveH(title, url, type, prompt) {
-  const h = JSON.parse(localStorage.getItem('ize_hist')||'[]');
-  h.unshift({ title, url, type, prompt, date:new Date().toLocaleDateString() });
-  localStorage.setItem('ize_hist', JSON.stringify(h.slice(0,30)));
-}
-$('btnHist').onclick = () => {
-  const show = $('hist').style.display==='none';
-  $('hist').style.display = show?'block':'none'; $('studio').style.display = show?'none':'block';
-  if (!show) return;
-  const h = JSON.parse(localStorage.getItem('ize_hist')||'[]');
-  $('hist').innerHTML = `<div class="grid2">` + h.map(x => `<div class="card">${x.type==='image'?`<img src="${x.url}" class="out" onerror="this.style.display='none'">`:`<video src="${x.url}" controls class="out"></video>`}<div style="font-size:0.72rem;color:#38bdf8;margin-top:5px;"><b>${x.title}</b></div><div style="font-size:0.7rem;color:#cbd5e1;margin:4px 0;">${(x.prompt||'').slice(0,70)}...</div><button class="pill" style="width:100%" onclick="navigator.clipboard.writeText(${JSON.stringify(x.prompt||'')})">Copy Prompt</button></div>`).join('') + `</div>`;
-};
+$('btnHist').onclick=()=>{const s=$('hist').style.display==='none';$('hist').style.display=s?'block':'none';$('studio').style.display=s?'none':'block';};
 </script>
 </body>
 </html>
