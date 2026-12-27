@@ -438,6 +438,20 @@ function renderSheet(){
   el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Frame '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.68rem;color:#e2e8f0;margin-top:2px;">'+(m.action||'')+'</div><div style="font-size:0.62rem;color:#38bdf8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Exact Frame</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>').join('');
 }
 
+async function grabVidFrameAt(sec){
+  const v=el('refVidPreview');
+  if(!v||!v.src||!v.videoWidth)return null;
+  const wasPaused=v.paused,oldT=v.currentTime;
+  v.pause();
+  v.currentTime=Math.min(Math.max(0.1,(v.duration||10)-0.2),Math.max(0.1,sec));
+  await new Promise(r=>{const fn=()=>{v.removeEventListener('seeked',fn);r();};v.addEventListener('seeked',fn);setTimeout(fn,600);});
+  const c=document.createElement('canvas'),s=Math.min(1,768/v.videoWidth);
+  c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  v.currentTime=oldT;if(!wasPaused)v.play().catch(()=>{});
+  return c.toDataURL('image/jpeg',0.85);
+}
+
 window.uploadMicroImg=(epIdx,mIdx,inp)=>{if(inp.files[0])compressImg(inp.files[0],u=>{if(!eps[epIdx].microShots)eps[epIdx].microShots=[{time:eps[epIdx].timeRange,action:eps[epIdx].scene}];eps[epIdx].microShots[mIdx].img=u;renderSheet();});};
 window.clearMicroImg=(epIdx,mIdx)=>{if(eps[epIdx]?.microShots?.[mIdx])eps[epIdx].microShots[mIdx].img=null;renderSheet();};
 window.genMicroImg=async(epIdx,mIdx)=>{
@@ -448,9 +462,12 @@ window.genMicroImg=async(epIdx,mIdx)=>{
   const names=Array.isArray(m.elements)&&m.elements.length?m.elements:(ep.charactersInScene||[]);
   const matchedImgs=[],castProfiles=[];
   names.forEach(nm=>{const f=sheet.find(c=>(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f){castProfiles.push(f.name+': '+f.visual);if(f.img&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);}});
-  if(!matchedImgs.length){const anyImg=sheet.find(c=>c.img);if(anyImg)matchedImgs.push(anyImg.img);}
+  sheet.forEach(c=>{if(c.img&&!matchedImgs.includes(c.img)&&matchedImgs.length<4)matchedImgs.push(c.img);});
+  const tm=String(m.time||'').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
+  const midSec=tm?(parseFloat(tm[1])+parseFloat(tm[2]))/2:(epIdx*6+mIdx*1.5+0.7);
+  const vidFrame=await grabVidFrameAt(midSec);
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:(m.prompt||m.action),castProfiles,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:(m.prompt||m.action),castProfiles,videoFrame:vidFrame,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);m.img=d.url;renderSheet();
   }catch(e){if(b){b.innerText='Exact Frame';b.disabled=false;}err(e.message);}
 };
