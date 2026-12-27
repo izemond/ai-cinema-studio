@@ -37,21 +37,14 @@ async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
       if (buf.length > 5000) return 'data:' + cType + ';base64,' + buf.toString('base64');
     }
   } catch (e) {}
-  
-  const altHost = ['https://', 'image.pollinations.', 'ai/prompt/'].join('');
-  const seed2 = Math.floor(Math.random() * 999999);
-  const rFree = await fetch(altHost + encodeURIComponent(fullPrompt) + '?width=768&height=1024&model=turbo&seed=' + seed2 + '&nologo=true');
-  if (rFree.ok) {
-    const bufFree = Buffer.from(await rFree.arrayBuffer());
-    return 'data:image/jpeg;base64,' + bufFree.toString('base64');
-  }
   if (repKey) {
-    const url = await callReplicate('google/imagen-3-fast', { prompt: fullPrompt, aspect_ratio: aspectRatio }, repKey);
+    const url = await callReplicate('black-forest-labs/flux-schnell', { prompt: fullPrompt, aspect_ratio: aspectRatio || '9:16', output_format: 'jpg' }, repKey, null);
     const r3 = await fetch(url);
     const buf = Buffer.from(await r3.arrayBuffer());
     return 'data:image/jpeg;base64,' + buf.toString('base64');
   }
-  throw new Error('Please check your internet connection and try Free Portrait again!');
+  throw new Error('Weka Replicate Key (r8_...) au ChatGPT Key (sk-...)!');
+}
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
   if (!openaiKey) throw new Error('Weka kwanza ChatGPT API Key (sk-...)!');
@@ -197,12 +190,7 @@ Write a COMPLETE FULL STORY SCRIPT including:
 2. MAIN CHARACTERS
 3. FULL SCENE-BY-SCENE BREAKDOWN & DIALOGUE with strong dramatic flow.`;
 
-    const gemUrl = [
-      'https://',
-      'generativelanguage.',
-      'googleapis.com',
-      '/v1beta/models/gemini-2.5-flash:generateContent?key='
-    ].join('') + apiKey;
+    const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey;
 
     const response = await fetch(gemUrl, {
       method: 'POST',
@@ -216,6 +204,5 @@ Write a COMPLETE FULL STORY SCRIPT including:
     res.status(500).json({ error: err.message });
   }
 });
-
 
 app.listen(3000, () => console.log('IZE Cinema Live on 3000'));
