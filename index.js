@@ -5,7 +5,7 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.static(__dirname));
 
 const jobs = {};
-const repHost = ['https://', 'api.replicate.com'].join('');
+const repHost = ['https://', 'replicate.com'].join('');
 const oaiHost = ['https://', 'openai.com'].join('');
 const gemHost = ['https://', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
@@ -98,6 +98,19 @@ async function callReplicate(model, input, apiKey, job) {
   return Array.isArray(pred.output) ? pred.output[0] : pred.output;
 }
 
+function smartCharacterMatch(chunk, characters) {
+  let bestChar = characters[0];
+  let earliestPos = Infinity;
+  for (const c of characters) {
+    const m = chunk.match(new RegExp('\\b' + c.name + '\\b', 'i'));
+    if (m && m.index < earliestPos) {
+      earliestPos = m.index;
+      bestChar = c;
+    }
+  }
+  return bestChar;
+}
+
 function localAnalyzeStory(story, episodeCount) {
   const count = Math.max(1, parseInt(episodeCount) || 3);
   const stop = new Set(['The','This','That','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her','Action','Paris','Boma','Kwa','Lakini','Hapo','Siku','Muda','Watu','Vijana','Nchi']);
@@ -105,20 +118,61 @@ function localAnalyzeStory(story, episodeCount) {
   const freq = {};
   matches.forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
   const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 4).map(name => ({
-    name, visual: 'Cinematic portrait of ' + name + ', 8k film still: ' + story.slice(0, 130)
+    name, visual: 'Cinematic portrait of ' + name + ', 8k film still: ' + story.slice(0, 150)
   }));
-  if (!characters.length) characters.push({ name: 'Main Hero', visual: 'Cinematic hero portrait: ' + story.slice(0, 140) });
+  if (!characters.length) characters.push({ name: 'Main Hero', visual: 'Cinematic hero portrait: ' + story.slice(0, 150) });
+
   const sents = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 8);
   const cams = ['handheld tracking shot', 'wide cinematic shot', 'low angle hero shot', 'FPV action sweep'];
   const episodes = Array.from({ length: count }, (_, i) => {
     const chunk = sents[i % Math.max(1, sents.length)] || story;
-    const found = characters.find(c => new RegExp('\\b' + c.name + '\\b', 'i').test(chunk)) || characters[0];
-    return { character: found.name, scene: chunk + '. Live-action cinema, ' + cams[i % cams.length] + ', realistic sound, 24fps.' };
+    const found = smartCharacterMatch(chunk, characters);
+    return {
+      character: found.name,
+      scene: chunk + '. Live-action cinema, ' + cams[i % cams.length] + ', realistic sound, 24fps.'
+    };
   });
   return { characters, episodes };
 }
 
-app.post('/api/analyze-story', (req, res) => res.json(localAnalyzeStory(req.body.story || '', req.body.episodeCount || 3)));
+app.post('/api/analyze-story', async (req, res) => {
+  const { story, episodeCount, geminiKey } = req.body;
+  const count = Math.max(1, parseInt(episodeCount) || 3);
+  const apiKey = process.env.GEMINI_API_KEY || geminiKey;
+
+  if (apiKey && story) {
+    try {
+      const sysPrompt = `Analyze this film story and break it into exactly ${count} sequential video scenes/episodes.
+Story: "${story}"
+Return ONLY valid JSON (no markdown) in this exact structure:
+{
+  "characters": [
+    { "name": "CHARACTER_NAME", "visual": "Detailed English visual description of face, age, clothing, ethnicity for portrait generation" }
+  ],
+  "episodes": [
+    { "character": "PRIMARY_CHARACTER_NAME_IN_THIS_SCENE", "scene": "Detailed English cinematic prompt describing the exact action, character appearance/clothing, setting, camera angle, and sound effects so a video AI renders it accurately." }
+  ]
+}`;
+      const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+      const r = await fetch(gemUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: sysPrompt }] }] })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        let txt = d.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        txt = txt.replace(/```json/gi, '').replace(/```/g, '').trim();
+        const parsed = JSON.parse(txt);
+        if (Array.isArray(parsed.characters) && Array.isArray(parsed.episodes) && parsed.episodes.length) {
+          return res.json(parsed);
+        }
+      }
+    } catch (e) {}
+  }
+
+  res.json(localAnalyzeStory(story || '', count));
+});
 
 app.post('/api/generate-image', async (req, res) => {
   try {
@@ -160,6 +214,11 @@ app.post('/api/start-job', async (req, res) => {
           if (img) inp.first_frame_image = img;
           return inp;
         }
+        if (model.includes('seedance')) {
+          const inp = { prompt: p, duration: Math.min(12, Math.max(4, d)), aspect_ratio: aspectRatio || '16:9', resolution: '720p', generate_audio: !!enableAudio };
+          if (img) inp.image = img;
+          return inp;
+        }
         if (model.includes('kling-v4')) {
           const inp = { prompt: p, duration: Math.min(30, Math.max(3, d)), aspect_ratio: aspectRatio || '16:9', resolution: '720p' };
           if (img) inp.start_image = img;
@@ -187,7 +246,7 @@ app.post('/api/start-job', async (req, res) => {
           const it = typeof scenes[i] === 'string' ? { character: '', scene: scenes[i] } : scenes[i];
           const mc = sheet.find(c => c.img && it.character && c.name.toLowerCase().includes(it.character.toLowerCase()));
           job.stepText = 'Rendering Ep ' + (i + 1) + '/' + scenes.length + '...';
-          job.progress = Math.round(25 + ((i / scenes.length) * 72));
+          job.progress = Math.round(20 + ((i / scenes.length) * 75));
           const url = await callReplicate(model, buildInput(it.scene, mc ? mc.img : fallbackImg), apiKey, job);
           job.videos.push({ title: 'Episode ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
         }
@@ -205,7 +264,7 @@ app.post('/api/full-story', async (req, res) => {
   try {
     const { prompt, mode, timeVal, timeUnit, episodeCount, model, ratio } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || req.body.apiKey;
-    if (!apiKey) return res.status(400).json({ error: 'Weka kwanza Gemini API Key!' });
+    if (!apiKey) return res.status(400).json({ error: 'Weka kwanza Gemini API Key (AIza...) kwenye kitufe cha Rep/API juu!' });
 
     const durationRule = mode === 'episode'
       ? `Format: DRAMA SERIES with ${episodeCount} Episodes. As an AI Showrunner, automatically determine the ideal number of scenes per episode to create gripping pacing, emotional depth, and strong cliffhangers.`
@@ -214,7 +273,7 @@ app.post('/api/full-story', async (req, res) => {
     const fullPrompt = `You are a master film and drama screenwriter.
 User Story Idea: "${prompt}"
 ${durationRule}
-Visual Style: ${model || 'Kling 3.0'} (${ratio || '16:9'}).
+Visual Style: ${model || 'Kling 4.0 Cinema'} (${ratio || '16:9'}).
 
 Write a COMPLETE FULL STORY SCRIPT including:
 1. TITLE
@@ -228,8 +287,12 @@ Write a COMPLETE FULL STORY SCRIPT including:
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }] })
     });
-    const data = await response.json();
-    const story = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Failed to generate full story.';
+    const rawText = await response.text();
+    let data = {};
+    try { data = JSON.parse(rawText); } catch (e) { return res.status(500).json({ error: 'Gemini API imerudisha majibu yasiyo sahihi: ' + rawText.slice(0, 120) }); }
+    if (!response.ok) return res.status(response.status).json({ error: data.error?.message || 'Hitilafu ya Gemini API' });
+
+    const story = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Imeshindwa kutengeneza story.';
     res.json({ story, result: story });
   } catch (err) {
     res.status(500).json({ error: err.message });
