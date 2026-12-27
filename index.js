@@ -17,18 +17,20 @@ app.post('/api/analyze-video', async (req, res) => {
       return res.status(400).json({ error: 'No video frames provided.' });
     }
 
-    const promptTxt = `You are an expert AI Film Director. Look at these sequential keyframes from a reference video.
-Extract EVERY character, key prop/object, and environment/location so the user can replace ONLY the characters while keeping the EXACT same camera movements, choreography, timing, and scene structure.
-${userNotes ? `User character replacement instructions: "${userNotes}"` : ''}
+    const promptTxt = `You are an expert AI Film Director & Visual Reverse-Engineering Specialist.
+Look closely at these sequential keyframes from a reference video.
+Extract EVERY character, key prop/object, and environment/location so the user can generate matching reference images from external AI image tools and recreate the exact video.
+${userNotes ? `User custom notes: "${userNotes}"` : ''}
 
 Respond ONLY with a valid JSON object matching this exact schema:
 {
-  "storySummary": "Detailed English motion and camera choreography prompt from the reference video",
+  "storySummary": "Detailed English motion, action, and camera choreography prompt from the reference video",
+  "fullScript": "A comprehensive, well-formatted production script detailing: 1) VIDEO OVERVIEW & VISUAL STYLE, 2) EVERY CHARACTER, PROP & ENVIRONMENT WITH COPY-READY IMAGE GENERATION PROMPTS, and 3) SECOND-BY-SECOND CAMERA & ACTION BREAKDOWN.",
   "characters": [
     {
       "name": "CHARACTER_OR_ELEMENT_NAME",
       "type": "Character | Prop | Location",
-      "visual": "Detailed 8k cinematic film-still prompt of this character or element inside the exact scene environment (no white studio wall)"
+      "visual": "Ultra-detailed standalone English image generation prompt (Midjourney/Flux ready) describing this exact character, clothing, pose, prop, or location inside the scene lighting, 8k photorealistic, 35mm lens"
     }
   ],
   "episodes": [
