@@ -13,6 +13,7 @@ const repHost = ['https://', 'api.', 'replicate.com'].join('');
 const oaiHost = ['https://', 'api.', 'openai.com'].join('');
 const gemHost = ['https://', 'generativelanguage.', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
+const GEM_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash'];
 
 async function callFreeImg(prompt, ar, gemKey, repKey) {
   const p = prompt + ', realistic live-action cinema still inside exact story environment, 35mm lens, no white studio wall';
@@ -92,7 +93,7 @@ async function aiBreakdown(story, count, apiKey) {
     const prompt = `Extract EVERY character, prop, and location (NO LIMITS) and break into ${count} continuous 10s scenes.
 Story: "${story}"
 Return ONLY JSON: {"characters":[{"name":"NAME","type":"Character|Prop|Location","visual":"8k film still inside scene environment, no white studio wall"}],"episodes":[{"character":"NAME","charactersInScene":["NAMES"],"scene":"Detailed English video prompt with camera, clothing, action & sound"}]}`;
-    for (const mdl of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + `/v1beta/models/${mdl}:generateContent?key=` + encodeURIComponent(apiKey), {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -121,7 +122,7 @@ app.post('/api/analyze-video', async (req, res) => {
 Return ONLY JSON: {"storySummary":"Detailed motion & camera choreography summary","fullScript":"Complete production script with copy-ready image prompts and scene breakdown","characters":[{"name":"NAME","type":"Character|Prop|Location","visual":"Standalone 8k photorealistic image generation prompt inside scene lighting, no white wall"}],"episodes":[{"character":"NAME","charactersInScene":["NAMES"],"scene":"Preserve exact camera & action from reference video, replacing only characters"}]}` });
 
     let lastErr = 'Failed to analyze video.';
-    for (const mdl of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    for (const mdl of GEM_MODELS) {
       const r = await fetch(gemHost + `/v1beta/models/${mdl}:generateContent?key=` + encodeURIComponent(apiKey), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
@@ -270,7 +271,7 @@ app.post('/api/full-story', async (req, res) => {
     if (!apiKey) return res.status(400).json({ error: 'Enter Gemini API Key (AIza...) first!' });
     const rule = mode === 'episode' ? `DRAMA SERIES with ${episodeCount} Episodes.` : `TIMED FILM of ${timeVal} ${timeUnit}.`;
     const fullPrompt = `Write a complete dramatic movie script for: "${prompt}" (${rule}, Style: ${model}, Ratio: ${ratio}). Include TITLE, ALL CHARACTERS & PROPS, and FULL SCENE-BY-SCENE BREAKDOWN & DIALOGUE.`;
-    for (const mdl of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    for (const mdl of GEM_MODELS) {
       const r = await fetch(gemHost + `/v1beta/models/${mdl}:generateContent?key=` + encodeURIComponent(apiKey), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }] })
