@@ -17,8 +17,8 @@ const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
-  '- "action" (Video Observation): Short 1-to-2 sentence literal summary of what happens in the video at this exact second.\n' +
-  '- "imagePrompt" (Deep Forensic Image Prompt): LONG, HYPER-DETAILED 4-to-5 sentence visual blueprint used directly by the image generator! NEVER guess or invent poses not seen in the video (if a character stands straight with arms down, say arms down—do NOT invent raised arms!). Explicitly cover:\n' +
+  '- "action" (Video Observation): Short 1-to-2 sentence literal summary of what is actually visible in the video frame(s) at this exact timestamp.\n' +
+  '- "imagePrompt" (Deep Forensic Image Prompt): LONG, HYPER-DETAILED 4-to-5 sentence visual blueprint used directly by the image generator! NEVER guess or invent poses not seen in the video frames (if a character stands straight with arms down, say arms down—do NOT invent raised arms or kicks!). Explicitly cover:\n' +
   '  1) EXACT CAMERA & FOREGROUND: Camera angle/distance, what is in the immediate foreground (left/right/center, size, skin/glove/cuff details).\n' +
   '  2) EXACT MIDGROUND POSE & EXPRESSION: Exact head angle, eye gaze, facial expression, torso posture, and exact position of BOTH left and right arms/hands.\n' +
   '  3) EXACT WARDROBE & ANATOMY: Exact outfit colors, collars, sleeves, belts, armor/mask/horns, muscle definition, and skin textures.\n' +
@@ -198,29 +198,38 @@ async function aiBreakdown(story, count, apiKey) {
 
 app.post('/api/analyze-video', async (req, res) => {
   try {
-    const { videoBase64, videoMime, userNotes, videoDuration, geminiKey } = req.body;
+    const { sampledFrames, videoBase64, videoMime, userNotes, videoDuration, geminiKey } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || geminiKey;
     if (!apiKey) return res.status(400).json({ error: 'Enter Gemini FREE API Key (AIza...) first!' });
-    if (!videoBase64) return res.status(400).json({ error: 'No video data received.' });
+
+    const frames = Array.isArray(sampledFrames) ? sampledFrames.filter(f => f && f.img && f.img.startsWith('data:image')) : [];
+    if (!frames.length && !videoBase64) return res.status(400).json({ error: 'No video frames received.' });
 
     const totalSec = Math.max(1, Math.round(parseFloat(videoDuration) || 10));
     const suggestedSegs = totalSec <= 12 ? 1 : Math.min(8, Math.max(2, Math.round(totalSec / 7)));
-    const b64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
-    const mime = videoMime || 'video/mp4';
 
-    const sysText = 'Watch this video from 0.0s to ' + totalSec + '.0s with forensic precision. NEVER write "..." and NEVER guess unshown poses.\n' +
+    const parts = [];
+    if (frames.length) {
+      frames.forEach((f, idx) => {
+        parts.push({ text: 'ACTUAL VIDEO FRAME #' + (idx + 1) + ' AT TIMESTAMP ' + f.time + 's:' });
+        parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.img.split(',')[1] } });
+      });
+    } else {
+      const b64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
+      parts.push({ inline_data: { mime_type: videoMime || 'video/mp4', data: b64 } });
+    }
+
+    const sysText = 'You are looking at ACTUAL extracted frames from a ' + totalSec + 's video with exact timestamps.\n' +
+      'CRITICAL ANTI-HALLUCINATION RULE: Describe ONLY what is physically visible inside those exact images! Do NOT invent kicks, punches, or poses that are not clearly visible in the attached frame images.\n' +
       FORENSIC_PROMPT_RULES +
-      'Divide the ' + totalSec + 's video into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
-      'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES matches the actual distinct visual events, strikes, reactions, or camera cuts occurring inside those seconds.\n' +
+      'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
+      'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES matches the actual distinct visual events or camera cuts visible across the attached frame images in that segment (using their exact timestamps).\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence summary of exact visual events","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role in video","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching video","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence literal summary of what happens in the video at this second","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Long 4-to-5 sentence forensic image prompt detailing exact camera angle, foreground objects, midground head/arm/hand/torso positions, facial expression, wardrobe folds/cuffs, background rocks/dust/sky, and lighting without inventing anything"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt preserving exact camera work, body mechanics, and impact physics."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of what is actually visible in the frames","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role seen in frames","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching the frames","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Short 1-2 sentence literal description of what is actually visible in the frame(s) at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Long 4-to-5 sentence forensic image prompt describing ONLY what is actually visible in the frame(s) at this timestamp: exact camera angle, foreground objects, exact head/arm/hand/torso positions, facial expression, wardrobe folds/cuffs, background rocks/dust/sky, and lighting"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt matching the exact visible action."}]}';
 
-    const parts = [
-      { inline_data: { mime_type: mime, data: b64 } },
-      { text: sysText }
-    ];
+    parts.push({ text: sysText });
 
-    let lastErr = 'Failed to analyze video.';
+    let lastErr = 'Failed to analyze video frames.';
     for (const mdl of GEM_MODELS) {
       const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
