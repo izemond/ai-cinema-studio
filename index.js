@@ -175,17 +175,25 @@ Return ONLY valid JSON (no markdown) in this exact format:
 
 app.post('/api/analyze-video', async (req, res) => {
   try {
-    const { videoBase64, mimeType, userNotes, episodeCount, geminiKey } = req.body;
+    const { frames, videoBase64, mimeType, userNotes, geminiKey } = req.body;
     const apiKey = process.env.GEMINI_API_KEY || geminiKey;
     if (!apiKey) return res.status(400).json({ error: 'Please enter your Gemini FREE API Key (AIza...) in the top menu first!' });
-    if (!videoBase64) return res.status(400).json({ error: 'No video data provided.' });
 
-    const count = Math.max(1, parseInt(episodeCount) || 1);
-    const cleanBase64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
-    const mType = mimeType || 'video/mp4';
+    const parts = [];
+    if (Array.isArray(frames) && frames.length > 0) {
+      frames.forEach(f => {
+        const b64 = f.includes(',') ? f.split(',')[1] : f;
+        parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
+      });
+    } else if (videoBase64) {
+      const cleanBase64 = videoBase64.includes(',') ? videoBase64.split(',')[1] : videoBase64;
+      parts.push({ inline_data: { mime_type: mimeType || 'video/mp4', data: cleanBase64 } });
+    } else {
+      return res.status(400).json({ error: 'No video frames provided.' });
+    }
 
     const promptTxt = `You are a master AI Film Director & Motion-Preserving Character Swap Specialist.
-Watch this reference video carefully and extract EVERY single character, key prop/object, and exact environment/location needed so the user can replace ONLY the characters while keeping the EXACT same camera movements, choreography, timing, and scene structure.
+Look at these sequential keyframes extracted from the reference video. Extract EVERY single character, key prop/object, and exact environment/location needed so the user can replace ONLY the characters while keeping the EXACT same camera movements, choreography, timing, and scene structure.
 ${userNotes ? `User character replacement instructions: "${userNotes}"` : ''}
 
 Return ONLY valid JSON (no markdown) in this exact structure:
@@ -193,7 +201,7 @@ Return ONLY valid JSON (no markdown) in this exact structure:
   "storySummary": "Exact frame-by-frame motion and camera choreography description from the reference video so only the characters are swapped without changing the action or camera movement.",
   "characters": [
     {
-      "name": "CHARACTER_1_OR_ELEMENT_NAME",
+      "name": "CHARACTER_OR_ELEMENT_NAME",
       "type": "Character | Prop | Location",
       "visual": "Detailed 8k cinematic film-still prompt of this character or element inside the exact scene environment (no white studio wall)"
     }
@@ -206,24 +214,18 @@ Return ONLY valid JSON (no markdown) in this exact structure:
     }
   ]
 }`;
+    parts.push({ text: promptTxt });
 
     const gemUrl = gemHost + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
     const response = await fetch(gemUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { inline_data: { mime_type: mType, data: cleanBase64 } },
-            { text: promptTxt }
-          ]
-        }]
-      })
+      body: JSON.stringify({ contents: [{ parts }] })
     });
 
     const rawText = await response.text();
     let data = {};
-    try { data = JSON.parse(rawText); } catch (e) { return res.status(500).json({ error: 'Invalid response from Gemini Video Analyzer.' }); }
+    try { data = JSON.parse(rawText); } catch (e) { return res.status(500).json({ error: 'Invalid response from Gemini Analyzer.' }); }
     if (!response.ok) return res.status(response.status).json({ error: data.error?.message || 'Failed to analyze reference video.' });
 
     let txt = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
