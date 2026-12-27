@@ -5,45 +5,62 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.static(__dirname));
 
 const jobs = {};
-const repHost = ['https://', 'replicate.com'].join('');
-const oaiHost = ['https://', 'openai.com'].join('');
-const gemHost = ['https://', 'googleapis.com'].join('');
-const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
+const repHost = 'https://replicate.com';
+const oaiHost = 'https://openai.com';
+const gemHost = 'https://googleapis.com';
+const polHost = 'https://pollinations.ai';
 
 async function callGeminiOrFreeImage(prompt, aspectRatio, geminiKey, repKey) {
   const fullPrompt = prompt + ', ultra-realistic 8k cinema still, 35mm film lens';
+
+  // 1. Jaribu Gemini Imagen 3 / Flash Image kama key ipo
   if (geminiKey) {
     try {
-      const r1 = await fetch(gemHost + '/v1beta/models/gemini-2.5-flash-image:generateContent?key=' + encodeURIComponent(geminiKey), {
+      const r1 = await fetch(gemHost + '/v1beta/models/imagen-3.0-generate-002:predict?key=' + encodeURIComponent(geminiKey), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }], generationConfig: { responseModalities: ['IMAGE'] } })
+        body: JSON.stringify({
+          instances: [{ prompt: fullPrompt }],
+          parameters: { sampleCount: 1, aspectRatio: aspectRatio || '1:1' }
+        })
       });
       if (r1.ok) {
         const d1 = await r1.json();
-        const parts = (((d1.candidates || [])[0] || {}).content || {}).parts || [];
-        const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
-        if (imgPart) return 'data:' + (imgPart.inlineData.mimeType || 'image/png') + ';base64,' + imgPart.inlineData.data;
+        const b64 = d1.predictions?.[0]?.bytesBase64Encoded;
+        if (b64) return 'data:image/png;base64,' + b64;
       }
     } catch (e) {}
   }
+
+  // 2. Jaribu Pollinations AI (Bure kabisa bila API Key)
   try {
     const w = aspectRatio === '16:9' ? 1024 : (aspectRatio === '1:1' ? 1024 : 768);
     const h = aspectRatio === '16:9' ? 576 : (aspectRatio === '1:1' ? 1024 : 1024);
-    const r2 = await fetch(polHost + encodeURIComponent(fullPrompt) + '?width=' + w + '&height=' + h + '&nologo=true&seed=' + Date.now());
+    const r2 = await fetch(polHost + encodeURIComponent(fullPrompt) + '?width=' + w + '&height=' + h + '&nologo=true&model=flux&seed=' + Math.floor(Math.random() * 999999));
     const cType = r2.headers.get('content-type') || '';
     if (r2.ok && cType.includes('image')) {
       const buf = Buffer.from(await r2.arrayBuffer());
-      if (buf.length > 5000) return 'data:' + cType + ';base64,' + buf.toString('base64');
+      if (buf.length > 2000) return 'data:' + cType + ';base64,' + buf.toString('base64');
     }
   } catch (e) {}
+
+  // 3. Tumia Replicate (Flux Schnell / Flux Dev) kama backup
   if (repKey) {
-    const url = await callReplicate('black-forest-labs/flux-schnell', { prompt: fullPrompt, aspect_ratio: aspectRatio || '9:16', output_format: 'jpg' }, repKey, null);
-    const r3 = await fetch(url);
-    const buf = Buffer.from(await r3.arrayBuffer());
-    return 'data:image/jpeg;base64,' + buf.toString('base64');
+    try {
+      const url = await callReplicate('black-forest-labs/flux-schnell', {
+        prompt: fullPrompt,
+        aspect_ratio: aspectRatio || '1:1',
+        output_format: 'jpg'
+      }, repKey, null);
+      const r3 = await fetch(url);
+      const buf = Buffer.from(await r3.arrayBuffer());
+      return 'data:image/jpeg;base64,' + buf.toString('base64');
+    } catch (e) {
+      throw new Error('Imeshindwa kutengeneza picha: ' + e.message);
+    }
   }
-  throw new Error('Weka Replicate Key (r8_...) au ChatGPT Key (sk-...)!');
+
+  throw new Error('Seva ya picha za bure iko busy. Pakia picha yako mwenyewe (+ Upload) au weka Replicate Key!');
 }
 
 async function callOpenAIImage(prompt, aspectRatio, openaiKey, modelName) {
@@ -72,7 +89,11 @@ async function callReplicate(model, input, apiKey, job) {
   });
   const raw = await res.text();
   let pred = {};
-  try { pred = JSON.parse(raw); } catch (e) { throw new Error('Model (' + model + ') haikupatikana kwenye Replicate (HTTP ' + res.status + '). Chagua modeli nyingine!'); }
+  try {
+    pred = JSON.parse(raw);
+  } catch (e) {
+    throw new Error('Model (' + model + ') haikupatikana kwenye Replicate (HTTP ' + res.status + ').');
+  }
   if (!res.ok) throw new Error('Replicate (' + res.status + '): ' + (pred.detail || pred.title || JSON.stringify(pred)));
   while (pred.status !== 'succeeded' && pred.status !== 'failed' && pred.status !== 'canceled') {
     if (job && job.cancelled) throw new Error('Stopped by user.');
@@ -90,7 +111,7 @@ function localAnalyzeStory(story, episodeCount) {
   const matches = story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || [];
   const freq = {};
   matches.forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
-  const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 3).map(name => ({
+  const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 4).map(name => ({
     name, visual: 'Cinematic portrait of ' + name + ', 8k film still: ' + story.slice(0, 130)
   }));
   if (!characters.length) characters.push({ name: 'Main Hero', visual: 'Cinematic hero portrait: ' + story.slice(0, 140) });
@@ -105,6 +126,7 @@ function localAnalyzeStory(story, episodeCount) {
 }
 
 app.post('/api/analyze-story', (req, res) => res.json(localAnalyzeStory(req.body.story || '', req.body.episodeCount || 3)));
+
 app.post('/api/generate-image', async (req, res) => {
   try {
     const { provider, prompt, aspectRatio, openaiKey, geminiKey, apiKey, model } = req.body;
