@@ -83,7 +83,7 @@
 
     <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <span style="font-size:0.78rem;font-weight:800;color:#f472b6;">🎬 Reference Video (Motion Lock + Custom Cast)</span>
+        <span style="font-size:0.78rem;font-weight:800;color:#f472b6;">🎬 Reference Video (Direct Vision + Motion Lock)</span>
         <span id="btnClearRefVid" style="font-size:0.72rem;color:#fca5a5;font-weight:700;cursor:pointer;display:none;">Remove</span>
       </div>
       <label class="btn-s" style="display:block;text-align:center;background:#4a044e;border-color:#ec4899;color:#fbcfe8;">
@@ -92,7 +92,7 @@
       </label>
       <div id="segPlayBadge" style="display:none;background:#312e81;color:#7dd3fc;font-size:0.72rem;font-weight:800;padding:5px 8px;border-radius:7px;margin-top:6px;text-align:center;"></div>
       <video id="refVidPreview" controls playsinline style="display:none;max-height:175px;border-radius:8px;"></video>
-      <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Deep Analyze Video, All Props & Micro-Shots — FREE</button>
+      <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Deep Analyze Full Video & Micro-Shots — FREE</button>
     </div>
 
     <div id="analyzeProgBox" class="fetch-box">
@@ -124,7 +124,7 @@
           <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Detect New Cast & Env</button>
         </div>
         <div id="sheetGrid" class="grid2"></div>
-        <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Step-by-Step Micro-Shots (Every Action Has Its Own Box):</div>
+        <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Frame-by-Frame Action Storyboard:</div>
         <button id="btnGenStoryboard" class="btn-s" style="background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin-top:0;">🎞️ Gen All Micro-Shot Images (Matched to Your Assets)</button>
         <div id="microGrid" class="grid2"></div>
       </div>
@@ -236,8 +236,8 @@ el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Full Story Sc
 el('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText(el('storyOut').innerText);el('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnStoryCopy').innerText='📋 Copy Script';},1400);};
 
 function setAnalyzeBar(txt,pct){el('analyzeProgBox').style.display='block';el('analyzeProgTxt').innerText=txt;el('analyzeProgPct').innerText=pct+'%';el('analyzeProgBar').style.width=pct+'%';}
-function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'Extracting frame-by-frame action progression...':txt,c);}},400);}
-function endAnalyzeBar(ok){clearInterval(analyzeTimer);if(ok){setAnalyzeBar('✓ Deep Analysis Complete!',100);setTimeout(()=>{el('analyzeProgBox').style.display='none';},900);}else{el('analyzeProgBox').style.display='none';}}
+function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'AI watching full video & logging exact timestamps...':txt,c);}},400);}
+function endAnalyzeBar(ok,msg){clearInterval(analyzeTimer);if(ok){setAnalyzeBar(msg||'✓ Complete!',100);setTimeout(()=>{el('analyzeProgBox').style.display='none';},1200);}else{el('analyzeProgBox').style.display='none';}}
 
 function updateBal(){const b=parseFloat(localStorage.getItem('rep_wallet_usd')||'0');el('bal').innerText='$'+b.toFixed(2);el('balFull').innerText='$'+b.toFixed(2)+' (TZS '+Math.round(b*2650).toLocaleString()+')';}
 updateBal();
@@ -247,27 +247,10 @@ function compressImg(f,cb){const r=new FileReader();r.onload=ev=>{const im=new I
 el('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;compressImg(f,u=>{refImg=u;el('refThumb').src=u;el('refWrap').style.display='block';el('refLbl').innerText='Img Ready';});};
 el('btnClearRef').onclick=()=>{refImg=null;el('refFile').value='';el('refWrap').style.display='none';el('refLbl').innerText='+ Ref Img';};
 
-async function extractKeyframes(v){
-  if(!v.duration||isNaN(v.duration))await new Promise(r=>{v.onloadedmetadata=r;setTimeout(r,1500);});
-  refVidDur=Math.max(5,v.duration||10);calc();
-  const d=refVidDur,c=document.createElement('canvas'),s=Math.min(1,640/(v.videoWidth||640));
-  c.width=Math.round((v.videoWidth||640)*s);c.height=Math.round((v.videoHeight||360)*s);
-  const ctx=c.getContext('2d'),steps=12,out=[],stamps=[];
-  for(let i=0;i<steps;i++){
-    const sec=Math.min(Math.max(0.1,d-0.2),Math.round((i/(steps-1))*d*10)/10);
-    stamps.push(sec.toFixed(1)+'s');
-    setAnalyzeBar('Step 1/3: Scanning frame '+(i+1)+'/'+steps+' ('+sec.toFixed(1)+'s)...',8+i*3);
-    v.currentTime=sec;
-    await new Promise(r=>{const fn=()=>{v.removeEventListener('seeked',fn);r();};v.addEventListener('seeked',fn);setTimeout(fn,500);});
-    ctx.drawImage(v,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.75));
-  }
-  v.currentTime=0;return{frames:out,frameTimestamps:stamps};
-}
-
 el('refVidFile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   if(f.size>35*1024*1024)return err('Max video size is 35MB.');
-  refVidFileObj=f;const v=el('refVidPreview');
+  refVidFileObj=f;refVidData=null;const v=el('refVidPreview');
   v.src=URL.createObjectURL(f);v.style.display='block';
   v.onloadedmetadata=()=>{refVidDur=Math.max(5,v.duration||10);calc();};
   el('btnClearRefVid').style.display='inline';el('btnAnalyzeRefVid').style.display='block';el('refVidLbl').innerText='Change Reference Video';
@@ -329,11 +312,12 @@ el('btnAnalyzeRefVid').onclick=async()=>{
   const gk=localStorage.getItem('gem_api_key')||'';if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
   el('btnAnalyzeRefVid').disabled=true;
   try{
-    const {frames,frameTimestamps}=await extractKeyframes(el('refVidPreview'));
-    startAnalyzeBar('Step 2/3: AI building frame-by-frame action storyboard...',48);
-    const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({frames,frameTimestamps,videoDuration:refVidDur,userNotes:el('prompt').value.trim(),geminiKey:gk})});
+    setAnalyzeBar('Step 1/3: Preparing full video stream...',18);
+    if(!refVidData){refVidData=await new Promise(r=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.readAsDataURL(refVidFileObj);});}
+    startAnalyzeBar('Step 2/3: AI watching full video frame-by-frame...',42);
+    const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoBase64:refVidData,videoMime:refVidFileObj.type||'video/mp4',videoDuration:refVidDur,userNotes:el('prompt').value.trim(),geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to analyze video.');
-    endAnalyzeBar(true);
+    endAnalyzeBar(true,'✓ Full Video Analyzed!');
     fullVidSummary=d.storySummary||'';
     fullVidMasterScript=d.fullScript||'';
     if(fullVidSummary)el('prompt').value=fullVidSummary;
@@ -354,13 +338,12 @@ el('btnRechar').onclick=async()=>{
   try{
     const res=await fetch('/api/recharacterize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,episodes:eps,storySummary:fullVidSummary,fullScript:fullVidMasterScript,geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to update new cast.');
-    endAnalyzeBar(true);
+    endAnalyzeBar(true,'✅ New Cast & Env Applied!');
     if(d.storySummary)fullVidSummary=d.storySummary;
     if(d.fullScript)fullVidMasterScript=d.fullScript;
     if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name||sheet[i].name;sheet[i].visual=nc.visual||sheet[i].visual;}});
     if(Array.isArray(d.episodes))eps=d.episodes;
     window.selectSeg(selectedSeg);
-    alert('✅ New characters & environments detected! Script and Storyboard updated with original video movements locked.');
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnRechar').disabled=false;}
 };
 
@@ -467,7 +450,7 @@ window.genMicroImg=async(epIdx,mIdx)=>{
   names.forEach(nm=>{const f=sheet.find(c=>c.img&&(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);});
   if(!matchedImgs.length){const anyImg=sheet.find(c=>c.img);if(anyImg)matchedImgs.push(anyImg.img);}
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:'3D greyscale animatic storyboard keyframe showing continuous active motion using the exact characters, props, and environment from the reference images: '+(m.prompt||m.action),aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:'3D greyscale animatic storyboard keyframe showing the exact scene using the characters, props, and environment from the reference images: '+(m.prompt||m.action),aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);m.img=d.url;renderSheet();
   }catch(e){if(b){b.innerText='3D Storyboard';b.disabled=false;}err(e.message);}
 };
@@ -497,7 +480,7 @@ el('btnSheet').onclick=async()=>{
   try{
     const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:getTargetClips(),geminiKey:localStorage.getItem('gem_api_key')||''})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed to analyze story.');
-    endAnalyzeBar(true);sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();
+    endAnalyzeBar(true,'✓ Story Analyzed!');sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnSheet').disabled=false;}
 };
 
