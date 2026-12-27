@@ -26,20 +26,11 @@ function getImgDims(ar, res) {
   return r[ar] || r['16:9'];
 }
 
-async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, isStoryboard) {
+async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfiles) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
-  const styleTag = isStoryboard
-    ? ', 3D clay greyscale cinema animatic storyboard pre-vis frame, monochrome shaded 3D render, dynamic action pose, dramatic camera perspective, movie production storyboard panel'
-    : ', realistic live-action cinema still inside exact story environment, 35mm lens, no white wall';
-  const p = prompt + styleTag + qTag;
+  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' [Cast & Set Details: ' + castProfiles.join(' | ') + ']') : '';
+  const p = prompt + castTxt + ', full-color live-action cinema still, dynamic mid-action pose, 35mm lens, dramatic lighting, no white wall' + qTag;
 
-  if (!isStoryboard && repKey && Array.isArray(refImgs) && refImgs.length > 0) {
-    try {
-      return await callReplicate('black-forest-labs/flux-dev', {
-        prompt: p, image: refImgs[0], prompt_strength: 0.72, aspect_ratio: ar || '16:9', output_format: 'jpg'
-      }, repKey, null);
-    } catch (e) {}
-  }
   if (gemKey) {
     try {
       const r = await fetch(gemHost + '/v1beta/models/imagen-3.0-generate-002:predict?key=' + encodeURIComponent(gemKey), {
@@ -235,7 +226,7 @@ app.post('/api/recharacterize', async (req, res) => {
     const sysText = 'You are a strict Continuity Rewriter.\n' +
       'The user uploaded NEW replacement images for specific characters/locations. Look closely at each replacement image.\n' +
       '1) Give each replaced slot a fitting NEW name/title and exact visual description matching the uploaded image.\n' +
-      '2) CRITICAL: Rewrite EVERY SINGLE field—including "storySummary", "scene", "deepScript", and EVERY microShot "action" and "prompt"—so that ALL old character names and old environment words from the original video (like "pink monster" or old scenery if replaced) are 100% REPLACED with the new characters and new environments!\n' +
+      '2) CRITICAL: Rewrite EVERY SINGLE field—including "storySummary", "scene", "deepScript", and EVERY microShot "action" and "prompt"—so that ALL old character names and old environment words from the original video are 100% REPLACED with the new characters and new environments!\n' +
       '3) Keep 100% of the ORIGINAL camera angles, physical actions, choreography, and timestamps intact!\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, visual: c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
       'Return ONLY compact valid JSON: {"storySummary":"Updated summary with new cast/env","characters":[{"name":"New or kept name","visual":"Updated visual matching uploaded image"}],"episodes":[{"idx":0,"scene":"Updated scene with new cast/env","deepScript":"Updated step-by-step script with new cast/env","storyboardPrompt":"Updated prompt","microShots":[{"time":"0-1.5s","action":"Updated action using ONLY new character/env names","prompt":"Updated camera prompt using ONLY new character/env descriptions"}]}]}';
@@ -311,9 +302,8 @@ app.post('/api/analyze-story', async (req, res) => {
 
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { provider, prompt, aspectRatio, resolution, openaiKey, geminiKey, apiKey, model, refImgs } = req.body;
-    const isSb = String(prompt || '').toLowerCase().includes('storyboard');
-    const url = provider === 'gemini' ? await callFreeImg(prompt, aspectRatio, resolution, geminiKey, apiKey, refImgs, isSb) : await callOpenAIImg(prompt, aspectRatio, openaiKey, model);
+    const { provider, prompt, aspectRatio, resolution, openaiKey, geminiKey, apiKey, model, refImgs, castProfiles } = req.body;
+    const url = provider === 'gemini' ? await callFreeImg(prompt, aspectRatio, resolution, geminiKey, apiKey, refImgs, castProfiles) : await callOpenAIImg(prompt, aspectRatio, openaiKey, model);
     res.json({ url });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -336,7 +326,7 @@ app.post('/api/start-job', async (req, res) => {
         for (let k = 0; k < sheet.length; k++) {
           if (!sheet[k].img) {
             job.stepText = 'Generating Asset ' + (k + 1) + '/' + sheet.length + ': ' + sheet[k].name + '...';
-            try { sheet[k].img = await callFreeImg(sheet[k].visual, aspectRatio, resolution, gemK, apiKey, null, false); } catch (e) {}
+            try { sheet[k].img = await callFreeImg(sheet[k].visual, aspectRatio, resolution, gemK, apiKey, null, null); } catch (e) {}
           }
         }
       }
@@ -345,7 +335,7 @@ app.post('/api/start-job', async (req, res) => {
 
       const buildIn = (txt, imgs, refVid, startFrame, segDur, beatGuide) => {
         const beats = beatGuide ? (' Follow exact frame-by-frame action escalation: ' + beatGuide + '.') : '';
-        const p = txt + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', full-color live-action cinema, NOT greyscale';
+        const p = txt + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', full-color live-action cinema';
         const d = Math.min(15, Math.max(4, parseInt(segDur) || parseInt(duration) || 10));
         const primaryFrame = startFrame || imgs[0] || null;
         if (refVid) {
