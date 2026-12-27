@@ -219,7 +219,7 @@ app.post('/api/recharacterize', async (req, res) => {
 
     const parts = [];
     uploaded.forEach((c, idx) => {
-      parts.push({ text: 'Replacement Image #' + (idx + 1) + ' for slot "' + c.name + '" (' + (c.type || 'Asset') + '):' });
+      parts.push({ text: 'Replacement Image #' + (idx + 1) + ' replacing old slot "' + c.name + '" (' + (c.type || 'Asset') + '):' });
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: c.img.split(',')[1] } });
     });
 
@@ -227,14 +227,18 @@ app.post('/api/recharacterize', async (req, res) => {
       idx: i,
       timeRange: e.timeRange,
       scene: e.scene,
+      deepScript: e.deepScript || '',
       storyboardPrompt: e.storyboardPrompt,
       microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action, prompt: m.prompt }))
     }));
 
-    const sysText = 'You are a fast Continuity Rewriter.\n' +
-      'Look at the uploaded replacement image(s). Update the character/environment descriptions so they match the NEW uploaded image(s), while keeping 100% of the ORIGINAL camera angles, active poses, choreography, and timing!\n' +
-      'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ name: c.name, visual: c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY compact valid JSON: {"storySummary":"Updated summary","characters":[{"name":"Updated or original name","visual":"Updated visual matching uploaded image"}],"episodes":[{"idx":0,"scene":"Updated scene keeping original motion","storyboardPrompt":"Updated prompt","microShots":[{"time":"0-1.5s","action":"Updated action","prompt":"Updated active camera prompt"}]}]}';
+    const sysText = 'You are a strict Continuity Rewriter.\n' +
+      'The user uploaded NEW replacement images for specific characters/locations. Look closely at each replacement image.\n' +
+      '1) Give each replaced slot a fitting NEW name/title and exact visual description matching the uploaded image.\n' +
+      '2) CRITICAL: Rewrite EVERY SINGLE field—including "storySummary", "scene", "deepScript", and EVERY microShot "action" and "prompt"—so that ALL old character names and old environment words from the original video (like "pink monster" or old scenery if replaced) are 100% REPLACED with the new characters and new environments!\n' +
+      '3) Keep 100% of the ORIGINAL camera angles, physical actions, choreography, and timestamps intact!\n' +
+      'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, visual: c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
+      'Return ONLY compact valid JSON: {"storySummary":"Updated summary with new cast/env","characters":[{"name":"New or kept name","visual":"Updated visual matching uploaded image"}],"episodes":[{"idx":0,"scene":"Updated scene with new cast/env","deepScript":"Updated step-by-step script with new cast/env","storyboardPrompt":"Updated prompt","microShots":[{"time":"0-1.5s","action":"Updated action using ONLY new character/env names","prompt":"Updated camera prompt using ONLY new character/env descriptions"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
@@ -254,16 +258,23 @@ app.post('/api/recharacterize', async (req, res) => {
         if (m) {
           try {
             const p = JSON.parse(m[0]);
+            const nameMap = {};
+            (sheet || []).forEach((oldC, i) => {
+              const newC = (p.characters || [])[i];
+              if (newC && newC.name) nameMap[oldC.name] = newC.name;
+            });
+            const mapNames = arr => (arr || []).map(n => nameMap[n] || n);
             const mergedEps = (episodes || []).map((orig, i) => {
               const upd = (p.episodes || []).find(x => x.idx === i) || (p.episodes || [])[i] || {};
               const mergedMicro = (orig.microShots || []).map((om, k) => {
                 const um = (upd.microShots || [])[k] || {};
-                return { ...om, action: um.action || om.action, prompt: um.prompt || om.prompt };
+                return { ...om, action: um.action || om.action, prompt: um.prompt || om.prompt, elements: mapNames(om.elements) };
               });
-              return { ...orig, scene: upd.scene || orig.scene, storyboardPrompt: upd.storyboardPrompt || orig.storyboardPrompt, microShots: mergedMicro };
+              return { ...orig, charactersInScene: mapNames(orig.charactersInScene), scene: upd.scene || orig.scene, deepScript: upd.deepScript || upd.scene || orig.deepScript, storyboardPrompt: upd.storyboardPrompt || orig.storyboardPrompt, microShots: mergedMicro };
             });
+            const rebuiltFull = (p.storySummary || storySummary) + '\n\n' + mergedEps.map(e => '=== ' + e.timeRange + ' ===\n' + e.deepScript).join('\n\n');
             clearTimeout(timer);
-            return res.json({ storySummary: p.storySummary || storySummary, fullScript: (p.storySummary || '') + '\n\n' + (fullScript || ''), characters: p.characters || sheet, episodes: mergedEps });
+            return res.json({ storySummary: p.storySummary || storySummary, fullScript: rebuiltFull, characters: p.characters || sheet, episodes: mergedEps });
           } catch (e) { lastErr = e.message; }
         }
       }
