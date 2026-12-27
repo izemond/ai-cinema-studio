@@ -91,7 +91,8 @@
         <span id="refVidLbl">+ Upload Reference Video (Max 35MB)</span>
         <input type="file" id="refVidFile" accept="video/*" style="display:none;">
       </label>
-      <video id="refVidPreview" controls playsinline style="display:none;max-height:160px;border-radius:8px;"></video>
+      <div id="segPlayBadge" style="display:none;background:#312e81;color:#7dd3fc;font-size:0.72rem;font-weight:800;padding:5px 8px;border-radius:7px;margin-top:6px;text-align:center;"></div>
+      <video id="refVidPreview" controls playsinline style="display:none;max-height:175px;border-radius:8px;"></video>
       <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Deep Analyze Video, All Props & Timeline — FREE</button>
     </div>
 
@@ -107,8 +108,12 @@
       <button id="btnSheet" class="btn-s">Read Story & Open Unlimited Sheet — FREE</button>
       <div id="sheetBody" style="display:none;">
         <div id="segWrap" style="display:none;">
-          <div style="font-size:0.74rem;color:#f472b6;font-weight:800;">⏱️ Select Time Segment (Filters Script, Assets & Video):</div>
+          <div style="font-size:0.74rem;color:#f472b6;font-weight:800;">⏱️ Tap Time Range (Plays Segment + Updates Budget, Script & Assets):</div>
           <div id="segBar" class="seg-bar"></div>
+          <div id="segBudgetBox" style="display:flex;justify-content:space-between;align-items:center;background:#090d16;border:1px solid #10b981;border-radius:9px;padding:7px 10px;margin-bottom:8px;font-size:0.78rem;">
+            <span id="segBudgetLbl" style="color:#cbd5e1;font-weight:700;">💰 Selected Range Budget:</span>
+            <b id="segBudgetVal" style="color:#fbbf24;">$0.00 (TZS 0)</b>
+          </div>
         </div>
         <div id="vidScriptBar" style="display:none;gap:6px;margin-bottom:6px;">
           <button type="button" id="btnViewFullVidScript" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;padding:8px;">⛶ Deep Script (Full Screen)</button>
@@ -142,7 +147,7 @@
     <div id="vidChips" class="chips">
       <div class="chip"><select id="model"><option value="kwaivgi/kling-v4.0" data-r="0.15">Kling 4.0 Cinema (0.15/s)</option><option value="bytedance/seedance-2.0" data-r="0.16">Seedance 2.0 Audio (0.16/s)</option><option value="kwaivgi/kling-v3-video" data-r="0.17">Kling 3.0 Audio (0.17/s)</option><option value="minimax/video-01" data-r="0.08">MiniMax 01 (0.08/s)</option></select></div>
       <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
-      <div class="chip" style="border-color:#06b6d4;"><select id="vidRes"><option value="480p">480p Fast</option><option value="720p" selected>720p HD</option><option value="1080p">1080p Full HD</option><option value="4K">4K Ultra HD</option></select></div>
+      <div class="chip" style="border-color:#06b6d4;"><select id="vidRes"><option value="480p" data-m="0.6">480p Fast (0.6x)</option><option value="720p" data-m="1.0" selected>720p HD (1.0x)</option><option value="1080p" data-m="1.5">1080p Full HD (1.5x)</option><option value="4K" data-m="2.2">4K Ultra HD (2.2x)</option></select></div>
       <div class="chip" id="durChip" style="display:none;"><select id="dur"><option value="6">6s / Ep</option><option value="10" selected>10s / Ep</option></select></div>
       <label class="chip" id="refImgChip" style="border-color:#8b5cf6;color:#ddd6fe;cursor:pointer;"><span id="refLbl">+ Ref Img</span><input type="file" id="refFile" accept="image/*" style="display:none;"></label>
       <div class="chip" id="autoImg" style="border-color:#38bdf8;color:#7dd3fc;">Free Auto-Img: OFF</div>
@@ -150,9 +155,9 @@
     </div>
 
     <div id="imgChips" class="chips" style="display:none;">
-      <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini / Flux — FREE (0.00)</option><option value="openai">ChatGPT GPT-Image-1 (0.04)</option></select></div>
+      <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini / Flux — FREE (0.00)</option><option value="openai">ChatGPT GPT-Image-1 (0.04+)</option></select></div>
       <div class="chip"><select id="imgAr"><option value="16:9">16:9 Landscape</option><option value="9:16">9:16 Portrait</option><option value="1:1">1:1 Square</option></select></div>
-      <div class="chip" style="border-color:#06b6d4;"><select id="imgRes"><option value="480p">480p Standard</option><option value="720p">720p HD</option><option value="1080p" selected>1080p Full HD</option><option value="4K">4K Ultra HD</option></select></div>
+      <div class="chip" style="border-color:#06b6d4;"><select id="imgRes"><option value="480p" data-m="0.7">480p Standard</option><option value="720p" data-m="1.0">720p HD</option><option value="1080p" data-m="1.0" selected>1080p Full HD</option><option value="4K" data-m="2.0">4K Ultra HD (2x)</option></select></div>
     </div>
 
     <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;"></div>
@@ -180,8 +185,28 @@
 <div id="hist" style="display:none;"></div>
 
 <script>
-let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidData=null,refVidFileObj=null,refVidDur=10,sheet=[],eps=[],selectedSeg='all',pollT=null,activeJobId=null,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='';
+let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidData=null,refVidFileObj=null,refVidDur=10,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='';
 const el=id=>document.getElementById(id),err=m=>{el('errBox').innerText=m;el('errBox').style.display='block';};
+
+function parseRange(ep,idx){
+  if(ep&&ep.timeRange){
+    const m=String(ep.timeRange).match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
+    if(m)return{start:parseFloat(m[1]),end:parseFloat(m[2])};
+  }
+  const s=idx*10,d=parseFloat(ep?.durationSec)||10;
+  return{start:s,end:Math.min(refVidDur||s+d,s+d)};
+}
+
+el('refVidPreview').ontimeupdate=()=>{
+  if(!activeRange)return;
+  const v=el('refVidPreview');
+  if(v.currentTime>=activeRange.end-0.08){v.currentTime=activeRange.start;if(!v.paused)v.play().catch(()=>{});}
+};
+el('refVidPreview').onplay=()=>{
+  if(!activeRange)return;
+  const v=el('refVidPreview');
+  if(v.currentTime<activeRange.start-0.2||v.currentTime>=activeRange.end-0.1)v.currentTime=activeRange.start;
+};
 
 function getActiveEps(){
   if(selectedSeg==='all'||!eps.length)return eps;
@@ -216,7 +241,7 @@ el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Full Story Sc
 el('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText(el('storyOut').innerText);el('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnStoryCopy').innerText='📋 Copy Script';},1400);};
 
 function setAnalyzeBar(txt,pct){el('analyzeProgBox').style.display='block';el('analyzeProgTxt').innerText=txt;el('analyzeProgPct').innerText=pct+'%';el('analyzeProgBar').style.width=pct+'%';}
-function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'Building deep timeline, exact timestamps & storyboard...':txt,c);}},400);}
+function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*6)+3;if(c>92)c=92;setAnalyzeBar(c>50?'Building deep timeline, exact timestamps & budget...':txt,c);}},400);}
 function endAnalyzeBar(ok){clearInterval(analyzeTimer);if(ok){setAnalyzeBar('✓ Deep Analysis Complete!',100);setTimeout(()=>{el('analyzeProgBox').style.display='none';},900);}else{el('analyzeProgBox').style.display='none';}}
 
 function updateBal(){const b=parseFloat(localStorage.getItem('rep_wallet_usd')||'0');el('bal').innerText='$'+b.toFixed(2);el('balFull').innerText='$'+b.toFixed(2)+' (TZS '+Math.round(b*2650).toLocaleString()+')';}
@@ -251,22 +276,30 @@ el('refVidFile').onchange=e=>{
   v.src=URL.createObjectURL(f);v.style.display='block';
   v.onloadedmetadata=()=>{refVidDur=Math.max(5,v.duration||10);calc();};
   el('btnClearRefVid').style.display='inline';el('btnAnalyzeRefVid').style.display='block';el('refVidLbl').innerText='Change Reference Video';
-  sheet=[];eps=[];selectedSeg='all';fullVidSummary='';fullVidMasterScript='';
-  el('sheetBody').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('storyboardBox').style.display='none';
+  sheet=[];eps=[];selectedSeg='all';activeRange=null;fullVidSummary='';fullVidMasterScript='';
+  el('segPlayBadge').style.display='none';el('sheetBody').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('storyboardBox').style.display='none';
 };
-el('btnClearRefVid').onclick=()=>{refVidData=null;refVidFileObj=null;fullVidSummary='';fullVidMasterScript='';el('refVidFile').value='';el('refVidPreview').src='';el('refVidPreview').style.display='none';el('btnClearRefVid').style.display='none';el('btnAnalyzeRefVid').style.display='none';el('analyzeProgBox').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('storyboardBox').style.display='none';el('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';};
+el('btnClearRefVid').onclick=()=>{refVidData=null;refVidFileObj=null;activeRange=null;fullVidSummary='';fullVidMasterScript='';el('refVidFile').value='';el('refVidPreview').src='';el('refVidPreview').style.display='none';el('segPlayBadge').style.display='none';el('btnClearRefVid').style.display='none';el('btnAnalyzeRefVid').style.display='none';el('analyzeProgBox').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('storyboardBox').style.display='none';el('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';};
 
 window.selectSeg=val=>{
   selectedSeg=val;
   renderSegButtons();
   renderSheet();
   calc();
+  const v=el('refVidPreview');
   if(val==='all'){
+    activeRange=null;
+    el('segPlayBadge').style.display='none';
+    if(v&&v.src){v.currentTime=0;v.play().catch(()=>{});}
     if(fullVidSummary)el('prompt').value=fullVidSummary;
     el('btnGen').innerText='Generate Full Cloned Video ('+eps.length+' Shots)';
   }else{
-    const ep=eps[parseInt(val)];
+    const idx=parseInt(val),ep=eps[idx];
     if(ep){
+      activeRange=parseRange(ep,idx);
+      el('segPlayBadge').style.display='block';
+      el('segPlayBadge').innerText='▶️ Previewing Segment: '+(ep.timeRange||(activeRange.start+'-'+activeRange.end+'s'))+' (Auto-Looping Scene)';
+      if(v&&v.src){v.currentTime=activeRange.start;v.play().catch(()=>{});}
       el('prompt').value=ep.scene;
       el('btnGen').innerText='Generate Only '+(ep.timeRange||'Selected Shot')+' Clip';
     }
@@ -309,7 +342,7 @@ el('btnAnalyzeRefVid').onclick=async()=>{
     fullVidSummary=d.storySummary||'';
     fullVidMasterScript=d.fullScript||'';
     if(fullVidSummary)el('prompt').value=fullVidSummary;
-    sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';
+    sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;
     el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
     renderSegButtons();renderSheet();calc();
     el('btnAnalyzeRefVid').innerText='▲ Hide Sheet & Timeline ('+sheet.length+')';
@@ -357,16 +390,25 @@ function getTargetClips(){
 function calc(){
   if(mode==='image'){
     const g=el('imgProvider').value==='gemini',res=el('imgRes').value;
-    el('costTxt').innerText=g?('Free Image Mode ['+res+']: $0.00'):('ChatGPT Image ['+res+']: $0.04');
+    const imMult=parseFloat(el('imgRes').selectedOptions[0]?.dataset.m||'1');
+    const imCost=g?0:(0.04*imMult);
+    el('costTxt').innerText=g?('Free Image Mode ['+res+']: $0.00'):('ChatGPT Image ['+res+']: $'+imCost.toFixed(2)+' (~TZS '+Math.round(imCost*2650).toLocaleString()+')');
     el('btnGen').innerText=g?('Generate Free Image ('+res+')'):('Generate Image ('+res+')');
-    return 0;
+    return imCost;
   }
-  const r=parseFloat(el('model').selectedOptions[0].dataset.r),d=mode==='auto'?(parseInt(el('dur').value)||10):10,s=r*d,c=getTargetClips(),res=el('vidRes').value;
+  const baseR=parseFloat(el('model').selectedOptions[0].dataset.r);
+  const resMult=parseFloat(el('vidRes').selectedOptions[0]?.dataset.m||'1');
+  const r=baseR*resMult;
+  const d=mode==='auto'?(parseInt(el('dur').value)||10):10,s=r*d,c=getTargetClips(),res=el('vidRes').value;
   let tot=s*c,lbl='';
   if(mode==='clone'){
     const cur=getActiveEps();
     const totalSec=cur.reduce((acc,e)=>acc+(parseFloat(e.durationSec)||10),0)||10;
     tot=r*totalSec;
+    const tzs=Math.round(tot*2650).toLocaleString();
+    const segName=selectedSeg==='all'?('Full Video (0-'+Math.round(totalSec)+'s)'):(cur[0]?.timeRange||(Math.round(totalSec)+'s'));
+    el('segBudgetLbl').innerText='💰 Budget ('+segName+' · '+res+'):';
+    el('segBudgetVal').innerText='$'+tot.toFixed(2)+' (~TZS '+tzs+')';
     lbl=selectedSeg==='all'?'Full Cloned Movie ['+res+']: '+cur.length+' Shots ('+Math.round(totalSec)+'s -> 1 clip)':'Selected Range ('+(cur[0]?.timeRange||'')+') ['+res+']: 1 Clip ('+Math.round(totalSec)+'s)';
   }else if(mode==='pro'){lbl='Continuous Movie ['+res+']: '+(c*d)+'s (1 clip)';}
   else if(mode==='auto'){lbl=c+' Episodes ('+d+'s each) ['+res+']';}
