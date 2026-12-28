@@ -231,7 +231,6 @@ async function aiBreakdown(story, count, apiKey, totalSec) {
   }
   return localAnalyze(story || '', segCount, dur);
 }
-
 app.post('/api/analyze-video', async (req, res) => {
   try {
     const { sampledFrames, userNotes, videoDuration, geminiKey } = req.body;
