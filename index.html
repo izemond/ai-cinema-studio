@@ -20,6 +20,9 @@
   .seg-bar{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;background:#090d16;border-radius:10px;border:1px solid #ec4899}
   .seg-btn{background:#1e293b;border:1px solid #475569;color:#e2e8f0;padding:6px 9px;border-radius:8px;font-size:0.72rem;font-weight:800;cursor:pointer}
   .seg-btn.on{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:#f472b6;color:#fff}
+  .cat-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 8px 0}
+  .cat-btn{background:#1e293b;border:1px solid #475569;color:#e2e8f0;padding:8px 4px;border-radius:10px;font-size:0.74rem;font-weight:800;cursor:pointer;text-align:center}
+  .cat-btn.on{background:linear-gradient(135deg,#0284c7,#6366f1);border-color:#38bdf8;color:#fff}
   .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
   .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff;display:inline-flex;align-items:center}
@@ -88,9 +91,14 @@
     <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
       <div style="font-size:0.78rem;font-weight:800;color:#f472b6;margin-bottom:6px;">📜 Deep Script Studio (Voice / Text Idea OR Reference Video — FREE)</div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-        <span style="font-size:0.74rem;color:#cbd5e1;">Segments:</span>
-        <input type="number" id="scriptSegCount" value="3" min="1" max="15" style="width:58px;padding:5px 7px;border-radius:8px;border:1px solid #475569;background:#090d16;color:#fff;font-weight:800;">
-        <button type="button" id="btnAnalyzeIdeaScript" class="btn-s" style="flex:1;background:linear-gradient(135deg,#10b981,#059669);border:none;color:#030712;margin:0;">✨ Deep Analyze Idea (Voice/Text) — FREE</button>
+        <span style="font-size:0.72rem;color:#cbd5e1;font-weight:700;">⏱️ Duration:</span>
+        <input type="number" id="scriptDurVal" value="30" min="1" step="any" style="width:58px;padding:6px;border-radius:8px;border:1px solid #475569;background:#090d16;color:#fff;font-weight:800;">
+        <select id="scriptDurUnit" style="width:68px;padding:6px;border-radius:8px;border:1px solid #475569;background:#090d16;color:#fff;font-weight:700;">
+          <option value="sec" selected>Sec</option>
+          <option value="min">Min</option>
+          <option value="hrs">Hrs</option>
+        </select>
+        <button type="button" id="btnAnalyzeIdeaScript" class="btn-s" style="flex:1;background:linear-gradient(135deg,#10b981,#059669);border:none;color:#030712;margin:0;padding:8px 6px;">✨ Analyze Idea — FREE</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #283548;padding-top:6px;margin-top:4px;">
         <span style="font-size:0.74rem;color:#f9a8d4;font-weight:700;">OR Upload Reference Video:</span>
@@ -117,19 +125,29 @@
       <button id="btnSheet" class="btn-s">Read Story & Open Unlimited Sheet — FREE</button>
       <div id="sheetBody" style="display:none;">
         <div id="segWrap" style="display:none;">
-          <div style="font-size:0.74rem;color:#f472b6;font-weight:800;">⏱️ Tap Time Range (Plays Segment + Filters Script & Shot Prompts):</div>
+          <div style="font-size:0.74rem;color:#f472b6;font-weight:800;">⏱️ Tap Video Time Range (Plays Segment & Filters Shots):</div>
           <div id="segBar" class="seg-bar"></div>
         </div>
         <div id="vidScriptBar" style="display:none;gap:6px;margin-bottom:6px;">
           <button type="button" id="btnViewFullVidScript" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;padding:8px;">⛶ Deep Script (Full Screen)</button>
           <button type="button" id="btnCopyVidScript" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;padding:8px;">📋 Copy Deep Script</button>
         </div>
-        <div id="assetCountLbl" style="font-size:0.75rem;color:#94a3b8;margin:4px 0;">1. Required Casts, Environments & Elements (Props/FX):</div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button id="btnGenAllChars" class="btn-s" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin:0;">⚡ Gen Missing Assets</button>
-          <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Apply Prompt & Casts</button>
+
+        <div style="font-size:0.74rem;color:#94a3b8;margin:4px 0;">1. Tap Category to View / Close Required Assets:</div>
+        <div class="cat-bar">
+          <button type="button" id="catBtnCast" class="cat-btn" onclick="toggleCat('cast')">🎭 Cast (<span id="cntCast">0</span>)</button>
+          <button type="button" id="catBtnEnv" class="cat-btn" onclick="toggleCat('env')">🌍 Env (<span id="cntEnv">0</span>)</button>
+          <button type="button" id="catBtnElem" class="cat-btn" onclick="toggleCat('elem')">⚡ Elements (<span id="cntElem">0</span>)</button>
         </div>
-        <div id="sheetGrid" class="grid2"></div>
+
+        <div id="catDrawer" style="display:none;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+            <button id="btnGenAllChars" class="btn-s" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin:0;">⚡ Gen Missing Imgs</button>
+            <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Apply Prompt & Casts</button>
+          </div>
+          <div id="sheetGrid" class="grid2"></div>
+        </div>
+
         <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Exact Frame-by-Frame Action Previews:</div>
         <button id="btnGenStoryboard" class="btn-s" style="background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin-top:0;">🎞️ Gen All Exact Frame Images (Matched to Casts)</button>
         <div id="microGrid" class="grid2"></div>
@@ -195,13 +213,22 @@
 </div>
 <div id="hist" style="display:none;"></div>
 <script>
-let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidFileObj=null,refVidDur=10,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='',recog=null,isRecording=false;
+let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidFileObj=null,refVidDur=10,isVidSource=false,activeCat=null,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='',recog=null,isRecording=false;
 const el=id=>document.getElementById(id),err=m=>{el('errBox').innerText=m;el('errBox').style.display='block';};
 
-el('btnVoiceMic').onclick=()=>{
+el('btnVoiceMic').onclick=async()=>{
+  el('errBox').style.display='none';
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return err('Browser does not support Voice Mic. Please type your story idea.');
   if(isRecording&&recog){recog.stop();return;}
+  try{
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      stream.getTracks().forEach(t=>t.stop());
+    }
+  }catch(permErr){
+    return err('Microphone blocked! Tap the lock/site icon (🔒) in the address bar -> Permissions -> Microphone -> Allow, then tap Voice again.');
+  }
   recog=new SR();
   recog.lang='en-US';
   recog.interimResults=true;
@@ -213,9 +240,25 @@ el('btnVoiceMic').onclick=()=>{
     for(let i=0;i<ev.results.length;i++)spoken+=ev.results[i][0].transcript;
     el('prompt').value=(baseTxt?baseTxt+' ':'')+spoken.trim();
   };
-  recog.onerror=e=>{isRecording=false;el('btnVoiceMic').classList.remove('mic-on');el('btnVoiceMic').innerText='🎙️ Voice';if(e.error!=='aborted')err('Mic Error: '+e.error);};
+  recog.onerror=e=>{
+    isRecording=false;el('btnVoiceMic').classList.remove('mic-on');el('btnVoiceMic').innerText='🎙️ Voice';
+    if(e.error==='not-allowed')err('Microphone blocked! Tap 🔒 in the address bar -> Permissions -> Microphone -> Allow.');
+    else if(e.error!=='aborted')err('Mic Error: '+e.error);
+  };
   recog.onend=()=>{isRecording=false;el('btnVoiceMic').classList.remove('mic-on');el('btnVoiceMic').innerText='🎙️ Voice';};
   recog.start();
+};
+
+function getCatKey(c){
+  const t=(c.type||'').toLowerCase();
+  if(t.includes('env')||t.includes('loc'))return 'env';
+  if(t.includes('elem')||t.includes('prop'))return 'elem';
+  return 'cast';
+}
+
+window.toggleCat=cat=>{
+  activeCat=(activeCat===cat)?null:cat;
+  renderSheet();
 };
 
 function parseRange(ep,idx){
@@ -280,14 +323,14 @@ el('btnClearRef').onclick=()=>{refImg=null;el('refFile').value='';el('refWrap').
 el('refVidFile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   if(f.size>35*1024*1024)return err('Max video size is 35MB.');
-  refVidFileObj=f;const v=el('refVidPreview');
+  refVidFileObj=f;isVidSource=true;const v=el('refVidPreview');
   v.src=URL.createObjectURL(f);v.style.display='block';
   v.onloadedmetadata=()=>{refVidDur=Math.max(5,v.duration||10);};
   el('btnClearRefVid').style.display='inline';el('btnAnalyzeRefVid').style.display='block';el('refVidLbl').innerText='Change Reference Video';
-  sheet=[];eps=[];selectedSeg='all';activeRange=null;fullVidSummary='';fullVidMasterScript='';
+  sheet=[];eps=[];selectedSeg='all';activeRange=null;activeCat=null;fullVidSummary='';fullVidMasterScript='';
   el('segPlayBadge').style.display='none';el('sheetBody').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';
 };
-el('btnClearRefVid').onclick=()=>{refVidFileObj=null;activeRange=null;fullVidSummary='';fullVidMasterScript='';el('refVidFile').value='';el('refVidPreview').src='';el('refVidPreview').style.display='none';el('segPlayBadge').style.display='none';el('btnClearRefVid').style.display='none';el('btnAnalyzeRefVid').style.display='none';el('analyzeProgBox').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';};
+el('btnClearRefVid').onclick=()=>{refVidFileObj=null;isVidSource=false;activeRange=null;activeCat=null;fullVidSummary='';fullVidMasterScript='';el('refVidFile').value='';el('refVidPreview').src='';el('refVidPreview').style.display='none';el('segPlayBadge').style.display='none';el('btnClearRefVid').style.display='none';el('btnAnalyzeRefVid').style.display='none';el('analyzeProgBox').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';};
 
 window.selectSeg=val=>{
   selectedSeg=val;
@@ -315,10 +358,10 @@ window.selectSeg=val=>{
 
 function renderSegButtons(){
   const bar=el('segBar');
-  if(!eps.length){el('segWrap').style.display='none';return;}
+  if(!isVidSource||!eps.length){el('segWrap').style.display='none';return;}
   el('segWrap').style.display='block';
   bar.innerHTML='';
-  const totalSec=eps.reduce((a,b)=>a+(parseFloat(b.durationSec)||10),0);
+  const totalSec=Math.round(refVidDur||eps.reduce((a,b)=>a+(parseFloat(b.durationSec)||10),0));
   const addBtn=(id,label)=>{
     const b=document.createElement('button');
     b.type='button';
@@ -327,7 +370,7 @@ function renderSegButtons(){
     b.onclick=()=>window.selectSeg(id);
     bar.appendChild(b);
   };
-  addBtn('all','🎬 Full Script (0-'+Math.round(totalSec)+'s)');
+  addBtn('all','🎬 Full Video (0-'+totalSec+'s)');
   eps.forEach((e,i)=>{
     const lbl=e.timeRange||((i*10)+'-'+((i+1)*10)+'s');
     addBtn(String(i),'⏱️ '+lbl);
@@ -338,25 +381,30 @@ el('btnAnalyzeIdeaScript').onclick=async()=>{
   el('errBox').style.display='none';
   const idea=el('prompt').value.trim();
   if(!idea)return err('Write or speak your story idea first!');
-  const segCount=Math.max(1,parseInt(el('scriptSegCount').value||3));
+  const v=Math.max(1,parseFloat(el('scriptDurVal').value||30));
+  const u=el('scriptDurUnit').value||'sec';
+  const totalSec=Math.round(u==='sec'?v:(u==='min'?v*60:v*3600));
+  const segCount=Math.min(12,Math.max(2,Math.ceil(totalSec/10)));
   el('btnAnalyzeIdeaScript').disabled=true;
-  startAnalyzeBar('✨ Deep Analyzing Idea -> Full Script, Casts, Env & Elements...',20);
+  startAnalyzeBar('✨ Deep Analyzing '+v+' '+u+' Idea -> Full Script, Casts, Env & Elements...',20);
   try{
-    const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story:idea,episodeCount:segCount,geminiKey:localStorage.getItem('gem_api_key')||''})});
+    const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story:idea,episodeCount:segCount,totalSec,geminiKey:localStorage.getItem('gem_api_key')||''})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed to analyze idea.');
-    endAnalyzeBar(true,'✓ Full Script & Elements Ready!');
+    endAnalyzeBar(true,'✓ Full Script & Assets Ready!');
+    isVidSource=false;
     fullVidSummary=d.storySummary||idea;
     fullVidMasterScript=d.fullScript||'';
-    sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;
+    sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;activeCat=null;
+    el('segWrap').style.display='none';
     el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
-    renderSegButtons();renderSheet();
+    renderSheet();
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnAnalyzeIdeaScript').disabled=false;}
 };
 
 el('btnAnalyzeRefVid').onclick=async()=>{
   el('errBox').style.display='none';
   if(!refVidFileObj)return err('Please upload a Reference Video first!');
-  if(sheet.length>0){const show=el('sheetBody').style.display==='none';el('sheetBody').style.display=show?'block':'none';el('btnAnalyzeRefVid').innerText=show?'▲ Hide Script & Timeline ('+sheet.length+')':'🔍 Open Script & Timeline ('+sheet.length+')';return;}
+  if(sheet.length>0&&isVidSource){const show=el('sheetBody').style.display==='none';el('sheetBody').style.display=show?'block':'none';el('btnAnalyzeRefVid').innerText=show?'▲ Hide Script & Timeline ('+sheet.length+')':'🔍 Open Script & Timeline ('+sheet.length+')';return;}
   const gk=localStorage.getItem('gem_api_key')||'';if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
   el('btnAnalyzeRefVid').disabled=true;
   const userTyped=el('prompt').value.trim();
@@ -377,10 +425,11 @@ el('btnAnalyzeRefVid').onclick=async()=>{
     const res=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sampledFrames,videoDuration:dur,userNotes:userTyped,geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to analyze video.');
     endAnalyzeBar(true,'✓ Script Extracted!');
+    isVidSource=true;
     fullVidSummary=d.storySummary||'';
     fullVidMasterScript=d.fullScript||'';
     if(!userTyped&&fullVidSummary)el('prompt').value=fullVidSummary;
-    sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;
+    sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;activeCat=null;
     el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
     renderSegButtons();renderSheet();
     el('btnAnalyzeRefVid').innerText='▲ Hide Script & Timeline ('+sheet.length+')';
@@ -417,7 +466,7 @@ el('btnApi').onclick=()=>{el('apiBox').style.display=el('apiBox').style.display=
 el('gemOk').onclick=()=>{el('gemKey').style.display='block';el('gemOk').style.display='none';};
 el('repOk').onclick=()=>{el('repKey').style.display='block';el('repOk').style.display='none';};
 el('oaiOk').onclick=()=>{el('oaiKey').style.display='block';el('oaiOk').style.display='none';};
-el('btnSaveKeys').onclick=()=>{if(el('gemKey').value.trim())localStorage.setItem('gem_api_key',el('gemKey').value.trim());if(el('repKey').value.trim())localStorage.setItem('rep_api_key',el('repKey').value.trim());if(el('oaiKey').value.trim())localStorage.setItem('oai_api_key',el('oaiKey').value.trim());syncKeys();el('apiBox').style.display='none';};
+el('btnSaveKeys').onclick=()=>{if(el('gemKey').value.trim())localStorage.setItem('gem_api_key',el('gemKey').value.trim());if(el('repKey').value.trim())localStorage.setItem('rep_api_key',el('repKey').value.trim());if(el('oaiKey').value.trim())localStorage.setItem('oaiKey').value.trim();syncKeys();el('apiBox').style.display='none';};
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   mode=b.dataset.m;document.querySelectorAll('.tab').forEach(x=>x.className='tab');
@@ -426,7 +475,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   el('cloneWrap').style.display=mode==='clone'?'block':'none';
   el('sheetWrap').style.display=(mode==='pro'||mode==='auto'||mode==='clone')?'block':'none';
   el('btnSheet').style.display=mode==='clone'?'none':'block';
-  el('segWrap').style.display=(mode==='clone'&&eps.length)?'block':'none';
+  el('segWrap').style.display=(mode==='clone'&&isVidSource&&eps.length)?'block':'none';
   el('vidScriptBar').style.display=(mode==='clone'&&sheet.length)?'flex':'none';
   el('vidChips').style.display=(mode==='image'||mode==='clone')?'none':'flex';
   el('imgChips').style.display=mode==='image'?'flex':'none';
@@ -484,14 +533,29 @@ function renderSheet(){
   const open=el('sheetBody').style.display!=='none';
   el('btnSheet').innerText=open?'▲ Hide Unlimited Sheet ('+sheet.length+')':'Read Story & Open Unlimited Sheet — FREE ('+sheet.length+')';
   const visibleSheet=getActiveSheet(),visibleEps=getActiveEps();
-  el('assetCountLbl').innerText='1. Required Casts, Environments & Elements ('+visibleSheet.length+' items — Upload/Gen):';
-  el('btnGenAllChars').style.display=visibleSheet.some(c=>!c.img)?'inline-block':'none';
-  el('sheetGrid').innerHTML=visibleSheet.map((c,idx)=>{
-    const obs=c.videoObservation||c.visual||'Required asset';
-    const prm=c.imagePrompt||c.visual||('Cinematic portrait of '+c.name);
-    const badgeCol=(c.type||'').toLowerCase().includes('env')?'#34d399':((c.type||'').toLowerCase().includes('elem')?'#fbbf24':'#38bdf8');
-    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;font-weight:800;color:'+badgeCol+';">['+(c.type||'Asset')+']</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#cbd5e1;margin-top:3px;"><b style="color:#38bdf8;">📌 Need:</b> '+obs+'</div><div style="font-size:0.65rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+prm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div>'+(c.img?'<img src="'+c.img+'" class="out">':'')+'</div>';
-  }).join('');
+  const casts=visibleSheet.filter(c=>getCatKey(c)==='cast');
+  const envs=visibleSheet.filter(c=>getCatKey(c)==='env');
+  const elems=visibleSheet.filter(c=>getCatKey(c)==='elem');
+  el('cntCast').innerText=casts.length;
+  el('cntEnv').innerText=envs.length;
+  el('cntElem').innerText=elems.length;
+  el('catBtnCast').className='cat-btn'+(activeCat==='cast'?' on':'');
+  el('catBtnEnv').className='cat-btn'+(activeCat==='env'?' on':'');
+  el('catBtnElem').className='cat-btn'+(activeCat==='elem'?' on':'');
+
+  if(!activeCat){
+    el('catDrawer').style.display='none';
+  }else{
+    el('catDrawer').style.display='block';
+    const filtered=visibleSheet.map((c,idx)=>({c,idx})).filter(({c})=>getCatKey(c)===activeCat);
+    el('btnGenAllChars').style.display=filtered.some(({c})=>!c.img)?'inline-block':'none';
+    el('sheetGrid').innerHTML=filtered.length?filtered.map(({c,idx})=>{
+      const obs=c.videoObservation||c.visual||'Required asset';
+      const prm=c.imagePrompt||c.visual||('Cinematic portrait of '+c.name);
+      const badgeCol=activeCat==='env'?'#34d399':(activeCat==='elem'?'#fbbf24':'#38bdf8');
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;font-weight:800;color:'+badgeCol+';">['+(c.type||'Asset')+']</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#cbd5e1;margin-top:3px;"><b style="color:#38bdf8;">📌 Need:</b> '+obs+'</div><div style="font-size:0.65rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+prm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div>'+(c.img?'<img src="'+c.img+'" class="out">':'')+'</div>';
+    }).join(''):'<div style="font-size:0.74rem;color:#94a3b8;padding:6px;">No items in this category yet.</div>';
+  }
 
   const allMicros=[];
   visibleEps.forEach(ep=>{
@@ -566,11 +630,11 @@ el('btnSheet').onclick=async()=>{
   try{
     const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:getTargetClips(),geminiKey:localStorage.getItem('gem_api_key')||''})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed to analyze story.');
-    endAnalyzeBar(true,'✓ Story Analyzed!');sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();
+    endAnalyzeBar(true,'✓ Story Analyzed!');isVidSource=false;sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeCat=null;lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnSheet').disabled=false;}
 };
 
-el('btnGenAllChars').onclick=async()=>{for(let i=0;i<sheet.length;i++)if(!sheet[i].img)await window.genChar(i);};
+el('btnGenAllChars').onclick=async()=>{for(let i=0;i<sheet.length;i++)if(!sheet[i].img&&(!activeCat||getCatKey(sheet[i])===activeCat))await window.genChar(i);};
 window.uploadCharImg=(i,inp)=>{if(inp.files[0])compressImg(inp.files[0],u=>{sheet[i].img=u;renderSheet();});};
 window.clearCharImg=i=>{sheet[i].img=null;renderSheet();};
 window.genChar=async i=>{
