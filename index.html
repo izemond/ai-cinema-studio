@@ -146,7 +146,7 @@
     </div>
 
     <div id="vidChips" class="chips">
-      <div class="chip"><select id="model"><option value="kwaivgi/kling-v2.1" data-r="0.14">Kling 2.1 Pro Cinema (0.14/s)</option><option value="kwaivgi/kling-v1.6-pro" data-r="0.10">Kling 1.6 Pro (0.10/s)</option><option value="bytedance/seedance-1-pro" data-r="0.15">Seedance 1 Pro (0.15/s)</option><option value="minimax/video-01" data-r="0.08">MiniMax 01 (0.08/s)</option></select></div>
+      <div class="chip"><select id="model"><option value="kwaivgi/kling-o1" data-r="0.16">Kling O1 Omni V2V (0.16/s)</option><option value="runwayml/gen-4-aleph" data-r="0.18">Runway Gen-4 Aleph V2V (0.18/s)</option><option value="bytedance/seedance-1.5-pro" data-r="0.15">Seedance 1.5 Pro Audio (0.15/s)</option><option value="wan-video/wan-2.1-v2v-720p" data-r="0.09">Wan 2.1 V2V Motion (0.09/s)</option></select></div>
       <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
       <div class="chip" style="border-color:#06b6d4;"><select id="vidRes"><option value="480p" data-m="0.6">480p Fast (0.6x)</option><option value="720p" data-m="1.0" selected>720p HD (1.0x)</option><option value="1080p" data-m="1.5">1080p Full HD (1.5x)</option><option value="4K" data-m="2.2">4K Ultra HD (2.2x)</option></select></div>
       <div class="chip" id="durChip" style="display:none;"><select id="dur"><option value="6">6s / Ep</option><option value="10" selected>10s / Ep</option></select></div>
@@ -559,9 +559,12 @@ el('btnGen').onclick=async()=>{
   }
   if(!rk)return err('Please enter your Replicate API Key (r8_...) first!');
   const s=calc(),activeEpisodes=mode==='clone'?getActiveEps():eps,count=mode==='clone'?activeEpisodes.length:getTargetClips(),dVal=mode==='auto'?el('dur').value:'10',resVal=el('vidRes').value;
-  el('progBox').style.display='block';el('btnStopJob').style.display='inline-block';el('progTxt').innerText='Sending to server...';el('pct').innerText='10%';el('pbarFill').style.width='10%';el('out').innerHTML='';
+  el('progBox').style.display='block';el('btnStopJob').style.display='inline-block';el('progTxt').innerText='Encoding reference video & assets...';el('pct').innerText='8%';el('pbarFill').style.width='8%';el('out').innerHTML='';
   try{
-    const r=await fetch('/api/start-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode==='manual'?'manual':'auto',isProMovie:mode==='pro',isVidClone:mode==='clone',model:el('model').value,prompt:text,idea:text,count,aspectRatio:el('ar').value,resolution:resVal,duration:dVal,enableAudio:audio,imageBase64:refImg,autoImage:autoImg,characterSheet:sheet,plannedEpisodes:activeEpisodes,apiKey:rk,openaiKey:ok,geminiKey:gk,singleUsd:s})});
+    if(mode==='clone'&&!refVidData&&refVidFileObj){
+      refVidData=await new Promise(r=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.readAsDataURL(refVidFileObj);});
+    }
+    const r=await fetch('/api/start-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode==='manual'?'manual':'auto',isProMovie:mode==='pro',isVidClone:mode==='clone',refVideoBase64:mode==='clone'?refVidData:null,model:el('model').value,prompt:text,idea:text,count,aspectRatio:el('ar').value,resolution:resVal,duration:dVal,enableAudio:audio,imageBase64:refImg,autoImage:autoImg,characterSheet:sheet,plannedEpisodes:activeEpisodes,apiKey:rk,openaiKey:ok,geminiKey:gk,singleUsd:s})});
     const d=await r.json();if(!r.ok||!d.jobId)throw new Error(d.error||'Failed to start job.');
     if(jobCancelledClient)return;
     activeJobId=d.jobId;clearInterval(pollT);
