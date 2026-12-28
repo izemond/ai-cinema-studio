@@ -17,9 +17,9 @@ const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
-  '- "action" (Shot Action & Camera): Literal 1-to-2 sentence description of physical movement, body direction, and camera framing at this exact timestamp.\n' +
-  '- "imagePrompt" (Deep Forensic Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels, NO copyrighted anime/movie names). MUST follow these exact rules:\n' +
-  '  Sentence 1 (EXACT SHOT & FOREGROUND): State the exact camera shot/angle and describe ONLY what is physically inside the frame—if only an attacker\'s fist/wrist enters from off-screen while their body is out of frame, explicitly state "ONLY a massive fist and wrist enter from off-screen, with the attacker\'s body and face out of frame".\n' +
+  '- "action" (Panel Action & Camera): Literal 1-to-2 sentence description of physical movement, body direction, and camera framing at this exact storyboard panel.\n' +
+  '- "imagePrompt" (Panel Forensic Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels, NO copyrighted anime/movie names) derived directly from this storyboard panel\'s visual frame:\n' +
+  '  Sentence 1 (EXACT SHOT & FOREGROUND): State the exact camera shot/angle and describe ONLY what is physically inside the panel—if only an attacker\'s fist/wrist enters from off-screen while their body is out of frame, explicitly state "ONLY a massive fist and wrist enter from off-screen, with the attacker\'s body and face out of frame".\n' +
   '  Sentence 2 (EXACT SUBJECT POSE & GAZE): Describe the visible character\'s exact screen position (left/center/right), torso tilt, head angle, eye gaze, and exact arm/hand positions.\n' +
   '  Sentence 3 (EXACT WARDROBE & ANATOMY): Describe exact face, skin tone, mask, horns, armor, cuffs, and outfits matching the locked cast visuals.\n' +
   '  Sentence 4-5 (360-DEGREE SHARP ENVIRONMENT & ELEMENTS): Describe exact ground texture, left terrain, right terrain, overhead sky/structures, props/elements, and distant horizon in sharp focus.\n';
@@ -44,11 +44,11 @@ function stripAnimeNames(txt) {
 }
 
 function buildDeepSegmentScript(ep) {
-  const header = '=== SEGMENT ' + (ep.timeRange || '') + ' (' + (ep.microShots || []).length + ' Shots) ===\n' + (ep.scene || '');
+  const header = '=== SEGMENT ' + (ep.timeRange || '') + ' (' + (ep.microShots || []).length + ' Storyboard Panels) ===\n' + (ep.scene || '');
   const shots = (ep.microShots || []).map((m, i) =>
-    '\n[SHOT ' + (i + 1) + ' | ' + (m.time || '') + ']\n' +
+    '\n[PANEL ' + (i + 1) + ' | ' + (m.time || '') + ']\n' +
     '• Action & Camera: ' + (m.action || '') + '\n' +
-    '• Deep Forensic Image Prompt: ' + (m.imagePrompt || m.prompt || '') + '\n' +
+    '• Panel Image Prompt: ' + (m.imagePrompt || m.prompt || '') + '\n' +
     '• Cast, Env & Elements: ' + (m.elements || []).join(', ')
   ).join('\n');
   return header + '\n' + shots;
@@ -59,14 +59,14 @@ async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfile
   const cleanPrompt = stripAnimeNames(prompt);
   const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast, Environment & Elements Visuals: ' + stripAnimeNames(castProfiles.join(' | ')) + '.') : '';
   const p = (videoFrame
-    ? 'STRICT SHOT-BY-SHOT FRAME CLONE: Image 1 is the EXACT camera frame from the original video. Copy Image 1\'s exact camera lens, framing, foreground fist/limb cropping (do NOT draw an off-screen body if only a fist appears in Image 1!), subject positions (left/right/center), head tilt, and background horizon line with 100% precision. Replace ONLY the people and scenery with the exact faces, masks, horns, skin tones, outfits, and environment shown in the subsequent reference images, following this shot description: ' + cleanPrompt + '.' + castTxt
+    ? 'STRICT STORYBOARD PANEL CLONE: Image 1 is the EXACT storyboard panel from the original video. Copy Image 1\'s exact camera lens, framing, foreground fist/limb cropping (do NOT draw an off-screen body if only a fist appears in Image 1!), subject positions (left/right/center), head tilt, and background horizon line with 100% precision. Replace ONLY the people and scenery with the exact faces, masks, horns, skin tones, outfits, and environment shown in the subsequent reference images, following this panel prompt: ' + cleanPrompt + '.' + castTxt
     : cleanPrompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, deep depth of field with sharp background details, natural outdoor lighting, strict character continuity' + qTag;
 
   if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
     try {
       const parts = [];
       if (videoFrame && videoFrame.startsWith('data:image')) {
-        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground Cropping & Limb Positions from Video):' });
+        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground Cropping & Limb Positions from Storyboard Panel):' });
         parts.push({ inline_data: { mime_type: 'image/jpeg', data: videoFrame.split(',')[1] } });
       }
       (refImgs || []).slice(0, 3).forEach((im, idx) => {
@@ -196,12 +196,12 @@ async function aiBreakdown(story, count, apiKey, totalSec) {
   if (apiKey && story) {
     const prompt = 'You are an Elite Film Screenwriter & Production Designer.\n' +
       FORENSIC_PROMPT_RULES +
-      'Analyze the user\'s story/voice idea deeply for a ' + dur + '-second production (' + segCount + ' continuous segments from 0s to ' + dur + 's). Extract EVERY required asset to complete this video:\n' +
+      'Analyze the user\'s story idea deeply for a ' + dur + '-second production (' + segCount + ' continuous segments from 0s to ' + dur + 's). Extract EVERY required asset to complete this video:\n' +
       '1) "Cast" (every main & supporting character with face, skin tone, outfit & role),\n' +
       '2) "Environment" (every location, terrain, lighting & weather setting),\n' +
       '3) "Element" (every critical prop, vehicle, weapon, artifact, SFX/VFX element needed to complete the video).\n' +
-      'Break the ' + dur + 's timeline into ' + segCount + ' sequential segments ending at EXACTLY ' + dur + 's. Inside each segment, create sequential shot breakdowns in "microShots" with exact camera angles, actions, and 5-sentence image prompts.\n' +
-      'User Idea / Voice Transcript: "' + story + '"\n' +
+      'Break the ' + dur + 's timeline into ' + segCount + ' sequential segments ending at EXACTLY ' + dur + 's. Inside each segment, create sequential storyboard panels in "microShots" with exact camera angles, actions, and 5-sentence image prompts.\n' +
+      'User Idea: "' + story + '"\n' +
       'Return ONLY valid JSON: {"storySummary":"2-sentence cinematic logline & summary","characters":[{"name":"EXACT_NAME","type":"Cast | Environment | Element","videoObservation":"Why & how this asset is needed to complete the video","imagePrompt":"Detailed 3-sentence visual prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-5s","action":"Short 1-2 sentence action, camera angle & dialogue/SFX","elements":["NAMES"],"imagePrompt":"Seamless 5-sentence photorealistic reference image paragraph"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic production script."}]}';
     for (const mdl of GEM_MODELS) {
       try {
@@ -237,24 +237,24 @@ app.post('/api/analyze-video', async (req, res) => {
     if (!frames.length) return res.status(400).json({ error: 'No video frames received.' });
 
     const totalSec = Math.max(1, Math.round(parseFloat(videoDuration) || 10));
-    const suggestedSegs = totalSec <= 10 ? 1 : Math.min(8, Math.max(2, Math.round(totalSec / 5)));
+    const suggestedSegs = totalSec <= 8 ? 1 : Math.min(8, Math.max(2, Math.round(totalSec / 6)));
 
     const parts = [];
     frames.forEach((f, idx) => {
-      parts.push({ text: 'ACTUAL VIDEO FRAME #' + (idx + 1) + ' AT TIMESTAMP ' + f.time + 's:' });
+      parts.push({ text: 'STORYBOARD PANEL #' + (idx + 1) + ' (frameIdx=' + idx + ', Timestamp: ' + f.time + 's, Span: ' + (f.range || (f.time + 's')) + '):' });
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.img.split(',')[1] } });
     });
 
-    const sysText = 'You are an Elite Forensic Video-to-Script Analyst inspecting ACTUAL frames from a ' + totalSec + 's video.\n' +
-      'CRITICAL PRECISION & ZERO-HALLUCINATION RULE:\n' +
-      '1) Describe ONLY the exact physical motion, camera angle, body mechanics, and timing visible in these frames—NEVER invent plot points or generic summaries!\n' +
-      '2) OFF-SCREEN BODY RULE: If only an attacker\'s fist/arm enters from off-screen while their body/face is out of frame, explicitly state "ONLY a fist and wrist enter from off-screen, with the attacker\'s body out of frame".\n' +
-      '3) NO ANIME/MOVIE NAMES: Assign descriptive role names (e.g., "Young Martial Artist", "Muscular Giant")—never use copyrighted character names.\n' +
+    const sysText = 'You are an Elite Forensic Video-to-Storyboard Analyst inspecting ' + frames.length + ' ACTUAL consecutive storyboard panels extracted from a ' + totalSec + 's video.\n' +
+      'CRITICAL STORYBOARD & PROMPT RULES:\n' +
+      '1) 1-TO-1 PANEL MAPPING: There are ' + frames.length + ' actual panels provided above. Across all segments in "episodes", produce EXACTLY ' + frames.length + ' sequential panels in "microShots" (1 per extracted frame, indexed frameIdx 0 to ' + (frames.length - 1) + ') so EVERY extracted storyboard panel image gets its own exact visual prompt!\n' +
+      '2) READ EVERY PANEL VISUAL: Write each panel\'s "imagePrompt" directly by reading the exact visual appearance of that panel image (camera angle, subject pose, foreground/off-screen cropping, lighting, and 360-degree environment).\n' +
+      '3) OFF-SCREEN BODY RULE: If only an attacker\'s fist/arm enters from off-screen while their body/face is out of frame, explicitly state "ONLY a fist and wrist enter from off-screen, with the attacker\'s body out of frame".\n' +
+      '4) NO ANIME/MOVIE NAMES: Assign descriptive role names—never copyrighted character names.\n' +
       FORENSIC_PROMPT_RULES +
-      'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
-      'Extract ALL Casts, Environments, and Elements (props/effects) needed to recreate this video.\n' +
+      'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's.\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of exact physical actions visible in the video","characters":[{"name":"Descriptive Name","type":"Cast | Environment | Element","videoObservation":"Literal 1-sentence role & motion seen in frames","imagePrompt":"Detailed 3-sentence visual prompt matching the frames","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-5s","durationSec":5,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Literal 1-2 sentence description of exact movement, camera angle, and body positions at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph capturing exact camera shot, foreground cropping, visible limb positions, and full 360-degree environment"}],"storyboardPrompt":"Composition prompt","scene":"Detailed 3-sentence director scene script describing exact camera movement, lighting, SFX, and subject choreography."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of exact physical actions visible across the storyboard panels","characters":[{"name":"Descriptive Name","type":"Cast | Environment | Element","videoObservation":"Literal 1-sentence role & motion seen in panels","imagePrompt":"Detailed 3-sentence visual prompt matching the panels","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"frameIdx":0,"time":"0-0.7s","action":"Literal 1-2 sentence description of exact movement, camera angle, and body positions in Panel #1","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph derived directly by reading Panel #1"}],"storyboardPrompt":"Composition prompt","scene":"Detailed 3-sentence director scene script for this segment."}]}';
 
     parts.push({ text: sysText });
 
@@ -273,10 +273,10 @@ app.post('/api/analyze-video', async (req, res) => {
         try {
           const p = JSON.parse(m[0]);
           if (p.characters && Array.isArray(p.episodes) && p.episodes.length) {
-            let cursor = 0;
+            let cursor = 0, globalFrameCursor = 0;
             p.episodes.forEach((ep, idx) => {
               const em = String(ep.timeRange || '').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
-              let endSec = em ? Math.round(parseFloat(em[2])) : (cursor + (parseInt(ep.durationSec) || 5));
+              let endSec = em ? Math.round(parseFloat(em[2])) : (cursor + (parseInt(ep.durationSec) || 6));
               if (idx === p.episodes.length - 1 || endSec > totalSec) endSec = totalSec;
               if (endSec <= cursor) endSec = Math.min(totalSec, cursor + 1);
               ep.timeRange = cursor + '-' + endSec + 's';
@@ -284,6 +284,7 @@ app.post('/api/analyze-video', async (req, res) => {
 
               if (!Array.isArray(ep.microShots) || !ep.microShots.length) {
                 ep.microShots = [{
+                  frameIdx: Math.min(frames.length - 1, globalFrameCursor++),
                   time: cursor + '-' + endSec + 's',
                   action: ep.scene || 'Continuous action sequence',
                   elements: ep.charactersInScene || p.characters.map(c => c.name),
@@ -293,13 +294,16 @@ app.post('/api/analyze-video', async (req, res) => {
                 let mCursor = cursor;
                 const step = ep.durationSec / ep.microShots.length;
                 ep.microShots.forEach((ms, mIdx) => {
+                  const fIdx = typeof ms.frameIdx === 'number' && frames[ms.frameIdx] ? ms.frameIdx : Math.min(frames.length - 1, globalFrameCursor);
+                  ms.frameIdx = fIdx;
+                  globalFrameCursor++;
                   const mm = String(ms.time || '').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
                   let mStart = mm ? Math.max(cursor, Math.min(endSec, parseFloat(mm[1]))) : Math.round((cursor + mIdx * step) * 10) / 10;
                   let mEnd = mm ? Math.max(mStart + 0.2, Math.min(endSec, parseFloat(mm[2]))) : Math.round((cursor + (mIdx + 1) * step) * 10) / 10;
                   if (mIdx === 0) mStart = cursor;
                   if (mIdx === ep.microShots.length - 1 || mEnd > endSec) mEnd = endSec;
                   if (mStart < mCursor) mStart = mCursor;
-                  if (mEnd <= mStart) mEnd = Math.min(endSec, Math.round((mStart + 0.5) * 10) / 10);
+                  if (mEnd <= mStart) mEnd = Math.min(endSec, Math.round((mStart + 0.4) * 10) / 10);
                   ms.time = (Math.round(mStart * 10) / 10) + '-' + (Math.round(mEnd * 10) / 10) + 's';
                   mCursor = mEnd;
                   if (!Array.isArray(ms.elements) || !ms.elements.length) ms.elements = ep.charactersInScene || [];
@@ -308,7 +312,7 @@ app.post('/api/analyze-video', async (req, res) => {
               ep.deepScript = buildDeepSegmentScript(ep);
               cursor = endSec;
             });
-            p.fullScript = 'FULL DEEP VIDEO SCRIPT (0-' + totalSec + 's)\n' + (p.storySummary || '') + '\n\n' + p.episodes.map(e => e.deepScript).join('\n\n');
+            p.fullScript = 'FULL DEEP VIDEO STORYBOARD SCRIPT (0-' + totalSec + 's)\n' + (p.storySummary || '') + '\n\n' + p.episodes.map(e => e.deepScript).join('\n\n');
             return res.json(p);
           }
         } catch (e) { lastErr = e.message; }
@@ -337,21 +341,21 @@ app.post('/api/recharacterize', async (req, res) => {
       idx: i,
       timeRange: e.timeRange,
       scene: e.scene,
-      microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action }))
+      microShots: (e.microShots || []).map((m, k) => ({ panelIdx: k, time: m.time, action: m.action, currentPrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are an Elite Continuity Director. ERASE all old character names and replace them with fresh descriptive names & exact visual traits from the uploaded replacement images!\n' +
+    const sysText = 'You are an Elite Storyboard & Script Continuity Director. Read EVERY panel in the storyboard and UPDATE the ENTIRE STORY, EVERY SEGMENT SCRIPT, AND EVERY PANEL IMAGE PROMPT when the user changes characters, environments, or elements!\n' +
       FORENSIC_PROMPT_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY): "' + notes + '"\n\n') : '') +
       'RULES:\n' +
-      '1) MOTION & CAMERA LOCK: Keep the EXACT camera angle, foreground cropping (off-screen fist stays off-screen fist!), and physical choreography from the input microShots.\n' +
-      '2) FULL CAST, ENV & ELEMENT REPLACEMENT: Replace the characters, environment, and elements with the EXACT faces, skin tones, masks, horns, outfits, props, and scenery shown in the uploaded replacement images and User Director Prompt.\n' +
+      '1) PANEL VISUAL & CAMERA LOCK: Keep the EXACT camera angle, foreground cropping (off-screen fist stays off-screen fist!), and physical choreography from each storyboard panel.\n' +
+      '2) FULL STORY + PANEL UPDATE: Rewrite the overall storySummary, every segment scene, every panel action, and every panel imagePrompt so the NEW characters, outfits, masks, horns, props, and 360-degree environment from the uploaded replacement images and User Director Prompt are seamlessly woven throughout the entire story!\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"New descriptive name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence production script preserving original choreography with new cast & environment","microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence action summary with new cast names","imagePrompt":"Seamless 5-sentence forensic reference image paragraph keeping exact camera/cropping/poses while fully describing the NEW cast visuals and NEW 360-degree environment"}]}]}';
+      'Return ONLY valid JSON: {"storySummary":"Updated 2-sentence story summary reflecting the new characters & environment","characters":[{"name":"New descriptive name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence updated story scene preserving panel choreography with the NEW cast & environment","microShots":[{"panelIdx":0,"time":"0-0.7s","action":"Updated 1-2 sentence panel action with new cast names","imagePrompt":"Seamless 5-sentence forensic panel image prompt derived from this panel\'s composition while fully describing the NEW cast visuals and NEW 360-degree environment"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30000);
+    const timer = setTimeout(() => controller.abort(), 35000);
     let lastErr = 'Timed out or failed to apply prompt & cast.';
     try {
       for (const mdl of GEM_MODELS) {
@@ -390,7 +394,7 @@ app.post('/api/recharacterize', async (req, res) => {
             const mergedEps = (episodes || []).map((orig, i) => {
               const upd = (p.episodes || []).find(x => x.idx === i) || (p.episodes || [])[i] || {};
               const mergedMicro = (orig.microShots || []).map((om, k) => {
-                const um = (upd.microShots || [])[k] || {};
+                const um = (upd.microShots || []).find(x => x.panelIdx === k) || (upd.microShots || [])[k] || {};
                 const newAct = cleanStr(um.action || om.action);
                 const newImgPrm = cleanStr(um.imagePrompt || um.prompt || om.imagePrompt || om.prompt);
                 return { ...om, action: newAct, imagePrompt: newImgPrm, prompt: newImgPrm, elements: mapNames(om.elements) };
