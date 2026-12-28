@@ -18,9 +18,9 @@ const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
   '- "action" (Video Observation): Short 1-to-2 sentence literal summary of the SPECIFIC physical movement happening at this exact timestamp.\n' +
-  '- "imagePrompt" (Deep Forensic Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels). CRITICAL RULES:\n' +
-  '  A) TEMPORAL PROGRESSION: NEVER start consecutive frames with the same opening words. Keep the true camera angle/distance of that exact frame, and START EVERY FRAME WITH THE EXACT PHYSICAL ACTION PHASE (e.g. sprinting on train roof -> leaping mid-air -> gripping rusted bridge girder -> close-up hanging onto beam) and exact limb positions.\n' +
-  '  B) 360-DEGREE SHARP ENVIRONMENT INVENTORY (NO BLUR, NO SHORTCUTS): Dedicate 2 full sentences to EVERY visible environmental detail in sharp focus across all 5 zones: (1) surface/roof/ground beneath them, (2) left-side bridge beams/tracks/trees, (3) right-side structures/river/buildings, (4) overhead girders/sky/clouds, and (5) how the surroundings shifted compared to the previous frame.\n';
+  '- "imagePrompt" (Deep Forensic Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels, NO copyrighted anime/movie character names like Goku or Majin Buu—describe exact physical appearance instead!). CRITICAL RULES:\n' +
+  '  A) EXACT CAMERA & POSE GEOMETRY: Preserve the EXACT camera angle, foreground object placement (e.g., over-the-shoulder close-up of a fist in the right foreground), and exact body/limb positions visible in the video at this timestamp. Start every frame with the specific action phase and limb placement.\n' +
+  '  B) 360-DEGREE SHARP ENVIRONMENT INVENTORY: Dedicate 2 full sentences to EVERY visible environmental detail in sharp focus across all 5 zones: (1) ground/surface texture beneath them, (2) left-side terrain/structures, (3) right-side terrain/structures, (4) overhead sky/clouds/girders, and (5) how the background shifted compared to the previous frame.\n';
 
 function getImgDims(ar, res) {
   const map = {
@@ -31,6 +31,14 @@ function getImgDims(ar, res) {
   };
   const r = map[res] || map['1080p'];
   return r[ar] || r['16:9'];
+}
+
+function stripAnimeNames(txt) {
+  return String(txt || '')
+    .replace(/\b(Son\s+)?Goku\b/gi, 'the horned masked warrior')
+    .replace(/\bMajin\s+Buu\b/gi, 'the towering muscular warrior')
+    .replace(/\bVegeta\b/gi, 'the armored warrior')
+    .replace(/\bNaruto\b/gi, 'the shinobi fighter');
 }
 
 function buildDeepSegmentScript(ep) {
@@ -46,10 +54,11 @@ function buildDeepSegmentScript(ep) {
 
 async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfiles, videoFrame) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
-  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast & Environment Appearance: ' + castProfiles.join(' | ') + '.') : '';
+  const cleanPrompt = stripAnimeNames(prompt);
+  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast & Environment Reference Visuals: ' + stripAnimeNames(castProfiles.join(' | ')) + '.') : '';
   const p = (videoFrame
-    ? 'EXACT REFERENCE FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/midground/background depth layout, head/hand/limb positions, and physical contact. Render EVERY detail described in this Deep Forensic Image Prompt without omitting any environmental or character detail, while replacing the subjects and setting with the EXACT people, outfits, and scenery shown in the subsequent reference images: ' + prompt + '.' + castTxt
-    : prompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, deep depth of field with sharp background details, natural outdoor lighting, strict character continuity' + qTag;
+    ? 'EXACT REFERENCE FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/midground/background depth layout, head/hand/limb positions, and physical contact. Render EVERY detail described in this Deep Forensic Image Prompt without omitting any environmental or character detail, while replacing the subjects and setting with the EXACT people, masks, horns, skin tone, outfits, and scenery shown in the subsequent reference images: ' + cleanPrompt + '.' + castTxt
+    : cleanPrompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, deep depth of field with sharp background details, natural outdoor lighting, strict character continuity' + qTag;
 
   if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
     try {
@@ -60,7 +69,7 @@ async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfile
       }
       (refImgs || []).slice(0, 3).forEach((im, idx) => {
         if (im && im.startsWith('data:image')) {
-          parts.push({ text: 'Locked Cast/Environment Reference #' + (idx + 1) + ':' });
+          parts.push({ text: 'Locked Cast/Environment Reference #' + (idx + 1) + ' (MUST match this exact face, skin tone, mask, horns, and outfit):' });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: im.split(',')[1] } });
         }
       });
@@ -107,7 +116,7 @@ async function callOpenAIImg(prompt, ar, oaiKey, mdl) {
   const size = ar === '16:9' ? '1536x1024' : (ar === '1:1' ? '1024x1024' : '1024x1536');
   const res = await fetch(oaiHost + '/v1/images/generations', {
     method: 'POST', headers: { 'Authorization': 'Bearer ' + oaiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: m, prompt, n: 1, size })
+    body: JSON.stringify({ model: m, prompt: stripAnimeNames(prompt), n: 1, size })
   });
   const d = await res.json();
   if (!res.ok) throw new Error('ChatGPT Error: ' + (d.error?.message || JSON.stringify(d)));
@@ -230,12 +239,12 @@ app.post('/api/analyze-video', async (req, res) => {
     }
 
     const sysText = 'You are looking at ACTUAL extracted frames from a ' + totalSec + 's video with exact timestamps.\n' +
-      'CRITICAL ANTI-HALLUCINATION & 360-ENVIRONMENT RULE: Describe ONLY what is physically visible inside those exact images! Capture every rapid action transition (e.g., running on train roof -> leaping into air -> grabbing bridge girder -> close-up hanging on beam). NEVER blur or summarize the background—list EVERY environmental object visible on the ground/roof, left side, right side, overhead, and distant horizon in sharp detail, and show how the environment shifts forward from frame to frame.\n' +
+      'CRITICAL ANTI-HALLUCINATION & NO-ANIME-NAMES RULE: Describe ONLY what is physically visible inside those exact images! NEVER use copyrighted anime/movie names like "Goku" or "Majin Buu"—assign descriptive role names like "Young Martial Artist" or "Muscular Giant" so image generators rely on actual visual details. Preserve the EXACT camera angle (e.g., over-the-shoulder close-up of a fist in the foreground), body stance, and 360-degree environment (ground, left, right, overhead, horizon) visible in each frame.\n' +
       FORENSIC_PROMPT_RULES +
       'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
       'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES matches every distinct physical action phase or camera cut visible across the attached frame images in that segment (using their exact timestamps).\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of what is actually visible in the frames","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role seen in frames","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching the frames","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Short 1-2 sentence literal description of what specifically happens in the frame(s) at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph starting directly with the specific action phase and limb positions, followed by a complete 360-degree inventory of all ground, left, right, overhead, and background elements visible at this timestamp"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt matching the exact visible progression."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of what is actually visible in the frames","characters":[{"name":"Descriptive Name","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role seen in frames","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching the frames","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Short 1-2 sentence literal description of what specifically happens in the frame(s) at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph preserving exact camera framing, foreground objects, limb positions, and a complete 360-degree inventory of all ground, left, right, overhead, and background elements visible at this timestamp"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt matching the exact visible progression."}]}';
 
     parts.push({ text: sysText });
 
@@ -310,7 +319,7 @@ app.post('/api/recharacterize', async (req, res) => {
 
     const parts = [];
     uploaded.forEach((c, idx) => {
-      parts.push({ text: 'Replacement Image #' + (idx + 1) + ' replacing old slot "' + c.name + '" (' + (c.type || 'Asset') + '):' });
+      parts.push({ text: 'NEW Replacement Image #' + (idx + 1) + ' replacing old slot "' + c.name + '" (' + (c.type || 'Asset') + '):' });
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: c.img.split(',')[1] } });
     });
 
@@ -321,12 +330,15 @@ app.post('/api/recharacterize', async (req, res) => {
       microShots: (e.microShots || []).map(m => ({ time: m.time, action: m.action, imagePrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are an Elite Continuity Director. NEVER write "..." or repeat words, and NEVER swap "action" and "imagePrompt"!\n' +
+    const sysText = 'You are an Elite Continuity Director. NEVER use copyrighted anime/movie names (like Goku or Majin Buu)—completely ERASE all old character names and replace them with fresh descriptive names & exact visual traits from the uploaded replacement images!\n' +
       FORENSIC_PROMPT_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY): "' + notes + '"\n\n') : '') +
-      'Look at the uploaded replacement image(s) and User Director Prompt. Assign clean NEW names, short 1-sentence "videoObservation", and detailed 3-sentence "imagePrompt" for characters/locations. For each microShot (keeping exact timestamps and frame count), write a SHORT 1-to-2 sentence "action" summary AND a seamless 5-sentence forensic "imagePrompt" paragraph starting directly with the SPECIFIC ACTION PHASE & LIMB SHIFT (preserving the exact physical choreography of the original video) and detailing ALL 5 ENVIRONMENTAL ZONES (ground, left, right, overhead, distant background) in sharp focus while replacing the characters/environment with the new uploaded images and User Director Prompt.\n' +
+      'RULES FOR REWRITING EVERY FRAME:\n' +
+      '1) CAMERA & ACTION LOCK: Keep the EXACT camera framing, foreground object placement (e.g., if Frame 1 was an over-the-shoulder close-up of a fist in the foreground, keep it an over-the-shoulder close-up of the NEW warrior\'s fist in the foreground!), and physical choreography from the input microShots.\n' +
+      '2) FULL CAST & ENV REPLACEMENT: Replace the old characters and environment with the EXACT faces, skin tones, masks, horns, jewelry, outfits, and scenery shown in the uploaded replacement images and User Director Prompt.\n' +
+      '3) 360-DEGREE ENVIRONMENT: Describe all 5 environmental zones (ground, left, right, overhead, horizon) in sharp detail based on the NEW environment.\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY clean valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"Clean single name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence video summary with new cast names","imagePrompt":"Seamless 5-sentence forensic reference image paragraph starting with the distinct action phase and detailing all 5 environmental zones in sharp focus"}]}]}';
+      'Return ONLY clean valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"New descriptive name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence video summary with new cast names","imagePrompt":"Seamless 5-sentence forensic reference image paragraph keeping exact camera angle/foreground/poses while fully describing the NEW cast visuals and NEW 360-degree environment"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
@@ -349,7 +361,12 @@ app.post('/api/recharacterize', async (req, res) => {
             const nameMap = {};
             (sheet || []).forEach((oldC, i) => {
               const newC = (p.characters || [])[i];
-              if (newC && newC.name && oldC.name !== newC.name) nameMap[oldC.name] = newC.name;
+              if (newC && newC.name) {
+                if (oldC.name !== newC.name) nameMap[oldC.name] = newC.name;
+                newC.name = stripAnimeNames(newC.name);
+                if (newC.imagePrompt) newC.imagePrompt = stripAnimeNames(newC.imagePrompt);
+                if (newC.visual) newC.visual = stripAnimeNames(newC.visual);
+              }
             });
             const cleanStr = str => {
               let out = String(str || '');
@@ -357,9 +374,10 @@ app.post('/api/recharacterize', async (req, res) => {
                 const re = new RegExp('\\b' + oldN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
                 out = out.replace(re, nameMap[oldN]);
               });
+              out = stripAnimeNames(out);
               return out.replace(/\b(\w+(?:\s+\w+){0,3})\s+\1\b/gi, '$1');
             };
-            const mapNames = arr => (arr || []).map(n => nameMap[n] || cleanStr(n));
+            const mapNames = arr => (arr || []).map(n => stripAnimeNames(nameMap[n] || cleanStr(n)));
             const mergedEps = (episodes || []).map((orig, i) => {
               const upd = (p.episodes || []).find(x => x.idx === i) || (p.episodes || [])[i] || {};
               const mergedMicro = (orig.microShots || []).map((om, k) => {
@@ -444,9 +462,9 @@ app.post('/api/start-job', async (req, res) => {
       let fallback = imageBase64 || allSheetImgs[0] || null;
 
       const buildIn = (txt, imgs, refVid, startFrame, endFrame, segDur, beatGuide) => {
-        const beats = beatGuide ? (' Exact frame-by-frame motion choreography: ' + beatGuide + '.') : '';
-        const userNote = prompt && prompt !== txt ? (' Director notes: ' + prompt + '.') : '';
-        const p = txt + userNote + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', photorealistic live-action cinema, strict character and environment continuity';
+        const beats = beatGuide ? (' Exact frame-by-frame motion choreography: ' + stripAnimeNames(beatGuide) + '.') : '';
+        const userNote = prompt && prompt !== txt ? (' Director notes: ' + stripAnimeNames(prompt) + '.') : '';
+        const p = stripAnimeNames(txt) + userNote + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', photorealistic live-action cinema, strict character and environment continuity';
         const d = (parseInt(segDur) || parseInt(duration) || 5) > 7 ? 10 : 5;
         const primaryFrame = startFrame || imgs[0] || null;
         if (model.includes('minimax/video-01')) return primaryFrame ? { prompt: p, first_frame_image: primaryFrame, prompt_optimizer: true } : { prompt: p, prompt_optimizer: true };
