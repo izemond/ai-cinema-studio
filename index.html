@@ -43,6 +43,9 @@
   .fs-body{flex:1;overflow-y:auto;white-space:pre-wrap;background:#0b101b;border:1px solid #1e293b;border-radius:12px;padding:14px;font-size:0.9rem;line-height:1.6}
   .hist-item{background:#161d2d;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
   .hist-item.active{border-color:#10b981;background:#0f2922}
+  .tip-banner{background:#0f172a;border:1px dashed #38bdf8;color:#bae6fd;font-size:0.7rem;padding:7px 9px;border-radius:9px;margin-bottom:7px;line-height:1.4}
+  .ask-box{display:none;background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:10px;margin-bottom:8px}
+  .ask-reply{background:#090d16;border:1px solid #334155;border-radius:9px;padding:9px;font-size:0.78rem;line-height:1.45;margin-top:8px;display:none}
   video,img.out{width:100%;border-radius:10px;margin-top:6px;display:block}
 </style>
 </head>
@@ -154,6 +157,7 @@
         </div>
 
         <div id="catDrawer" style="display:none;margin-bottom:8px;">
+          <div id="castRecTip" class="tip-banner" style="display:none;">💡 <b>Recommended:</b> Upload a clear <b>Character Sheet</b> (front / 3-quarter turnaround portrait on a clean background) for each character so Swap Cast replaces the original character in the exact same pose and position!</div>
           <div style="display:flex;gap:6px;margin-bottom:6px;">
             <button id="btnGenAllChars" class="btn-s" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin:0;">⚡ Gen Missing Imgs</button>
             <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Apply Cast & Update Story</button>
@@ -162,8 +166,19 @@
         </div>
 
         <div id="sbDrawer" style="display:none;margin-bottom:8px;">
+          <div id="panelAskBox" class="ask-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <b id="panelAskTitle" style="font-size:0.78rem;color:#fbbf24;">🔎 Inspect / Ask About Panel #1</b>
+              <span onclick="closeAskPanel()" style="color:#fca5a5;cursor:pointer;font-weight:900;font-size:0.8rem;">✕</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" id="panelAskInput" placeholder="Ask why Panel looks different or report a mistake..." style="flex:1;background:#090d16;border:1px solid #475569;border-radius:8px;padding:7px 9px;color:#fff;font-size:0.76rem;">
+              <button type="button" id="btnSubmitAskPanel" class="pill" style="background:#d97706;border-color:#fbbf24;color:#fff;padding:7px 12px;">Check & Fix</button>
+            </div>
+            <div id="panelAskReply" class="ask-reply"></div>
+          </div>
           <div style="display:flex;gap:6px;margin-bottom:6px;">
-            <button id="btnGenStoryboard" class="btn-s" style="flex:1;background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin:0;">🎞️ Gen/Swap All Panels</button>
+            <button id="btnGenStoryboard" class="btn-s" style="flex:1;background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin:0;">🎞️ Swap Cast on All Panels</button>
             <button type="button" id="btnRecharSb" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Sync Story & Prompts</button>
           </div>
           <div id="microGrid" class="grid2"></div>
@@ -230,7 +245,7 @@
 </div>
 <div id="hist" class="box" style="display:none;"></div>
 <script>
-let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidFileObj=null,refVidDur=10,isVidSource=false,activeCat=null,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='',currentProjId=null;
+let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidFileObj=null,refVidDur=10,isVidSource=false,activeCat=null,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='',currentProjId=null,askTarget=null;
 const el=id=>document.getElementById(id),err=m=>{el('errBox').innerText=m;el('errBox').style.display='block';};
 
 function updateCharCount(){el('charCountLbl').innerText=el('prompt').value.length+' chars';}
@@ -247,7 +262,7 @@ function saveCurrentProject(){
   if(!txt&&!sheet.length&&!fullVidMasterScript)return;
   if(!currentProjId)currentProjId='proj_'+Date.now();
   const cleanSheet=sheet.map(c=>({name:c.name,type:c.type,videoObservation:c.videoObservation,imagePrompt:c.imagePrompt,visual:c.visual}));
-  const cleanEps=eps.map(e=>({...e,sbImg:null,microShots:(e.microShots||[]).map(m=>({...m,img:null}))}));
+  const cleanEps=eps.map(e=>({...e,sbImg:null,microShots:(e.microShots||[]).map(m=>({...m,img:null,origVidFrame:null}))}));
   const title=(txt||fullVidSummary||'Untitled Project').slice(0,68);
   const item={id:currentProjId,title,updatedAt:new Date().toLocaleString(),mode,prompt:el('prompt').value,durVal:el('scriptDurVal').value,durUnit:el('scriptDurUnit').value,fullVidSummary,fullVidMasterScript,sheet:cleanSheet,eps:cleanEps};
   const list=getSavedProjects().filter(p=>p.id!==currentProjId);
@@ -350,23 +365,93 @@ function buildCurrentVidScript(){
   const promptsTxt=curSheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nRole & Need: '+(c.videoObservation||c.visual||'')+'\nImage Prompt: '+(c.imagePrompt||c.visual||'')).join('\n\n');
   if(selectedSeg!=='all'&&curEps[0]){
     const ep=curEps[0];
-    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Panel '+(k+1)+' ['+(m.time||'')+']:\n    Action & Camera: '+m.action+'\n    Panel Image Prompt: '+(m.imagePrompt||m.prompt||'')+'\n    Elements: '+(m.elements||[]).join(', ')).join('\n\n');
+    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Panel #'+(m.panelNum||(k+1))+' ['+(m.time||'')+']:\n    Video Motion Prompt: '+m.action+'\n    Panel Image Prompt: '+(m.imagePrompt||m.prompt||'')+'\n    Elements: '+(m.elements||[]).join(', ')).join('\n\n');
     return '=== SELECTED SEGMENT: '+(ep.timeRange||'Shot')+' ===\n\n'+(ep.deepScript||ep.scene)+'\n\n==============================\nSTORYBOARD PANELS ('+(ep.microShots||[]).length+')\n==============================\n\n'+msTxt+'\n\n==============================\nCASTS, ENVIRONMENTS & ELEMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt;
   }
   const sbTxt=curEps.map((e,i)=>'Segment '+(i+1)+' ['+(e.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+']: '+(e.scene||e.storyboardPrompt||'')).join('\n\n');
   return (fullVidMasterScript||fullVidSummary)+'\n\n==============================\nCASTS, ENVIRONMENTS & ELEMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt+'\n\n==============================\nTIMELINE SEGMENTS\n==============================\n\n'+sbTxt;
 }
 
-function openFs(t,title){el('fsTitle').innerText=title||'📜 Deep Director Script & Storyboard';el('fsBody').innerText=t;el('fsModal').style.display='flex';}
-el('btnFsClose').onclick=()=>{el('fsModal').style.display='none';};
+function openFs(t,title){el('fsTitle').innerText=title||'📜 Deep Director Script & Storyboard';el('btnFsCopy').style.display='inline-block';el('fsBody').innerText=t;el('fsModal').style.display='flex';}
+window.viewImgModal=(src,title)=>{
+  if(!src)return;
+  el('fsTitle').innerText=title||'🖼️ Storyboard Panel Preview';
+  el('btnFsCopy').style.display='none';
+  el('fsBody').innerHTML='<div style="text-align:center;"><img src="'+src+'" style="max-width:100%;max-height:72vh;border-radius:12px;border:1px solid #334155;"><div style="margin-top:12px;"><a href="'+src+'" download="'+(title||'IZE_Panel').replace(/[^a-zA-Z0-9_-]/g,'_')+'.jpg" class="pill" style="background:#059669;border-color:#10b981;padding:10px 18px;font-size:0.85rem;text-decoration:none;display:inline-block;">⬇️ Download Image</a></div></div>';
+  el('fsModal').style.display='flex';
+};
+el('btnFsClose').onclick=()=>{el('fsModal').style.display='none';el('btnFsCopy').style.display='inline-block';};
 el('btnFsCopy').onclick=()=>{navigator.clipboard.writeText(el('fsBody').innerText);el('btnFsCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnFsCopy').innerText='📋 Copy All';},1400);};
 el('btnViewFullVidScript').onclick=()=>{const txt=buildCurrentVidScript();if(txt)openFs(txt,selectedSeg==='all'?'📜 Full Production Deep Script':'📜 Segment Script ('+(getActiveEps()[0]?.timeRange||'')+')');};
 el('btnCopyVidScript').onclick=()=>{const txt=buildCurrentVidScript();if(!txt)return;navigator.clipboard.writeText(txt);el('btnCopyVidScript').innerText='✓ Copied!';setTimeout(()=>{el('btnCopyVidScript').innerText='📋 Copy Deep Script';},1400);};
 el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Full Story Script');
 el('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText(el('storyOut').innerText);el('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnStoryCopy').innerText='📋 Copy Script';},1400);};
 
+window.openAskPanel=(epIdx,mIdx,pNum)=>{
+  const ms=eps[epIdx]?.microShots?.[mIdx];
+  if(!ms)return;
+  askTarget={epIdx,mIdx,pNum};
+  el('panelAskTitle').innerText='🔎 Inspect / Ask About Panel #'+pNum+' ('+(ms.time||'')+')';
+  el('panelAskInput').value='';
+  el('panelAskReply').style.display='none';
+  el('panelAskBox').style.display='block';
+  el('panelAskBox').scrollIntoView({behavior:'smooth',block:'nearest'});
+};
+window.closeAskPanel=()=>{el('panelAskBox').style.display='none';askTarget=null;};
+el('btnSubmitAskPanel').onclick=async()=>{
+  el('errBox').style.display='none';
+  if(!askTarget)return;
+  const q=el('panelAskInput').value.trim();
+  if(!q)return err('Please write your question or explain what looks wrong in Panel #'+askTarget.pNum+'.');
+  const gk=localStorage.getItem('gem_api_key')||'';
+  if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
+  const {epIdx,mIdx,pNum}=askTarget;
+  const ep=eps[epIdx],ms=ep?.microShots?.[mIdx];
+  if(!ms)return;
+  el('btnSubmitAskPanel').disabled=true;
+  el('btnSubmitAskPanel').innerText='Checking...';
+  el('panelAskReply').style.display='block';
+  el('panelAskReply').innerHTML='<span style="color:#38bdf8;">⏳ AI Director is inspecting Panel #'+pNum+' image and comparing with prompts...</span>';
+  try{
+    const tm=String(ms.time||'').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
+    const midSec=tm?((parseFloat(tm[1])+parseFloat(tm[2]))/2):(epIdx*6+mIdx*0.8+0.3);
+    const frameImg=ms.origVidFrame||ms.img||(await grabVidFrameAt(midSec));
+    const res=await fetch('/api/inspect-panel',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        panelNum:pNum,
+        timeRange:ms.time||'',
+        panelImg:frameImg,
+        currentAction:ms.action||'',
+        currentImagePrompt:ms.imagePrompt||ms.prompt||'',
+        segmentScene:ep.scene||'',
+        userQuestion:q,
+        geminiKey:gk
+      })
+    });
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'Inspection failed.');
+    if(d.verdict==='ai_corrected'){
+      if(d.fixedAction)ms.action=d.fixedAction;
+      if(d.fixedImagePrompt){ms.imagePrompt=d.fixedImagePrompt;ms.prompt=d.fixedImagePrompt;}
+      if(d.fixedScene)ep.scene=d.fixedScene;
+      renderSheet();
+      saveCurrentProject();
+      el('panelAskReply').innerHTML='<div style="color:#34d399;font-weight:800;margin-bottom:4px;">✅ Mistake Confirmed & Panel #'+pNum+' Fixed Automatically!</div><div>'+d.explanation+'</div>';
+    }else{
+      el('panelAskReply').innerHTML='<div style="color:#fbbf24;font-weight:800;margin-bottom:4px;">💡 Director Advice (Panel #'+pNum+' Matches the Video):</div><div>'+d.explanation+'</div>';
+    }
+  }catch(e){
+    el('panelAskReply').innerHTML='<span style="color:#fca5a5;">⚠️ '+e.message+'</span>';
+  }finally{
+    el('btnSubmitAskPanel').disabled=false;
+    el('btnSubmitAskPanel').innerText='Check & Fix';
+  }
+};
+
 function setAnalyzeBar(txt,pct){el('analyzeProgBox').style.display='block';el('analyzeProgTxt').innerText=txt;el('analyzeProgPct').innerText=pct+'%';el('analyzeProgBar').style.width=pct+'%';}
-function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*7)+4;if(c>92)c=92;setAnalyzeBar(c>50?'AI reading every storyboard panel & writing prompts...':txt,c);}},350);}
+function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*7)+4;if(c>92)c=92;setAnalyzeBar(c>50?'AI reading every storyboard panel & writing video motion prompts...':txt,c);}},350);}
 function endAnalyzeBar(ok,msg){clearInterval(analyzeTimer);if(ok){setAnalyzeBar(msg||'✓ Complete!',100);setTimeout(()=>{el('analyzeProgBox').style.display='none';},1200);}else{el('analyzeProgBox').style.display='none';}}
 
 function updateBal(){const b=parseFloat(localStorage.getItem('rep_wallet_usd')||'0');el('bal').innerText='$'+b.toFixed(2);el('balFull').innerText='$'+b.toFixed(2)+' (TZS '+Math.round(b*2650).toLocaleString()+')';}
@@ -493,13 +578,17 @@ el('btnAnalyzeRefVid').onclick=async()=>{
     fullVidMasterScript=d.fullScript||'';
     if(!userTyped&&fullVidSummary){el('prompt').value=fullVidSummary;updateCharCount();}
     sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;activeCat='sb';
+    let globalIdx=0;
     eps.forEach(ep=>{
-      (ep.microShots||[]).forEach((ms,idx)=>{
-        const fObj=sampledFrames[typeof ms.frameIdx==='number'?ms.frameIdx:idx]||sampledFrames[idx];
+      (ep.microShots||[]).forEach(ms=>{
+        const fIdx=typeof ms.frameIdx==='number'?ms.frameIdx:globalIdx;
+        if(!ms.panelNum)ms.panelNum=globalIdx+1;
+        const fObj=sampledFrames[fIdx]||sampledFrames[globalIdx];
         if(fObj){
           ms.img=fObj.hdImg;
           ms.origVidFrame=fObj.hdImg;
         }
+        globalIdx++;
       });
     });
     el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
@@ -517,7 +606,7 @@ async function runSyncCastAndStory(){
   const isDefaultSummary=currentTxt===fullVidSummary;
   const userPrompt=isDefaultSummary?'':currentTxt;
   const hasImg=sheet.some(c=>c.img&&c.img.startsWith('data:image'));
-  if(!hasImg&&!userPrompt)return err('Upload at least 1 character/env image (+ Upload) OR write your custom character changes in the text box first!');
+  if(!hasImg&&!userPrompt)return err('Upload at least 1 Character Sheet image (+ Upload) OR write your custom character changes in the text box first!');
   el('btnRechar').disabled=true;el('btnRecharSb').disabled=true;
   startAnalyzeBar('🔄 Reading Storyboard Panels & Updating Entire Story + Prompts...',25);
   try{
@@ -603,7 +692,8 @@ function calc(){
 el('model').onchange=calc;el('dur').onchange=calc;el('vidRes').onchange=calc;el('imgRes').onchange=calc;el('izeTimeVal').oninput=calc;el('izeTimeUnit').onchange=calc;el('izeEpCount').oninput=calc;calc();
 
 window.copyAssetPrompt=(idx,b)=>{if(!sheet[idx])return;navigator.clipboard.writeText(sheet[idx].imagePrompt||sheet[idx].visual||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
-window.copyMicroPrompt=(epIdx,mIdx,b)=>{const ms=eps[epIdx]?.microShots?.[mIdx];if(!ms)return;navigator.clipboard.writeText(ms.imagePrompt||ms.prompt||ms.action||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
+window.copyMotionPrompt=(epIdx,mIdx,b)=>{const ms=eps[epIdx]?.microShots?.[mIdx];if(!ms)return;navigator.clipboard.writeText(ms.action||'');b.innerText='✓';setTimeout(()=>{b.innerText='🎬';},1200);};
+window.copyMicroPrompt=(epIdx,mIdx,b)=>{const ms=eps[epIdx]?.microShots?.[mIdx];if(!ms)return;navigator.clipboard.writeText(ms.imagePrompt||ms.prompt||ms.action||'');b.innerText='✓';setTimeout(()=>{b.innerText='🎨';},1200);};
 
 function renderSheet(){
   const open=el('sheetBody').style.display!=='none';
@@ -613,11 +703,16 @@ function renderSheet(){
   const envs=visibleSheet.filter(c=>getCatKey(c)==='env');
   const elems=visibleSheet.filter(c=>getCatKey(c)==='elem');
 
+  let runningNum=1;
+  eps.forEach(ep=>{
+    (ep.microShots||[]).forEach(m=>{if(!m.panelNum)m.panelNum=runningNum;runningNum++;});
+  });
+
   const allMicros=[];
   visibleEps.forEach(ep=>{
     const epIdx=eps.indexOf(ep);
-    const list=Array.isArray(ep.microShots)&&ep.microShots.length?ep.microShots:[{time:ep.timeRange||'',action:ep.scene,elements:ep.charactersInScene||[],imagePrompt:ep.storyboardPrompt||ep.scene,img:ep.sbImg}];
-    list.forEach((m,mIdx)=>allMicros.push({epIdx,mIdx,m}));
+    const list=Array.isArray(ep.microShots)&&ep.microShots.length?ep.microShots:[{panelNum:epIdx+1,time:ep.timeRange||'',action:ep.scene,elements:ep.charactersInScene||[],imagePrompt:ep.storyboardPrompt||ep.scene,img:ep.sbImg}];
+    list.forEach((m,mIdx)=>allMicros.push({epIdx,mIdx,m,pNum:m.panelNum||(mIdx+1)}));
   });
 
   el('cntCast').innerText=casts.length;
@@ -635,19 +730,23 @@ function renderSheet(){
 
   if(activeCat==='sb'){
     el('sbDrawer').style.display='block';
-    el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>{
+    el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m,pNum})=>{
       const imgPrm=m.imagePrompt||m.prompt||m.action||'';
-      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#f472b6;">Panel #'+(mIdx+1)+' · '+(m.time||'')+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'<div style="font-size:0.66rem;color:#e2e8f0;margin-top:4px;"><b style="color:#38bdf8;">🎬 Action:</b> '+(m.action||'')+'</div><div style="font-size:0.64rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+imgPrm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Swap Cast</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div></div>';
+      const isSwapped=Boolean(m.origVidFrame&&m.img&&m.img!==m.origVidFrame);
+      const panelTitle='Panel #'+pNum+' · '+(m.time||'');
+      const resetIcon=isSwapped?'<span title="Restore Original Screenshot" onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fbbf24;cursor:pointer;font-weight:900;padding:0 4px;">X</span>':(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;padding:0 4px;">X</span>':'');
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#f472b6;">'+panelTitle+'</b>'+resetIcon+'</div>'+(m.img?'<img src="'+m.img+'" onclick="viewImgModal(\''+m.img+'\',\''+panelTitle+'\')" class="out" style="cursor:pointer;">':'')+'<div style="display:flex;gap:3px;margin-top:5px;">'+(m.img?'<button type="button" class="pill" style="flex:1;background:#1e293b;border-color:#38bdf8;color:#7dd3fc;padding:4px 2px;font-size:0.63rem;" onclick="viewImgModal(\''+m.img+'\',\''+panelTitle+'\')">👁️ View</button><a href="'+m.img+'" download="IZE_Panel_'+pNum+'.jpg" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;padding:4px 2px;font-size:0.63rem;text-align:center;text-decoration:none;">⬇️ Save</a>':'')+'<button type="button" class="pill" style="flex:1;background:#78350f;border-color:#f59e0b;color:#fde68a;padding:4px 2px;font-size:0.63rem;" onclick="openAskPanel('+epIdx+','+mIdx+','+pNum+')">🔎 Ask / Fix</button></div><div style="font-size:0.66rem;color:#e2e8f0;margin-top:5px;"><b style="color:#38bdf8;">🎬 Video Motion:</b> '+(m.action||'')+'</div><div style="font-size:0.64rem;color:#a7f3d0;margin-top:4px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Image Prompt:</b> '+imgPrm+'</div><div style="display:flex;gap:3px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.64rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Swap Cast</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.64rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" title="Copy Video Motion Prompt" class="pill" style="background:#0284c7;padding:5px 5px;font-size:0.64rem;" onclick="copyMotionPrompt('+epIdx+','+mIdx+',this)">🎬</button><button type="button" title="Copy Image Prompt" class="pill" style="background:#334155;padding:5px 5px;font-size:0.64rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">🎨</button></div></div>';
     }).join('');
   }else if(activeCat){
     el('catDrawer').style.display='block';
+    el('castRecTip').style.display=activeCat==='cast'?'block':'none';
     const filtered=visibleSheet.map((c,idx)=>({c,idx})).filter(({c})=>getCatKey(c)===activeCat);
     el('btnGenAllChars').style.display=filtered.some(({c})=>!c.img)?'inline-block':'none';
     el('sheetGrid').innerHTML=filtered.length?filtered.map(({c,idx})=>{
       const obs=c.videoObservation||c.visual||'Required asset';
-      const prm=c.imagePrompt||c.visual||('Cinematic portrait of '+c.name);
+      const prm=c.imagePrompt||c.visual||('Character sheet portrait of '+c.name);
       const badgeCol=activeCat==='env'?'#34d399':(activeCat==='elem'?'#fbbf24':'#38bdf8');
-      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;font-weight:800;color:'+badgeCol+';">['+(c.type||'Asset')+']</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div>'+(c.img?'<img src="'+c.img+'" class="out">':'')+'<div style="font-size:0.66rem;color:#cbd5e1;margin-top:3px;"><b style="color:#38bdf8;">📌 Need:</b> '+obs+'</div><div style="font-size:0.65rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+prm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div></div>';
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;font-weight:800;color:'+badgeCol+';">['+(c.type||'Asset')+']</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div>'+(c.img?'<img src="'+c.img+'" onclick="viewImgModal(\''+c.img+'\',\''+c.name+'\')" class="out" style="cursor:pointer;">':'')+'<div style="font-size:0.66rem;color:#cbd5e1;margin-top:3px;"><b style="color:#38bdf8;">📌 Role:</b> '+obs+'</div><div style="font-size:0.65rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+prm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Sheet<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div></div>';
     }).join(''):'<div style="font-size:0.74rem;color:#94a3b8;padding:6px;">No items in this category yet.</div>';
   }
 }
@@ -667,19 +766,48 @@ async function grabVidFrameAt(sec,maxW=768,qual=0.85){
 }
 
 window.uploadMicroImg=(epIdx,mIdx,inp)=>{if(inp.files[0])compressImg(inp.files[0],u=>{if(!eps[epIdx].microShots)eps[epIdx].microShots=[{time:eps[epIdx].timeRange,action:eps[epIdx].scene}];eps[epIdx].microShots[mIdx].img=u;renderSheet();});};
-window.clearMicroImg=(epIdx,mIdx)=>{if(eps[epIdx]?.microShots?.[mIdx])eps[epIdx].microShots[mIdx].img=null;renderSheet();};
+window.clearMicroImg=async(epIdx,mIdx)=>{
+  const ms=eps[epIdx]?.microShots?.[mIdx];
+  if(!ms)return;
+  if(ms.origVidFrame){
+    ms.img=ms.origVidFrame;
+  }else if(isVidSource){
+    const tm=String(ms.time||'').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
+    const midSec=tm?((parseFloat(tm[1])+parseFloat(tm[2]))/2):(epIdx*6+mIdx*0.8+0.3);
+    const fresh=await grabVidFrameAt(midSec);
+    if(fresh){ms.origVidFrame=fresh;ms.img=fresh;}
+  }else{
+    ms.img=null;
+  }
+  renderSheet();
+};
 window.genMicroImg=async(epIdx,mIdx)=>{
   const ep=eps[epIdx];if(!ep)return;
   if(!Array.isArray(ep.microShots)||!ep.microShots.length)ep.microShots=[{time:ep.timeRange,action:ep.scene,elements:ep.charactersInScene||[],imagePrompt:ep.storyboardPrompt||ep.scene}];
   const m=ep.microShots[mIdx];
+  const uploadedCasts=sheet.filter(c=>c.img&&c.img.startsWith('data:image'));
+  if(!uploadedCasts.length)return err('Please upload or generate at least 1 Character Sheet image inside Cast / Env first before tapping Swap Cast!');
   const b=el('btnMs_'+epIdx+'_'+mIdx);if(b){b.innerText='...';b.disabled=true;}
   const names=Array.isArray(m.elements)&&m.elements.length?m.elements:(ep.charactersInScene||[]);
   const matchedImgs=[],castProfiles=[];
-  names.forEach(nm=>{const f=sheet.find(c=>(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));if(f){castProfiles.push(f.name+': '+(f.imagePrompt||f.visual));if(f.img&&!matchedImgs.includes(f.img))matchedImgs.push(f.img);}});
-  sheet.forEach(c=>{if(c.img&&!matchedImgs.includes(c.img)&&matchedImgs.length<4)matchedImgs.push(c.img);});
+  names.forEach(nm=>{
+    const f=sheet.find(c=>c.img&&(c.name.toLowerCase().includes(nm.toLowerCase())||nm.toLowerCase().includes(c.name.toLowerCase())));
+    if(f){
+      castProfiles.push('Replace "' + nm + '" with Character Sheet "' + f.name + '": ' + (f.imagePrompt||f.visual));
+      if(!matchedImgs.includes(f.img))matchedImgs.push(f.img);
+    }
+  });
+  uploadedCasts.forEach(c=>{
+    if(!matchedImgs.includes(c.img)&&matchedImgs.length<4){
+      matchedImgs.push(c.img);
+      castProfiles.push('Character Sheet "' + c.name + '": ' + (c.imagePrompt||c.visual));
+    }
+  });
   const tm=String(m.time||'').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
   const midSec=tm?((parseFloat(tm[1])+parseFloat(tm[2]))/2):(epIdx*6+mIdx*0.8+0.3);
+  if(!m.origVidFrame&&m.img&&m.img.startsWith('data:image'))m.origVidFrame=m.img;
   const vidFrame=m.origVidFrame||(await grabVidFrameAt(midSec));
+  if(vidFrame&&!m.origVidFrame)m.origVidFrame=vidFrame;
   const finalImgPrompt=m.imagePrompt||m.prompt||m.action;
   try{
     const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:finalImgPrompt,castProfiles,videoFrame:vidFrame,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
@@ -690,16 +818,18 @@ window.genMicroImg=async(epIdx,mIdx)=>{
 el('btnGenStoryboard').onclick=async()=>{
   const targetEps=getActiveEps();
   if(!targetEps.length)return err('Analyze story or reference video first!');
+  const uploadedCasts=sheet.filter(c=>c.img&&c.img.startsWith('data:image'));
+  if(!uploadedCasts.length)return err('Please upload or generate at least 1 Character Sheet image inside Cast / Env first!');
   el('btnGenStoryboard').disabled=true;
   for(let i=0;i<targetEps.length;i++){
     const epIdx=eps.indexOf(targetEps[i]);
     const list=Array.isArray(targetEps[i].microShots)&&targetEps[i].microShots.length?targetEps[i].microShots:[{time:targetEps[i].timeRange,action:targetEps[i].scene}];
     for(let k=0;k<list.length;k++){
-      el('btnGenStoryboard').innerText='⏳ Rendering Panel '+(k+1)+'/'+list.length+'...';
+      el('btnGenStoryboard').innerText='⏳ Swapping Panel '+(k+1)+'/'+list.length+'...';
       await window.genMicroImg(epIdx,k);
     }
   }
-  el('btnGenStoryboard').innerText='🎞️ Gen/Swap All Panels';
+  el('btnGenStoryboard').innerText='🎞️ Swap Cast on All Panels';
   el('btnGenStoryboard').disabled=false;
 };
 
