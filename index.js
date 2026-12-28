@@ -14,7 +14,7 @@ const repHost = ['https://', 'api.', 'replicate.com'].join('');
 const oaiHost = ['https://', 'api.', 'openai.com'].join('');
 const gemHost = ['https://', 'generativelanguage.', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
-const GEM_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
@@ -396,7 +396,7 @@ app.post('/api/recharacterize', async (req, res) => {
     const timer = setTimeout(() => controller.abort(), 30000);
     let lastErr = 'Timed out or failed to apply prompt & cast.';
     try {
-      for (const mdl of ['gemini-3.5-flash-lite', 'gemini-3.5-flash']) {
+      for (const mdl of GEM_MODELS) {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
           body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
