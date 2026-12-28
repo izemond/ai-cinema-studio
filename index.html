@@ -90,11 +90,11 @@
 
     <div class="prompt-box">
       <div class="prompt-hint">
-        <span>✍️ Eleza wazo lako kuanzia mwanzo hadi mwisho (Deep Explanation)</span>
+        <span>✍️ Describe your idea deeply from start to finish (Deep Explanation)</span>
         <span id="charCountLbl" style="color:#94a3b8;font-size:0.68rem;">0 chars</span>
       </div>
       <div style="display:flex;gap:8px;align-items:flex-start;">
-        <textarea id="prompt" placeholder="Eleza wazo lako kwa kina kuanzia linapotaka lianzie mpaka litakapoishia (wahusika, mazingira, tukio la kwanza, kilele, na mwisho)..."></textarea>
+        <textarea id="prompt" placeholder="Write a deep explanation of your idea from where you want it to begin until the very end (characters, setting, opening scene, climax, and ending)..."></textarea>
         <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;"><img id="refThumb" style="width:54px;height:54px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;"><span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;display:block;">Remove</span></div>
       </div>
     </div>
@@ -281,10 +281,10 @@ function renderHistory(){
   const list=getSavedProjects();
   el('histCnt').innerText=list.length;
   if(!list.length){
-    el('hist').innerHTML='<div style="text-align:center;color:#94a3b8;padding:18px;font-size:0.85rem;">Hakuna chat/mradi uliohifadhiwa bado. Andika wazo lako uanze!</div>';
+    el('hist').innerHTML='<div style="text-align:center;color:#94a3b8;padding:18px;font-size:0.85rem;">No saved chats or projects yet. Write your idea to start!</div>';
     return;
   }
-  el('hist').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#38bdf8;">📂 Miradi & Chat Zako ('+list.length+')</b><span style="font-size:0.72rem;color:#94a3b8;">Gusa kuendelea</span></div>'+list.map(p=>'<div class="hist-item'+(p.id===currentProjId?' active':'')+'" onclick="loadProject(\''+p.id+'\')"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.84rem;color:#f8fafc;">'+p.title+'</b><span onclick="deleteProject(\''+p.id+'\',event)" style="color:#fca5a5;font-size:0.75rem;padding:2px 6px;">✕</span></div><div style="font-size:0.7rem;color:#94a3b8;margin-top:4px;">🕒 '+p.updatedAt+' · '+((p.sheet||[]).length)+' Assets · '+((p.eps||[]).length)+' Segments</div></div>').join('');
+  el('hist').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#38bdf8;">📂 Saved Projects & Chats ('+list.length+')</b><span style="font-size:0.72rem;color:#94a3b8;">Tap to continue</span></div>'+list.map(p=>'<div class="hist-item'+(p.id===currentProjId?' active':'')+'" onclick="loadProject(\''+p.id+'\')"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.84rem;color:#f8fafc;">'+p.title+'</b><span onclick="deleteProject(\''+p.id+'\',event)" style="color:#fca5a5;font-size:0.75rem;padding:2px 6px;">✕</span></div><div style="font-size:0.7rem;color:#94a3b8;margin-top:4px;">🕒 '+p.updatedAt+' · '+((p.sheet||[]).length)+' Assets · '+((p.eps||[]).length)+' Segments</div></div>').join('');
 }
 el('btnNewChat').onclick=()=>{
   currentProjId='proj_'+Date.now();
@@ -432,7 +432,7 @@ function renderSegButtons(){
 el('btnAnalyzeIdeaScript').onclick=async()=>{
   el('errBox').style.display='none';
   const idea=el('prompt').value.trim();
-  if(!idea)return err('Eleza wazo lako kuanzia mwanzo hadi mwisho kwanza!');
+  if(!idea)return err('Please write a deep explanation of your idea from start to finish first!');
   const v=Math.max(1,parseFloat(el('scriptDurVal').value||30));
   const u=el('scriptDurUnit').value||'sec';
   const totalSec=Math.round(u==='sec'?v:(u==='min'?v*60:v*3600));
