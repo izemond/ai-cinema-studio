@@ -153,8 +153,10 @@ async function callReplicate(model, input, apiKey, job) {
   return Array.isArray(pred.output) ? pred.output[0] : pred.output;
 }
 
-function localAnalyze(story, count) {
+function localAnalyze(story, count, totalSec) {
   const n = Math.max(1, parseInt(count) || 3);
+  const dur = Math.max(5, parseInt(totalSec) || (n * 10));
+  const segLen = Math.max(1, Math.round(dur / n));
   const stop = new Set(['The','This','That','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her']);
   const freq = {};
   (story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || []).forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
@@ -162,19 +164,19 @@ function localAnalyze(story, count) {
     name, type: 'Cast', videoObservation: 'Key character in story', imagePrompt: 'Medium portrait of ' + name + ' inside story environment: ' + story.slice(0, 160), visual: 'Medium portrait of ' + name
   }));
   characters.push({ name: 'Main Environment', type: 'Environment', videoObservation: 'Primary filming location', imagePrompt: 'Wide establishing shot of the environment: ' + story.slice(0, 180), visual: 'Wide shot of setting' });
-  characters.push({ name: 'Key Story Prop / Element', type: 'Element', videoObservation: 'Essential visual prop/element needed for the scene', imagePrompt: 'Close-up studio prop shot of the essential story element: ' + story.slice(0, 140), visual: 'Close-up of key prop' });
+  characters.push({ name: 'Key Story Element', type: 'Element', videoObservation: 'Essential visual prop/element needed for the scene', imagePrompt: 'Close-up studio prop shot of the essential story element: ' + story.slice(0, 140), visual: 'Close-up of key prop' });
   const sents = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 6);
   const episodes = Array.from({ length: n }, (_, i) => {
     const ch = sents[i % Math.max(1, sents.length)] || story;
     const inv = characters.map(c => c.name);
-    const s0 = i * 10;
+    const s0 = i * segLen, s1 = i === n - 1 ? dur : (i + 1) * segLen, mid = Math.round((s0 + s1) / 2);
     const microShots = [
-      { time: s0 + '-' + (s0 + 5) + 's', action: ch, elements: inv, imagePrompt: 'Establishing shot: ' + ch },
-      { time: (s0 + 5) + '-' + (s0 + 10) + 's', action: ch, elements: inv, imagePrompt: 'Close action shot: ' + ch }
+      { time: s0 + '-' + mid + 's', action: ch, elements: inv, imagePrompt: 'Establishing shot: ' + ch },
+      { time: mid + '-' + s1 + 's', action: ch, elements: inv, imagePrompt: 'Close action shot: ' + ch }
     ];
     const ep = {
-      timeRange: s0 + '-' + (s0 + 10) + 's',
-      durationSec: 10,
+      timeRange: s0 + '-' + s1 + 's',
+      durationSec: Math.max(1, s1 - s0),
       character: inv[0],
       charactersInScene: inv,
       microShots,
@@ -184,21 +186,23 @@ function localAnalyze(story, count) {
     ep.deepScript = buildDeepSegmentScript(ep);
     return ep;
   });
-  const fullScript = 'FULL DEEP PRODUCTION SCRIPT\n' + story + '\n\n' + episodes.map(e => e.deepScript).join('\n\n');
+  const fullScript = 'FULL DEEP PRODUCTION SCRIPT (' + dur + 's)\n' + story + '\n\n' + episodes.map(e => e.deepScript).join('\n\n');
   return { storySummary: story, fullScript, characters, episodes };
 }
 
-async function aiBreakdown(story, count, apiKey) {
+async function aiBreakdown(story, count, apiKey, totalSec) {
+  const dur = Math.max(5, parseInt(totalSec) || 30);
+  const segCount = Math.min(12, Math.max(2, parseInt(count) || Math.ceil(dur / 10)));
   if (apiKey && story) {
     const prompt = 'You are an Elite Film Screenwriter & Production Designer.\n' +
       FORENSIC_PROMPT_RULES +
-      'Analyze the user\'s story/voice idea deeply. Extract EVERY required asset to complete this video:\n' +
+      'Analyze the user\'s story/voice idea deeply for a ' + dur + '-second production (' + segCount + ' continuous segments from 0s to ' + dur + 's). Extract EVERY required asset to complete this video:\n' +
       '1) "Cast" (every main & supporting character with face, skin tone, outfit & role),\n' +
       '2) "Environment" (every location, terrain, lighting & weather setting),\n' +
       '3) "Element" (every critical prop, vehicle, weapon, artifact, SFX/VFX element needed to complete the video).\n' +
-      'Break the story into ' + count + ' sequential segments. Inside each segment, create sequential shot breakdowns in "microShots" with exact camera angles, actions, and 5-sentence image prompts.\n' +
+      'Break the ' + dur + 's timeline into ' + segCount + ' sequential segments ending at EXACTLY ' + dur + 's. Inside each segment, create sequential shot breakdowns in "microShots" with exact camera angles, actions, and 5-sentence image prompts.\n' +
       'User Idea / Voice Transcript: "' + story + '"\n' +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence cinematic logline & summary","characters":[{"name":"EXACT_NAME","type":"Cast | Environment | Element","videoObservation":"Why & how this asset is needed to complete the video","imagePrompt":"Detailed 3-sentence visual prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-3s","action":"Short 1-2 sentence action, camera angle & dialogue/SFX","elements":["NAMES"],"imagePrompt":"Seamless 5-sentence photorealistic reference image paragraph"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic production script."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence cinematic logline & summary","characters":[{"name":"EXACT_NAME","type":"Cast | Environment | Element","videoObservation":"Why & how this asset is needed to complete the video","imagePrompt":"Detailed 3-sentence visual prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-5s","action":"Short 1-2 sentence action, camera angle & dialogue/SFX","elements":["NAMES"],"imagePrompt":"Seamless 5-sentence photorealistic reference image paragraph"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic production script."}]}';
     for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
@@ -212,7 +216,7 @@ async function aiBreakdown(story, count, apiKey) {
             const p = JSON.parse(m[0]);
             if (p.characters && Array.isArray(p.episodes)) {
               p.episodes.forEach(ep => { ep.deepScript = buildDeepSegmentScript(ep); });
-              p.fullScript = 'FULL DEEP PRODUCTION SCRIPT\n' + (p.storySummary || story) + '\n\n' + p.episodes.map(e => e.deepScript).join('\n\n');
+              p.fullScript = 'FULL DEEP PRODUCTION SCRIPT (' + dur + 's)\n' + (p.storySummary || story) + '\n\n' + p.episodes.map(e => e.deepScript).join('\n\n');
               return p;
             }
           }
@@ -220,7 +224,7 @@ async function aiBreakdown(story, count, apiKey) {
       } catch (e) {}
     }
   }
-  return localAnalyze(story || '', count);
+  return localAnalyze(story || '', segCount, dur);
 }
 
 app.post('/api/analyze-video', async (req, res) => {
@@ -428,8 +432,8 @@ async function mergeClips(urls, jobId) {
 }
 
 app.post('/api/analyze-story', async (req, res) => {
-  const { story, episodeCount, geminiKey } = req.body;
-  res.json(await aiBreakdown(story, Math.max(1, parseInt(episodeCount) || 3), process.env.GEMINI_API_KEY || geminiKey));
+  const { story, episodeCount, totalSec, geminiKey } = req.body;
+  res.json(await aiBreakdown(story, episodeCount, process.env.GEMINI_API_KEY || geminiKey, totalSec));
 });
 
 app.post('/api/generate-image', async (req, res) => {
