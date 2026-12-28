@@ -17,10 +17,12 @@ const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
-  '- "action" (Video Observation): Short 1-to-2 sentence literal summary of the SPECIFIC physical movement happening at this exact timestamp.\n' +
-  '- "imagePrompt" (Deep Forensic Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels, NO copyrighted anime/movie character names like Goku or Majin Buu—describe exact physical appearance instead!). CRITICAL RULES:\n' +
-  '  A) EXACT CAMERA & POSE GEOMETRY: Preserve the EXACT camera angle, foreground object placement (e.g., over-the-shoulder close-up of a fist in the right foreground), and exact body/limb positions visible in the video at this timestamp. Start every frame with the specific action phase and limb placement.\n' +
-  '  B) 360-DEGREE SHARP ENVIRONMENT INVENTORY: Dedicate 2 full sentences to EVERY visible environmental detail in sharp focus across all 5 zones: (1) ground/surface texture beneath them, (2) left-side terrain/structures, (3) right-side terrain/structures, (4) overhead sky/clouds/girders, and (5) how the background shifted compared to the previous frame.\n';
+  '- "action" (Video Observation): Short 1-to-2 sentence literal summary of ONLY what is physically visible inside the frame at this timestamp.\n' +
+  '- "imagePrompt" (Deep Shot-Matched Image Prompt): Write ONE seamless 5-sentence cinematic prompt (NO numbered labels, NO anime names). MUST follow these exact rules so the image generator matches the original video frame 100%:\n' +
+  '  Sentence 1 (EXACT SHOT & PARTIAL/OFF-SCREEN FOREGROUND): State the exact camera shot/angle (e.g., Extreme close-up POV/over-the-fist shot) and describe ONLY what is actually visible in the foreground—CRITICAL: if only an attacker\'s giant fist and wrist enter from the edge of the frame while their body and face are off-screen, explicitly state "ONLY a massive fist and wrist enter from off-screen right, with the attacker\'s body and face completely out of frame" (NEVER describe an unseen body!).\n' +
+  '  Sentence 2 (EXACT VISIBLE SUBJECT POSE & GAZE): Describe the visible character\'s exact position in frame (left/center/right), head angle, eye gaze, facial expression, and exact position of both arms/hands.\n' +
+  '  Sentence 3 (EXACT WARDROBE & ANATOMY): Describe the exact mask, horns, skin tone, armor, wrist cuffs, sleeves, and outfits matching the locked cast visuals (including matching the skin tone and wrist cuff of the foreground fist to the attacking cast!).\n' +
+  '  Sentence 4-5 (360-DEGREE SHARP ENVIRONMENT): Describe the exact ground texture, left terrain, right terrain, overhead sky/clouds, and background horizon in sharp focus.\n';
 
 function getImgDims(ar, res) {
   const map = {
@@ -57,14 +59,14 @@ async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfile
   const cleanPrompt = stripAnimeNames(prompt);
   const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast & Environment Reference Visuals: ' + stripAnimeNames(castProfiles.join(' | ')) + '.') : '';
   const p = (videoFrame
-    ? 'EXACT REFERENCE FRAME RECONSTRUCTION: Use Image 1 as the EXACT camera placement, foreground/midground/background depth layout, head/hand/limb positions, and physical contact. Render EVERY detail described in this Deep Forensic Image Prompt without omitting any environmental or character detail, while replacing the subjects and setting with the EXACT people, masks, horns, skin tone, outfits, and scenery shown in the subsequent reference images: ' + cleanPrompt + '.' + castTxt
+    ? 'STRICT SHOT-BY-SHOT FRAME CLONE: Image 1 is the EXACT camera frame from the original video. Copy Image 1\'s exact camera lens, framing, foreground fist/limb cropping (do NOT draw an off-screen body if only a fist appears in Image 1!), subject positions (left/right/center), head tilt, and background horizon line with 100% precision. Replace ONLY the people and scenery with the exact faces, masks, horns, skin tones, outfits, and environment shown in the subsequent reference images, following this shot description: ' + cleanPrompt + '.' + castTxt
     : cleanPrompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, deep depth of field with sharp background details, natural outdoor lighting, strict character continuity' + qTag;
 
   if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
     try {
       const parts = [];
       if (videoFrame && videoFrame.startsWith('data:image')) {
-        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground/Background Composition & Limb Positions from Video):' });
+        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground Cropping & Limb Positions from Video):' });
         parts.push({ inline_data: { mime_type: 'image/jpeg', data: videoFrame.split(',')[1] } });
       }
       (refImgs || []).slice(0, 3).forEach((im, idx) => {
@@ -239,12 +241,12 @@ app.post('/api/analyze-video', async (req, res) => {
     }
 
     const sysText = 'You are looking at ACTUAL extracted frames from a ' + totalSec + 's video with exact timestamps.\n' +
-      'CRITICAL ANTI-HALLUCINATION & NO-ANIME-NAMES RULE: Describe ONLY what is physically visible inside those exact images! NEVER use copyrighted anime/movie names like "Goku" or "Majin Buu"—assign descriptive role names like "Young Martial Artist" or "Muscular Giant" so image generators rely on actual visual details. Preserve the EXACT camera angle (e.g., over-the-shoulder close-up of a fist in the foreground), body stance, and 360-degree environment (ground, left, right, overhead, horizon) visible in each frame.\n' +
+      'CRITICAL ANTI-HALLUCINATION & OFF-SCREEN BODY RULE: Describe ONLY what is physically visible inside those exact images! If ONLY an attacker\'s giant fist/wrist enters from off-screen while their body/face is NOT visible in the frame, explicitly say "ONLY a giant fist and wrist enter from off-screen right, with the attacker\'s body and face out of frame"—NEVER describe an unseen body! NEVER use copyrighted anime/movie names like "Goku" or "Majin Buu". Preserve the EXACT camera angle, foreground object placement, body stance, and 360-degree environment (ground, left, right, overhead, horizon) visible in each frame.\n' +
       FORENSIC_PROMPT_RULES +
       'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
       'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES matches every distinct physical action phase or camera cut visible across the attached frame images in that segment (using their exact timestamps).\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of what is actually visible in the frames","characters":[{"name":"Descriptive Name","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role seen in frames","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching the frames","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Short 1-2 sentence literal description of what specifically happens in the frame(s) at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph preserving exact camera framing, foreground objects, limb positions, and a complete 360-degree inventory of all ground, left, right, overhead, and background elements visible at this timestamp"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt matching the exact visible progression."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of what is actually visible in the frames","characters":[{"name":"Descriptive Name","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role seen in frames","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching the frames","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Short 1-2 sentence literal description of ONLY what is visible in the frame(s) at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph preserving exact camera framing, off-screen cropping (e.g. ONLY a giant fist entering from off-screen right), visible subject limb positions, and a complete 360-degree inventory of all ground, left, right, overhead, and background elements visible at this timestamp"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt matching the exact visible progression."}]}';
 
     parts.push({ text: sysText });
 
@@ -334,11 +336,11 @@ app.post('/api/recharacterize', async (req, res) => {
       FORENSIC_PROMPT_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY): "' + notes + '"\n\n') : '') +
       'RULES FOR REWRITING EVERY FRAME:\n' +
-      '1) CAMERA & ACTION LOCK: Keep the EXACT camera framing, foreground object placement (e.g., if Frame 1 was an over-the-shoulder close-up of a fist in the foreground, keep it an over-the-shoulder close-up of the NEW warrior\'s fist in the foreground!), and physical choreography from the input microShots.\n' +
+      '1) CAMERA, CROPPING & OFF-SCREEN BODY LOCK: Keep the EXACT camera framing and cropping from the input microShots! If Frame 1 had ONLY an attacker\'s giant fist entering from off-screen right while their body/face was out of frame, explicitly state "ONLY a massive [new cast skin-tone] fist and [new cast wrist-cuff] enter from off-screen right, with the attacker\'s body and face completely out of frame" (do NOT invent an on-screen body!).\n' +
       '2) FULL CAST & ENV REPLACEMENT: Replace the old characters and environment with the EXACT faces, skin tones, masks, horns, jewelry, outfits, and scenery shown in the uploaded replacement images and User Director Prompt.\n' +
       '3) 360-DEGREE ENVIRONMENT: Describe all 5 environmental zones (ground, left, right, overhead, horizon) in sharp detail based on the NEW environment.\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY clean valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"New descriptive name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence video summary with new cast names","imagePrompt":"Seamless 5-sentence forensic reference image paragraph keeping exact camera angle/foreground/poses while fully describing the NEW cast visuals and NEW 360-degree environment"}]}]}';
+      'Return ONLY clean valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"New descriptive name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence video summary with new cast names","imagePrompt":"Seamless 5-sentence forensic reference image paragraph keeping exact camera angle/off-screen cropping/poses while fully describing the NEW cast visuals and NEW 360-degree environment"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
