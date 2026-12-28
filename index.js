@@ -17,8 +17,8 @@ const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
-  '- "action" (Panel Action & Camera): Literal 1-to-2 sentence description of physical movement, body direction, and camera framing at this exact storyboard panel.\n' +
-  '- "imagePrompt" (Panel Forensic Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels, NO copyrighted anime/movie names) derived directly from this storyboard panel\'s visual frame:\n' +
+  '- "action" (Video Motion Prompt for AI Video Generators): Write a rich, actionable 2-to-3 sentence Image-to-Video motion prompt describing EXACTLY what happens after the user uploads this panel image into an AI video tool (Kling/Runway/Seedance): exact body movement, limb motion, impact/reaction physics, camera movement (push-in, whip-pan, handheld shake), pacing, and cinematic SFX.\n' +
+  '- "imagePrompt" (Panel Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels, NO copyrighted anime/movie names) derived directly from this storyboard panel\'s visual frame:\n' +
   '  Sentence 1 (EXACT SHOT & FOREGROUND): State the exact camera shot/angle and describe ONLY what is physically inside the panel—if only an attacker\'s fist/wrist enters from off-screen while their body is out of frame, explicitly state "ONLY a massive fist and wrist enter from off-screen, with the attacker\'s body and face out of frame".\n' +
   '  Sentence 2 (EXACT SUBJECT POSE & GAZE): Describe the visible character\'s exact screen position (left/center/right), torso tilt, head angle, eye gaze, and exact arm/hand positions.\n' +
   '  Sentence 3 (EXACT WARDROBE & ANATOMY): Describe exact face, skin tone, mask, horns, armor, cuffs, and outfits matching the locked cast visuals.\n' +
@@ -46,8 +46,8 @@ function stripAnimeNames(txt) {
 function buildDeepSegmentScript(ep) {
   const header = '=== SEGMENT ' + (ep.timeRange || '') + ' (' + (ep.microShots || []).length + ' Storyboard Panels) ===\n' + (ep.scene || '');
   const shots = (ep.microShots || []).map((m, i) =>
-    '\n[PANEL ' + (i + 1) + ' | ' + (m.time || '') + ']\n' +
-    '• Action & Camera: ' + (m.action || '') + '\n' +
+    '\n[PANEL #' + (m.panelNum || (i + 1)) + ' | ' + (m.time || '') + ']\n' +
+    '• Video Motion Prompt (For Video Tools): ' + (m.action || '') + '\n' +
     '• Panel Image Prompt: ' + (m.imagePrompt || m.prompt || '') + '\n' +
     '• Cast, Env & Elements: ' + (m.elements || []).join(', ')
   ).join('\n');
@@ -57,21 +57,21 @@ function buildDeepSegmentScript(ep) {
 async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfiles, videoFrame) {
   const qTag = res === '4K' ? ', 4K UHD ultra-sharp' : (res === '1080p' ? ', 1080p Full HD' : '');
   const cleanPrompt = stripAnimeNames(prompt);
-  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Cast, Environment & Elements Visuals: ' + stripAnimeNames(castProfiles.join(' | ')) + '.') : '';
+  const castTxt = Array.isArray(castProfiles) && castProfiles.length ? (' Locked Character Sheet & Environment Visuals: ' + stripAnimeNames(castProfiles.join(' | ')) + '.') : '';
   const p = (videoFrame
-    ? 'STRICT STORYBOARD PANEL CLONE: Image 1 is the EXACT storyboard panel from the original video. Copy Image 1\'s exact camera lens, framing, foreground fist/limb cropping (do NOT draw an off-screen body if only a fist appears in Image 1!), subject positions (left/right/center), head tilt, and background horizon line with 100% precision. Replace ONLY the people and scenery with the exact faces, masks, horns, skin tones, outfits, and environment shown in the subsequent reference images, following this panel prompt: ' + cleanPrompt + '.' + castTxt
+    ? 'STRICT CHARACTER SHEET SWAP ON ORIGINAL FRAME: Image 1 is the EXACT original storyboard frame. Completely REMOVE the original character(s) from Image 1 and replace them with the EXACT new character(s) shown in the subsequent Character Sheet Reference image(s). Keep Image 1\'s exact camera lens, framing, exact screen coordinates (left/center/right), exact body pose, limb angles, foreground fist/limb cropping (do NOT draw an off-screen body if only a fist appears in Image 1!), and background horizon line with 100% precision. Follow this panel description: ' + cleanPrompt + '.' + castTxt
     : cleanPrompt + castTxt) + ', photorealistic live-action film still, 35mm anamorphic lens, deep depth of field with sharp background details, natural outdoor lighting, strict character continuity' + qTag;
 
   if (gemKey && (videoFrame || (Array.isArray(refImgs) && refImgs.length))) {
     try {
       const parts = [];
       if (videoFrame && videoFrame.startsWith('data:image')) {
-        parts.push({ text: 'Image 1 (EXACT Camera Placement, Foreground Cropping & Limb Positions from Storyboard Panel):' });
+        parts.push({ text: 'Image 1 (ORIGINAL STORYBOARD FRAME — Copy exact pose, screen position, camera angle & foreground cropping, REMOVE old character):' });
         parts.push({ inline_data: { mime_type: 'image/jpeg', data: videoFrame.split(',')[1] } });
       }
-      (refImgs || []).slice(0, 3).forEach((im, idx) => {
+      (refImgs || []).slice(0, 4).forEach((im, idx) => {
         if (im && im.startsWith('data:image')) {
-          parts.push({ text: 'Locked Cast/Environment/Element Reference #' + (idx + 1) + ' (MUST match this exact face, skin tone, mask, horns, outfit, or prop):' });
+          parts.push({ text: 'CHARACTER SHEET REFERENCE #' + (idx + 1) + ' (EXTRACT THIS EXACT CHARACTER\'S FACE, SKIN TONE, HAIR/MASK/HORNS & OUTFIT AND PLACE THEM INTO IMAGE 1\'S EXACT POSE):' });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: im.split(',')[1] } });
         }
       });
@@ -161,18 +161,19 @@ function localAnalyze(story, count, totalSec) {
   const freq = {};
   (story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || []).forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
   const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).map(name => ({
-    name, type: 'Cast', videoObservation: 'Key character in story', imagePrompt: 'Medium portrait of ' + name + ' inside story environment: ' + story.slice(0, 160), visual: 'Medium portrait of ' + name
+    name, type: 'Cast', videoObservation: 'Upload a clean Character Sheet portrait (front/3-quarter view, plain background) for accurate swapping', imagePrompt: 'Character sheet turnaround portrait of ' + name + ' in neutral studio lighting: ' + story.slice(0, 160), visual: 'Character sheet portrait of ' + name
   }));
   characters.push({ name: 'Main Environment', type: 'Environment', videoObservation: 'Primary filming location', imagePrompt: 'Wide establishing shot of the environment: ' + story.slice(0, 180), visual: 'Wide shot of setting' });
   characters.push({ name: 'Key Story Element', type: 'Element', videoObservation: 'Essential visual prop/element needed for the scene', imagePrompt: 'Close-up studio prop shot of the essential story element: ' + story.slice(0, 140), visual: 'Close-up of key prop' });
   const sents = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 6);
+  let pCounter = 1;
   const episodes = Array.from({ length: n }, (_, i) => {
     const ch = sents[i % Math.max(1, sents.length)] || story;
     const inv = characters.map(c => c.name);
     const s0 = i * segLen, s1 = i === n - 1 ? dur : (i + 1) * segLen, mid = Math.round((s0 + s1) / 2);
     const microShots = [
-      { time: s0 + '-' + mid + 's', action: ch, elements: inv, imagePrompt: 'Establishing shot: ' + ch },
-      { time: mid + '-' + s1 + 's', action: ch, elements: inv, imagePrompt: 'Close action shot: ' + ch }
+      { panelNum: pCounter++, time: s0 + '-' + mid + 's', action: 'Animate this panel: ' + ch + '. Smooth cinematic camera push-in, natural body physics, realistic ambient sound.', elements: inv, imagePrompt: 'Establishing shot: ' + ch },
+      { panelNum: pCounter++, time: mid + '-' + s1 + 's', action: 'Animate this panel: ' + ch + '. Dynamic close-up tracking motion, intense facial expression, crisp impact SFX.', elements: inv, imagePrompt: 'Close action shot: ' + ch }
     ];
     const ep = {
       timeRange: s0 + '-' + s1 + 's',
@@ -194,15 +195,15 @@ async function aiBreakdown(story, count, apiKey, totalSec) {
   const dur = Math.max(5, parseInt(totalSec) || 30);
   const segCount = Math.min(12, Math.max(2, parseInt(count) || Math.ceil(dur / 10)));
   if (apiKey && story) {
-    const prompt = 'You are an Elite Film Screenwriter & Production Designer.\n' +
+    const prompt = 'You are an Elite Film Screenwriter & AI Video Prompt Director.\n' +
       FORENSIC_PROMPT_RULES +
       'Analyze the user\'s story idea deeply for a ' + dur + '-second production (' + segCount + ' continuous segments from 0s to ' + dur + 's). Extract EVERY required asset to complete this video:\n' +
-      '1) "Cast" (every main & supporting character with face, skin tone, outfit & role),\n' +
+      '1) "Cast" (every main & supporting character—recommend uploading a clean Character Sheet turnaround portrait),\n' +
       '2) "Environment" (every location, terrain, lighting & weather setting),\n' +
       '3) "Element" (every critical prop, vehicle, weapon, artifact, SFX/VFX element needed to complete the video).\n' +
-      'Break the ' + dur + 's timeline into ' + segCount + ' sequential segments ending at EXACTLY ' + dur + 's. Inside each segment, create sequential storyboard panels in "microShots" with exact camera angles, actions, and 5-sentence image prompts.\n' +
+      'Break the ' + dur + 's timeline into ' + segCount + ' sequential segments ending at EXACTLY ' + dur + 's. Inside each segment, create sequential storyboard panels in "microShots" where "action" is the exact Image-to-Video motion prompt to generate video from that panel image.\n' +
       'User Idea: "' + story + '"\n' +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence cinematic logline & summary","characters":[{"name":"EXACT_NAME","type":"Cast | Environment | Element","videoObservation":"Why & how this asset is needed to complete the video","imagePrompt":"Detailed 3-sentence visual prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-5s","action":"Short 1-2 sentence action, camera angle & dialogue/SFX","elements":["NAMES"],"imagePrompt":"Seamless 5-sentence photorealistic reference image paragraph"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic production script."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence cinematic logline & summary","characters":[{"name":"EXACT_NAME","type":"Cast | Environment | Element","videoObservation":"Role & Character Sheet recommendation","imagePrompt":"Detailed 3-sentence Character Sheet / asset prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-5s","action":"2-3 sentence Image-to-Video motion prompt describing exact movement, camera motion & SFX when animating this panel image","elements":["NAMES"],"imagePrompt":"Seamless 5-sentence photorealistic panel image prompt"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic production script."}]}';
     for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
@@ -215,7 +216,11 @@ async function aiBreakdown(story, count, apiKey, totalSec) {
           if (m) {
             const p = JSON.parse(m[0]);
             if (p.characters && Array.isArray(p.episodes)) {
-              p.episodes.forEach(ep => { ep.deepScript = buildDeepSegmentScript(ep); });
+              let pNum = 1;
+              p.episodes.forEach(ep => {
+                (ep.microShots || []).forEach(ms => { ms.panelNum = pNum++; });
+                ep.deepScript = buildDeepSegmentScript(ep);
+              });
               p.fullScript = 'FULL DEEP PRODUCTION SCRIPT (' + dur + 's)\n' + (p.storySummary || story) + '\n\n' + p.episodes.map(e => e.deepScript).join('\n\n');
               return p;
             }
@@ -245,16 +250,17 @@ app.post('/api/analyze-video', async (req, res) => {
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.img.split(',')[1] } });
     });
 
-    const sysText = 'You are an Elite Forensic Video-to-Storyboard Analyst inspecting ' + frames.length + ' ACTUAL consecutive storyboard panels extracted from a ' + totalSec + 's video.\n' +
+    const sysText = 'You are an Elite Forensic Video-to-Storyboard & AI Video Prompt Director inspecting ' + frames.length + ' ACTUAL consecutive storyboard panels extracted from a ' + totalSec + 's video.\n' +
       'CRITICAL STORYBOARD & PROMPT RULES:\n' +
-      '1) 1-TO-1 PANEL MAPPING: There are ' + frames.length + ' actual panels provided above. Across all segments in "episodes", produce EXACTLY ' + frames.length + ' sequential panels in "microShots" (1 per extracted frame, indexed frameIdx 0 to ' + (frames.length - 1) + ') so EVERY extracted storyboard panel image gets its own exact visual prompt!\n' +
-      '2) READ EVERY PANEL VISUAL: Write each panel\'s "imagePrompt" directly by reading the exact visual appearance of that panel image (camera angle, subject pose, foreground/off-screen cropping, lighting, and 360-degree environment).\n' +
-      '3) OFF-SCREEN BODY RULE: If only an attacker\'s fist/arm enters from off-screen while their body/face is out of frame, explicitly state "ONLY a fist and wrist enter from off-screen, with the attacker\'s body out of frame".\n' +
-      '4) NO ANIME/MOVIE NAMES: Assign descriptive role names—never copyrighted character names.\n' +
+      '1) 1-TO-1 PANEL MAPPING: There are ' + frames.length + ' actual panels provided above. Across all segments in "episodes", produce EXACTLY ' + frames.length + ' sequential panels in "microShots" (1 per extracted frame, indexed frameIdx 0 to ' + (frames.length - 1) + ') so EVERY extracted storyboard panel image gets its own Video Motion Prompt and Image Prompt!\n' +
+      '2) VIDEO MOTION PROMPT ("action"): Write what MUST happen dynamically when the user uploads this panel image into an AI video generator (Kling/Runway/Seedance)—exact physical movement, limb trajectory, impact reaction, camera motion, and sound effects.\n' +
+      '3) READ EVERY PANEL VISUAL ("imagePrompt"): Write each panel\'s "imagePrompt" directly by reading the exact visual appearance of that panel image.\n' +
+      '4) OFF-SCREEN BODY RULE: If only an attacker\'s fist/arm enters from off-screen while their body/face is out of frame, explicitly state "ONLY a fist and wrist enter from off-screen, with the attacker\'s body out of frame".\n' +
+      '5) NO ANIME/MOVIE NAMES: Assign descriptive role names—never copyrighted character names.\n' +
       FORENSIC_PROMPT_RULES +
       'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's.\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of exact physical actions visible across the storyboard panels","characters":[{"name":"Descriptive Name","type":"Cast | Environment | Element","videoObservation":"Literal 1-sentence role & motion seen in panels","imagePrompt":"Detailed 3-sentence visual prompt matching the panels","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"frameIdx":0,"time":"0-0.7s","action":"Literal 1-2 sentence description of exact movement, camera angle, and body positions in Panel #1","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph derived directly by reading Panel #1"}],"storyboardPrompt":"Composition prompt","scene":"Detailed 3-sentence director scene script for this segment."}]}';
+      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of exact physical actions visible across the storyboard panels","characters":[{"name":"Descriptive Name","type":"Cast | Environment | Element","videoObservation":"Role in video + Character Sheet upload recommendation","imagePrompt":"Detailed 3-sentence Character Sheet / asset prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"frameIdx":0,"time":"0-0.7s","action":"2-3 sentence Image-to-Video motion prompt describing exact movement, camera motion & SFX to animate Panel #1","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph derived directly by reading Panel #1"}],"storyboardPrompt":"Composition prompt","scene":"Detailed 3-sentence director scene script for this segment."}]}';
 
     parts.push({ text: sysText });
 
@@ -283,10 +289,12 @@ app.post('/api/analyze-video', async (req, res) => {
               ep.durationSec = Math.max(1, endSec - cursor);
 
               if (!Array.isArray(ep.microShots) || !ep.microShots.length) {
+                const fIdx = Math.min(frames.length - 1, globalFrameCursor++);
                 ep.microShots = [{
-                  frameIdx: Math.min(frames.length - 1, globalFrameCursor++),
+                  frameIdx: fIdx,
+                  panelNum: fIdx + 1,
                   time: cursor + '-' + endSec + 's',
-                  action: ep.scene || 'Continuous action sequence',
+                  action: ep.scene || 'Animate this frame with smooth cinematic motion and realistic physics.',
                   elements: ep.charactersInScene || p.characters.map(c => c.name),
                   imagePrompt: ep.storyboardPrompt || ep.scene || 'Cinematic action frame'
                 }];
@@ -296,6 +304,7 @@ app.post('/api/analyze-video', async (req, res) => {
                 ep.microShots.forEach((ms, mIdx) => {
                   const fIdx = typeof ms.frameIdx === 'number' && frames[ms.frameIdx] ? ms.frameIdx : Math.min(frames.length - 1, globalFrameCursor);
                   ms.frameIdx = fIdx;
+                  ms.panelNum = globalFrameCursor + 1;
                   globalFrameCursor++;
                   const mm = String(ms.time || '').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/);
                   let mStart = mm ? Math.max(cursor, Math.min(endSec, parseFloat(mm[1]))) : Math.round((cursor + mIdx * step) * 10) / 10;
@@ -322,6 +331,56 @@ app.post('/api/analyze-video', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+app.post('/api/inspect-panel', async (req, res) => {
+  try {
+    const { panelNum, timeRange, panelImg, currentAction, currentImagePrompt, segmentScene, userQuestion, geminiKey } = req.body;
+    const apiKey = process.env.GEMINI_API_KEY || geminiKey;
+    if (!apiKey) return res.status(400).json({ error: 'Enter Gemini FREE API Key (AIza...) first!' });
+    if (!userQuestion) return res.status(400).json({ error: 'Please write your question or report what looks wrong in Panel #' + panelNum + '.' });
+
+    const parts = [];
+    if (panelImg && panelImg.startsWith('data:image')) {
+      parts.push({ text: 'ACTUAL STORYBOARD PANEL #' + panelNum + ' (' + (timeRange || '') + ') IMAGE:' });
+      parts.push({ inline_data: { mime_type: 'image/jpeg', data: panelImg.split(',')[1] } });
+    }
+
+    const sysText = 'You are an Honest, Expert Film Director & Forensic Visual Inspector auditing Panel #' + panelNum + ' (' + (timeRange || '') + ').\n' +
+      'Current AI Description for Panel #' + panelNum + ':\n' +
+      '- Video Motion Prompt ("action"): "' + (currentAction || '') + '"\n' +
+      '- Image Prompt ("imagePrompt"): "' + (currentImagePrompt || '') + '"\n' +
+      '- Segment Scene: "' + (segmentScene || '') + '"\n\n' +
+      'User\'s Question / Complaint about Panel #' + panelNum + ': "' + userQuestion + '"\n\n' +
+      'INSTRUCTIONS:\n' +
+      '1) Compare the ACTUAL panel image carefully against the current prompts and the user\'s question.\n' +
+      '2) Decide honestly:\n' +
+      '   - "user_misunderstood": If the current prompt/analysis is actually accurate to what is visible in the image (e.g., due to camera angle, perspective, foreshortening, motion blur, or off-screen framing), kindly explain what is really happening in Panel #' + panelNum + ' so the user understands clearly.\n' +
+      '   - "ai_corrected": If the AI genuinely made a mistake (wrong side left/right, wrong pose, missing object, wrong action, or hallucinated detail), admit the mistake clearly and provide the FIXED "fixedAction" (Video Motion Prompt), "fixedImagePrompt" (5-sentence forensic image prompt), and "fixedScene" (updated segment script).\n' +
+      '3) Reply in the SAME language the user used in their question (e.g., Swahili or English) for the "explanation" field, while keeping "fixedAction", "fixedImagePrompt", and "fixedScene" in clean English for AI video/image tools.\n' +
+      'Return ONLY valid JSON: {"verdict":"user_misunderstood | ai_corrected","explanation":"Clear, helpful explanation answering the user directly","fixedAction":"Corrected 2-3 sentence Video Motion Prompt (or same if accurate)","fixedImagePrompt":"Corrected 5-sentence Image Prompt (or same if accurate)","fixedScene":"Corrected 3-sentence segment scene script (or same if accurate)"}';
+
+    parts.push({ text: sysText });
+
+    for (const mdl of GEM_MODELS) {
+      const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        const m = (d.candidates?.[0]?.content?.parts?.[0]?.text || '').match(/\{[\s\S]*\}/);
+        if (m) {
+          const parsed = JSON.parse(m[0]);
+          if (parsed.fixedAction) parsed.fixedAction = stripAnimeNames(parsed.fixedAction);
+          if (parsed.fixedImagePrompt) parsed.fixedImagePrompt = stripAnimeNames(parsed.fixedImagePrompt);
+          if (parsed.fixedScene) parsed.fixedScene = stripAnimeNames(parsed.fixedScene);
+          return res.json(parsed);
+        }
+      }
+    }
+    res.status(500).json({ error: 'Could not inspect Panel #' + panelNum + ' right now.' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/api/recharacterize', async (req, res) => {
   try {
     const { sheet, episodes, storySummary, userPrompt, geminiKey } = req.body;
@@ -329,11 +388,11 @@ app.post('/api/recharacterize', async (req, res) => {
     if (!apiKey) return res.status(400).json({ error: 'Enter Gemini FREE API Key (AIza...) first!' });
     const uploaded = (sheet || []).filter(c => c.img && c.img.startsWith('data:image'));
     const notes = String(userPrompt || '').trim();
-    if (!uploaded.length && !notes) return res.status(400).json({ error: 'Upload at least 1 custom image (+ Upload) OR write your prompt instructions first!' });
+    if (!uploaded.length && !notes) return res.status(400).json({ error: 'Upload at least 1 Character Sheet image (+ Upload) OR write your custom character instructions first!' });
 
     const parts = [];
     uploaded.forEach((c, idx) => {
-      parts.push({ text: 'NEW Replacement Image #' + (idx + 1) + ' replacing "' + c.name + '" (' + (c.type || 'Asset') + '):' });
+      parts.push({ text: 'NEW Character Sheet / Replacement Image #' + (idx + 1) + ' replacing "' + c.name + '" (' + (c.type || 'Asset') + '):' });
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: c.img.split(',')[1] } });
     });
 
@@ -341,17 +400,17 @@ app.post('/api/recharacterize', async (req, res) => {
       idx: i,
       timeRange: e.timeRange,
       scene: e.scene,
-      microShots: (e.microShots || []).map((m, k) => ({ panelIdx: k, time: m.time, action: m.action, currentPrompt: m.imagePrompt || m.prompt || '' }))
+      microShots: (e.microShots || []).map((m, k) => ({ panelIdx: k, panelNum: m.panelNum || (k + 1), time: m.time, action: m.action, currentPrompt: m.imagePrompt || m.prompt || '' }))
     }));
 
-    const sysText = 'You are an Elite Storyboard & Script Continuity Director. Read EVERY panel in the storyboard and UPDATE the ENTIRE STORY, EVERY SEGMENT SCRIPT, AND EVERY PANEL IMAGE PROMPT when the user changes characters, environments, or elements!\n' +
+    const sysText = 'You are an Elite Storyboard & AI Video Prompt Continuity Director. Read EVERY panel in the storyboard and UPDATE the ENTIRE STORY, EVERY VIDEO MOTION PROMPT ("action"), AND EVERY PANEL IMAGE PROMPT ("imagePrompt") when the user changes characters, environments, or elements!\n' +
       FORENSIC_PROMPT_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY): "' + notes + '"\n\n') : '') +
       'RULES:\n' +
-      '1) PANEL VISUAL & CAMERA LOCK: Keep the EXACT camera angle, foreground cropping (off-screen fist stays off-screen fist!), and physical choreography from each storyboard panel.\n' +
-      '2) FULL STORY + PANEL UPDATE: Rewrite the overall storySummary, every segment scene, every panel action, and every panel imagePrompt so the NEW characters, outfits, masks, horns, props, and 360-degree environment from the uploaded replacement images and User Director Prompt are seamlessly woven throughout the entire story!\n' +
+      '1) PANEL VISUAL & POSE LOCK: Keep the EXACT camera angle, screen position (left/center/right), foreground cropping (off-screen fist stays off-screen fist!), and physical motion from each storyboard panel.\n' +
+      '2) FULL STORY + VIDEO MOTION PROMPT UPDATE: Rewrite the overall storySummary, every segment scene, every panel Video Motion Prompt ("action" — describing what happens when the swapped panel image is animated in a video generator), and every panel Image Prompt ("imagePrompt") with the NEW characters, outfits, masks, horns, props, and 360-degree environment!\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, replaced: !!c.img })), episodes: compactEps }) + '\n' +
-      'Return ONLY valid JSON: {"storySummary":"Updated 2-sentence story summary reflecting the new characters & environment","characters":[{"name":"New descriptive name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence updated story scene preserving panel choreography with the NEW cast & environment","microShots":[{"panelIdx":0,"time":"0-0.7s","action":"Updated 1-2 sentence panel action with new cast names","imagePrompt":"Seamless 5-sentence forensic panel image prompt derived from this panel\'s composition while fully describing the NEW cast visuals and NEW 360-degree environment"}]}]}';
+      'Return ONLY valid JSON: {"storySummary":"Updated 2-sentence story summary reflecting the new characters & environment","characters":[{"name":"New descriptive name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded Character Sheet","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence updated story scene preserving panel choreography with the NEW cast & environment","microShots":[{"panelIdx":0,"time":"0-0.7s","action":"Updated 2-3 sentence Image-to-Video motion prompt describing exact movement, camera motion & SFX with new cast","imagePrompt":"Seamless 5-sentence forensic panel image prompt derived from this panel\'s composition while fully describing the NEW cast visuals and NEW 360-degree environment"}]}]}';
     parts.push({ text: sysText });
 
     const controller = new AbortController();
