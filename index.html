@@ -2,19 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>IZE Script Studio</title>
+<title>IZE Cinema</title>
 <style>
   *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
   body{background:#07090e;color:#f8fafc;margin:0;padding:14px;padding-bottom:80px}
   .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
   .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem}
-  .ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#10b981,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.8rem;color:#030712}
+  .ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#8b5cf6,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.8rem}
   .pill{background:#1e293b;border:1px solid #334155;color:#fff;padding:6px 10px;border-radius:20px;font-size:0.75rem;font-weight:700;cursor:pointer}
   .box{background:#111622;border:1px solid #312e81;border-radius:16px;padding:13px;margin-bottom:14px}
-  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:#07090e;padding:4px;border-radius:11px;margin-bottom:10px}
-  .tab{background:none;border:none;color:#94a3b8;padding:8px 3px;border-radius:8px;font-size:0.7rem;font-weight:700;cursor:pointer}
-  .tab.on{background:#8b5cf6;color:#fff}.tab.pro{background:linear-gradient(135deg,#10b981,#059669);color:#030712}.tab.gem{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}.tab.clone{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
-  textarea{width:100%;background:none;border:none;color:#fff;font-size:0.95rem;min-height:85px;outline:none;resize:none}
+  .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#07090e;padding:4px;border-radius:11px;margin-bottom:10px}
+  .tab{background:none;border:none;color:#94a3b8;padding:7px 2px;border-radius:8px;font-size:0.68rem;font-weight:700;cursor:pointer}
+  .tab.on{background:#8b5cf6;color:#fff}.tab.pro{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}.tab.gem{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}.tab.clone{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
+  textarea{width:100%;background:none;border:none;color:#fff;font-size:0.95rem;min-height:80px;outline:none;resize:none}
   .btn-s{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:6px 0;cursor:pointer}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
   .seg-bar{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;background:#090d16;border-radius:10px;border:1px solid #ec4899}
@@ -22,10 +22,10 @@
   .seg-btn.on{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:#f472b6;color:#fff}
   .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-  .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 9px;font-size:0.75rem;color:#fff;display:inline-flex;align-items:center}
+  .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff;display:inline-flex;align-items:center}
   select,input[type=number],input[type=text]{background:transparent;border:none;color:#fff;font-size:0.78rem;outline:none}
   select option{background:#0f172a}
-  .gen{width:100%;background:linear-gradient(135deg,#10b981,#059669);color:#030712;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800;cursor:pointer}
+  .gen{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800;cursor:pointer}
   .api-row{display:flex;align-items:center;gap:8px;background:#090d16;border:1px solid #334155;padding:9px;border-radius:10px;margin-bottom:8px}
   .logo{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
   .err{background:#450a0a;border:1px solid #ef4444;color:#fca5a5;padding:10px;border-radius:10px;font-size:0.8rem;margin-bottom:10px;display:none}
@@ -39,14 +39,14 @@
 </head>
 <body>
 <div class="hdr">
-  <div class="brand"><div class="ico">IZE</div><span>IZE Script Studio</span></div>
-  <div><button class="pill" id="btnApi">API Keys</button> <button class="pill" id="btnHist">Saved</button></div>
+  <div class="brand"><div class="ico">IZE</div><span>IZE Cinema</span></div>
+  <div><button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button> <button class="pill" id="btnHist">History</button></div>
 </div>
 <div id="errBox" class="err"></div>
 
 <div id="fsModal" class="fs-modal">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-    <b id="fsTitle" style="color:#38bdf8;">📜 Deep Director Script & Shot Prompts</b>
+    <b id="fsTitle" style="color:#38bdf8;">📜 Deep Director Script & Micro-Shots</b>
     <div style="display:flex;gap:6px;">
       <button type="button" id="btnFsCopy" class="pill" style="background:#059669;">📋 Copy All</button>
       <button type="button" id="btnFsClose" class="pill" style="background:#7f1d1d;">✕ Close</button>
@@ -57,24 +57,33 @@
 
 <div id="apiBox" class="box" style="display:none;">
   <div class="api-row"><div class="logo" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;">G</div><input type="text" id="gemKey" placeholder="Paste Gemini FREE Key (AIza...)" style="flex:1"><span id="gemOk" style="color:#38bdf8;font-size:0.75rem;font-weight:700;display:none;">Free Active</span></div>
+  <div class="api-row"><div class="logo" style="background:#fff;color:#000;">R</div><input type="text" id="repKey" placeholder="Paste Replicate Key (r8_...)" style="flex:1"><span id="repOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span></div>
   <div class="api-row"><div class="logo" style="background:#10a37f;color:#fff;">AI</div><input type="text" id="oaiKey" placeholder="Paste ChatGPT Key (sk-...) Optional" style="flex:1"><span id="oaiOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span></div>
-  <button id="btnSaveKeys" class="gen" style="padding:10px;">Save API Keys</button>
+  <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;margin-bottom:10px;">Save API Keys</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:#94a3b8;border-top:1px solid #334155;padding-top:9px;">
+    <span>Bal: <b id="balFull" style="color:#34d399;">$0.00</b></span>
+    <div><a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a><button id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;">Sync USD</button></div>
+  </div>
 </div>
 
 <div id="studio">
   <div class="box">
     <div class="tabs">
-      <button class="tab pro" data-m="script">Film Script</button>
-      <button class="tab" data-m="series">Episode Script</button>
+      <button class="tab pro" data-m="pro">PRO Movie</button>
+      <button class="tab" data-m="auto">Episode</button>
+      <button class="tab" data-m="manual">Single</button>
+      <button class="tab" data-m="image">Free Img</button>
       <button class="tab" data-m="clone">Vid Script</button>
-      <button class="tab" data-m="image">Frame Img</button>
     </div>
 
-    <textarea id="prompt" placeholder="Write your story idea, custom character names, or director instructions here..."></textarea>
+    <div style="display:flex;gap:8px;align-items:flex-start;">
+      <textarea id="prompt" placeholder="Write your story idea, custom character names, or director instructions here..."></textarea>
+      <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;"><img id="refThumb" style="width:54px;height:54px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;"><span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;">Remove</span></div>
+    </div>
 
     <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <span style="font-size:0.78rem;font-weight:800;color:#f472b6;">🎬 Reference Video (Extract Forensic Script & Shot Prompts)</span>
+        <span style="font-size:0.78rem;font-weight:800;color:#f472b6;">📜 Reference Video (Deep Script & Shot Prompts — FREE)</span>
         <span id="btnClearRefVid" style="font-size:0.72rem;color:#fca5a5;font-weight:700;cursor:pointer;display:none;">Remove</span>
       </div>
       <label class="btn-s" style="display:block;text-align:center;background:#4a044e;border-color:#ec4899;color:#fbcfe8;">
@@ -83,72 +92,100 @@
       </label>
       <div id="segPlayBadge" style="display:none;background:#312e81;color:#7dd3fc;font-size:0.72rem;font-weight:800;padding:5px 8px;border-radius:7px;margin-top:6px;text-align:center;"></div>
       <video id="refVidPreview" controls playsinline style="display:none;max-height:175px;border-radius:8px;"></video>
-      <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Extract Full Video Script & Shot Prompts — FREE</button>
+      <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Extract Deep Video Script & Shot Prompts — FREE</button>
     </div>
 
     <div id="analyzeProgBox" class="fetch-box">
       <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:#38bdf8;font-weight:800;">
-        <span id="analyzeProgTxt">⏳ Analyzing...</span>
+        <span id="analyzeProgTxt">⏳ Fetching & Analyzing...</span>
         <span id="analyzeProgPct">15%</span>
       </div>
       <div class="pbar-wrap"><div id="analyzeProgBar" class="pbar-fill" style="width:15%;"></div></div>
     </div>
 
     <div id="sheetWrap">
-      <button id="btnSheet" class="btn-s">Read Story & Open Cast / Shot Breakdown — FREE</button>
+      <button id="btnSheet" class="btn-s">Read Story & Open Unlimited Sheet — FREE</button>
       <div id="sheetBody" style="display:none;">
         <div id="segWrap" style="display:none;">
           <div style="font-size:0.74rem;color:#f472b6;font-weight:800;">⏱️ Tap Time Range (Plays Segment + Filters Script & Shot Prompts):</div>
           <div id="segBar" class="seg-bar"></div>
         </div>
-        <div id="vidScriptBar" style="display:flex;gap:6px;margin-bottom:6px;">
-          <button type="button" id="btnViewFullVidScript" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;padding:8px;">⛶ View Deep Script (Full Screen)</button>
+        <div id="vidScriptBar" style="display:none;gap:6px;margin-bottom:6px;">
+          <button type="button" id="btnViewFullVidScript" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;padding:8px;">⛶ Deep Script (Full Screen)</button>
           <button type="button" id="btnCopyVidScript" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;padding:8px;">📋 Copy Deep Script</button>
         </div>
-        <div id="assetCountLbl" style="font-size:0.75rem;color:#94a3b8;margin:4px 0;">1. Casts, Environments & Props (Upload/Gen to Swap in Script):</div>
+        <div id="assetCountLbl" style="font-size:0.75rem;color:#94a3b8;margin:4px 0;">1. Upload or Gen EVERY Character, Environment & Prop:</div>
         <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button id="btnGenAllChars" class="btn-s" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin:0;">⚡ Gen Missing Cast Imgs</button>
+          <button id="btnGenAllChars" class="btn-s" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;margin:0;">⚡ Gen Missing Assets</button>
           <button type="button" id="btnRechar" class="btn-s" style="flex:1;background:#4c1d95;border-color:#a855f7;color:#e9d5ff;margin:0;">🔄 Apply Prompt & Casts</button>
         </div>
         <div id="sheetGrid" class="grid2"></div>
-        <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Shot-by-Shot Script & Reference Frame Previews:</div>
-        <button id="btnGenStoryboard" class="btn-s" style="background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin-top:0;">🎞️ Gen All Shot Reference Images — FREE</button>
+        <div id="microTitleLbl" style="font-size:0.76rem;color:#c084fc;margin:8px 0 4px 0;font-weight:800;">2. Exact Frame-by-Frame Action Previews:</div>
+        <button id="btnGenStoryboard" class="btn-s" style="background:#312e81;border-color:#8b5cf6;color:#ddd6fe;margin-top:0;">🎞️ Gen All Exact Frame Images (Matched to Casts)</button>
         <div id="microGrid" class="grid2"></div>
       </div>
     </div>
 
-    <div id="planWrap" class="card" style="margin-bottom:8px;">
-      <div id="rowTime" style="display:flex;gap:8px;">
-        <input type="number" id="izeTimeVal" value="15" min="1" step="any" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
-        <select id="izeTimeUnit" style="width:95px;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"><option value="sec">Sec</option><option value="min" selected>Min</option><option value="hrs">Hrs</option></select>
+    <div id="proWrap" class="card" style="margin-bottom:8px;">
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <button type="button" id="izeBtnTime" style="flex:1;padding:8px;border-radius:10px;border:1px solid #38bdf8;background:#1e293b;color:#38bdf8;font-weight:700;cursor:pointer;">⏱️ Time (Min/Sec/Hrs)</button>
+        <button type="button" id="izeBtnEp" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-weight:700;cursor:pointer;">📺 Episode (1 - 100+)</button>
       </div>
-      <div id="rowEp" style="display:none;">
-        <input type="number" id="izeEpCount" value="3" min="1" placeholder="Number of Episodes (e.g. 5)" style="width:100%;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
+      <div id="izeRowTime" style="display:flex;gap:8px;margin-bottom:8px;">
+        <input type="number" id="izeTimeVal" value="20" min="1" step="any" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
+        <select id="izeTimeUnit" style="width:90px;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"><option value="sec">Sec</option><option value="min" selected>Min</option><option value="hrs">Hrs</option></select>
+      </div>
+      <div id="izeRowEp" style="display:none;margin-bottom:8px;"><input type="number" id="izeEpCount" value="3" min="1" style="width:100%;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;border-top:1px solid #283548;padding-top:7px;">
+        <span>Total Budget (USD):</span><input type="number" id="budget" value="180.00" step="0.01" style="width:95px;text-align:right;color:#fbbf24;font-weight:800;font-size:0.9rem;">
       </div>
     </div>
 
-    <div class="chips">
+    <div id="vidChips" class="chips">
+      <div class="chip"><select id="model"><option value="kwaivgi/kling-v2.1" data-r="0.14">Kling 2.1 Pro Cinema (0.14/s)</option><option value="kwaivgi/kling-v1.6-pro" data-r="0.10">Kling 1.6 Pro (0.10/s)</option><option value="bytedance/seedance-1-pro" data-r="0.15">Seedance 1 Pro (0.15/s)</option><option value="minimax/video-01" data-r="0.08">MiniMax 01 (0.08/s)</option></select></div>
       <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
-      <div class="chip" id="imgProvChip" style="display:none;"><select id="imgProvider"><option value="gemini">Gemini / Flux — FREE</option><option value="openai">ChatGPT Image</option></select></div>
+      <div class="chip" style="border-color:#06b6d4;"><select id="vidRes"><option value="480p" data-m="0.6">480p Fast (0.6x)</option><option value="720p" data-m="1.0" selected>720p HD (1.0x)</option><option value="1080p" data-m="1.5">1080p Full HD (1.5x)</option><option value="4K" data-m="2.2">4K Ultra HD (2.2x)</option></select></div>
+      <div class="chip" id="durChip" style="display:none;"><select id="dur"><option value="6">6s / Ep</option><option value="10" selected>10s / Ep</option></select></div>
+      <label class="chip" id="refImgChip" style="border-color:#8b5cf6;color:#ddd6fe;cursor:pointer;"><span id="refLbl">+ Ref Img</span><input type="file" id="refFile" accept="image/*" style="display:none;"></label>
+      <div class="chip" id="autoImg" style="border-color:#38bdf8;color:#7dd3fc;">Free Auto-Img: OFF</div>
+      <div class="chip" id="audChip">Audio: ON</div>
     </div>
 
-    <button type="button" id="btnMainAction" class="gen">📖 Generate Complete Production Script</button>
+    <div id="imgChips" class="chips" style="display:none;">
+      <div class="chip"><select id="imgProvider" onchange="calc()"><option value="gemini">Gemini / Flux — FREE (0.00)</option><option value="openai">ChatGPT GPT-Image-1 (0.04+)</option></select></div>
+      <div class="chip"><select id="imgAr"><option value="16:9">16:9 Landscape</option><option value="9:16">9:16 Portrait</option><option value="1:1">1:1 Square</option></select></div>
+      <div class="chip" style="border-color:#06b6d4;"><select id="imgRes"><option value="480p" data-m="0.7">480p Standard</option><option value="720p" data-m="1.0">720p HD</option><option value="1080p" data-m="1.0" selected>1080p Full HD</option><option value="4K" data-m="2.0">4K Ultra HD (2x)</option></select></div>
+    </div>
+
+    <div id="cloneOnlyChips" class="chips" style="display:none;">
+      <div class="chip"><select id="cloneAr" onchange="el('ar').value=this.value"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
+    </div>
+
+    <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;"></div>
+    <button id="btnGen" class="gen">Generate PRO Movie (Single Full Clip)</button>
+    <button type="button" id="btnFullStory" style="width:100%;margin-top:10px;padding:12px;border-radius:12px;border:none;background:linear-gradient(90deg,#10b981,#059669);color:#030712;font-weight:800;font-size:0.95rem;cursor:pointer;">📖 Generate Full Story (Deep Script)</button>
 
     <div id="storyWrap" style="display:none;margin-top:10px;">
       <div style="display:flex;gap:6px;margin-bottom:6px;">
         <button type="button" id="btnStoryFs" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;">⛶ Full Screen</button>
         <button type="button" id="btnStoryCopy" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;">📋 Copy Script</button>
       </div>
-      <div id="storyOut" style="white-space:pre-wrap;background:#090d16;border:1px solid #1e293b;padding:12px;border-radius:12px;font-size:0.88rem;line-height:1.5;max-height:420px;overflow-y:auto;"></div>
+      <div id="storyOut" style="white-space:pre-wrap;background:#090d16;border:1px solid #1e293b;padding:12px;border-radius:12px;font-size:0.88rem;line-height:1.5;max-height:380px;overflow-y:auto;"></div>
     </div>
   </div>
 
+  <div id="progBox" class="box" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div><b id="progTxt">Starting...</b> (<span id="pct">0%</span>)</div>
+      <button type="button" id="btnStopJob" class="pill" style="background:#7f1d1d;border-color:#ef4444;color:#fecaca;display:none;">Stop</button>
+    </div>
+    <div class="pbar-wrap"><div id="pbarFill" class="pbar-fill"></div></div>
+  </div>
   <div id="out"></div>
 </div>
 <div id="hist" style="display:none;"></div>
-
 <script>
-let mode='script',refVidFileObj=null,refVidDur=10,sheet=[],eps=[],selectedSeg='all',activeRange=null,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='';
+let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidFileObj=null,refVidDur=10,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='';
 const el=id=>document.getElementById(id),err=m=>{el('errBox').innerText=m;el('errBox').style.display='block';};
 
 function parseRange(ep,idx){
@@ -176,32 +213,39 @@ function getActiveEps(){
   const idx=parseInt(selectedSeg);
   return eps[idx]?[eps[idx]]:eps;
 }
+function getActiveSheet(){return sheet;}
 
 function buildCurrentVidScript(){
-  const curEps=getActiveEps();
-  const promptsTxt=sheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nObservation: '+(c.videoObservation||c.visual||'')+'\nImage Prompt: '+(c.imagePrompt||c.visual||'')).join('\n\n');
+  const curEps=getActiveEps(),curSheet=getActiveSheet();
+  const promptsTxt=curSheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nVideo Observation: '+(c.videoObservation||c.visual||'')+'\nImage Prompt: '+(c.imagePrompt||c.visual||'')).join('\n\n');
   if(selectedSeg!=='all'&&curEps[0]){
     const ep=curEps[0];
-    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Shot '+(k+1)+' ['+(m.time||'')+']:\n    Action & Camera: '+m.action+'\n    Image Prompt: '+(m.imagePrompt||m.prompt||'')+'\n    Cast & Elements: '+(m.elements||[]).join(', ')).join('\n\n');
-    return '=== SELECTED SEGMENT: '+(ep.timeRange||'Shot')+' ===\n\n'+(ep.deepScript||ep.scene)+'\n\n==============================\nSHOT-BY-SHOT BREAKDOWN ('+(ep.microShots||[]).length+')\n==============================\n\n'+msTxt+'\n\n==============================\nCASTS & ENVIRONMENTS ('+sheet.length+' ITEMS)\n==============================\n\n'+promptsTxt;
+    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Shot '+(k+1)+' ['+(m.time||'')+']:\n    Action & Camera: '+m.action+'\n    Image Prompt: '+(m.imagePrompt||m.prompt||'')+'\n    Elements: '+(m.elements||[]).join(', ')).join('\n\n');
+    return '=== SELECTED SEGMENT: '+(ep.timeRange||'Shot')+' ===\n\n'+(ep.deepScript||ep.scene)+'\n\n==============================\nSHOT-BY-SHOT MICRO-SHOTS ('+(ep.microShots||[]).length+')\n==============================\n\n'+msTxt+'\n\n==============================\nALL ASSETS & ENVIRONMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt;
   }
-  const sbTxt=curEps.map((e,i)=>'Segment '+(i+1)+' ['+(e.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+']: '+(e.scene||'')).join('\n\n');
-  return (fullVidMasterScript||fullVidSummary)+'\n\n==============================\nCASTS & ENVIRONMENTS ('+sheet.length+' ITEMS)\n==============================\n\n'+promptsTxt+'\n\n==============================\nTIMELINE SEGMENTS\n==============================\n\n'+sbTxt;
+  const sbTxt=curEps.map((e,i)=>'Segment '+(i+1)+' ['+(e.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+']: '+(e.storyboardPrompt||e.scene)).join('\n\n');
+  return (fullVidMasterScript||fullVidSummary)+'\n\n==============================\nALL ASSETS & ENVIRONMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt+'\n\n==============================\nTIMELINE SEGMENTS\n==============================\n\n'+sbTxt;
 }
 
-function openFs(t,title){el('fsTitle').innerText=title||'📜 Deep Director Script';el('fsBody').innerText=t;el('fsModal').style.display='flex';}
+function openFs(t,title){el('fsTitle').innerText=title||'📜 Deep Director Script & Micro-Shots';el('fsBody').innerText=t;el('fsModal').style.display='flex';}
 el('btnFsClose').onclick=()=>{el('fsModal').style.display='none';};
 el('btnFsCopy').onclick=()=>{navigator.clipboard.writeText(el('fsBody').innerText);el('btnFsCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnFsCopy').innerText='📋 Copy All';},1400);};
-el('btnViewFullVidScript').onclick=()=>{const txt=buildCurrentVidScript();if(txt)openFs(txt,selectedSeg==='all'?'📜 Full Production Script':'📜 Segment Script ('+(getActiveEps()[0]?.timeRange||'')+')');};
+el('btnViewFullVidScript').onclick=()=>{const txt=buildCurrentVidScript();if(txt)openFs(txt,selectedSeg==='all'?'📜 Full Video Deep Script':'📜 Segment Script ('+(getActiveEps()[0]?.timeRange||'')+')');};
 el('btnCopyVidScript').onclick=()=>{const txt=buildCurrentVidScript();if(!txt)return;navigator.clipboard.writeText(txt);el('btnCopyVidScript').innerText='✓ Copied!';setTimeout(()=>{el('btnCopyVidScript').innerText='📋 Copy Deep Script';},1400);};
-el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Complete Production Script');
+el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Full Story Script');
 el('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText(el('storyOut').innerText);el('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>{el('btnStoryCopy').innerText='📋 Copy Script';},1400);};
 
 function setAnalyzeBar(txt,pct){el('analyzeProgBox').style.display='block';el('analyzeProgTxt').innerText=txt;el('analyzeProgPct').innerText=pct+'%';el('analyzeProgBar').style.width=pct+'%';}
 function startAnalyzeBar(txt,startPct=15){clearInterval(analyzeTimer);let c=startPct;setAnalyzeBar(txt,c);analyzeTimer=setInterval(()=>{if(c<92){c+=Math.floor(Math.random()*7)+4;if(c>92)c=92;setAnalyzeBar(c>50?'AI writing forensic shot-by-shot script...':txt,c);}},350);}
 function endAnalyzeBar(ok,msg){clearInterval(analyzeTimer);if(ok){setAnalyzeBar(msg||'✓ Complete!',100);setTimeout(()=>{el('analyzeProgBox').style.display='none';},1200);}else{el('analyzeProgBox').style.display='none';}}
 
+function updateBal(){const b=parseFloat(localStorage.getItem('rep_wallet_usd')||'0');el('bal').innerText='$'+b.toFixed(2);el('balFull').innerText='$'+b.toFixed(2)+' (TZS '+Math.round(b*2650).toLocaleString()+')';}
+updateBal();
+el('btnSyncBal').onclick=()=>{const v=prompt('Enter current Replicate USD balance:');if(v&&!isNaN(parseFloat(v))){localStorage.setItem('rep_wallet_usd',parseFloat(v).toFixed(2));updateBal();}};
+
 function compressImg(f,cb){const r=new FileReader();r.onload=ev=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');let w=im.width,h=im.height,m=1280;if(w>m||h>m){if(w>h){h=Math.round(h*m/w);w=m;}else{w=Math.round(w*m/h);h=m;}}c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',0.92));};im.src=ev.target.result;};r.readAsDataURL(f);}
+el('refFile').onchange=e=>{const f=e.target.files[0];if(!f)return;compressImg(f,u=>{refImg=u;el('refThumb').src=u;el('refWrap').style.display='block';el('refLbl').innerText='Img Ready';});};
+el('btnClearRef').onclick=()=>{refImg=null;el('refFile').value='';el('refWrap').style.display='none';el('refLbl').innerText='+ Ref Img';};
 
 el('refVidFile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
@@ -211,9 +255,9 @@ el('refVidFile').onchange=e=>{
   v.onloadedmetadata=()=>{refVidDur=Math.max(5,v.duration||10);};
   el('btnClearRefVid').style.display='inline';el('btnAnalyzeRefVid').style.display='block';el('refVidLbl').innerText='Change Reference Video';
   sheet=[];eps=[];selectedSeg='all';activeRange=null;fullVidSummary='';fullVidMasterScript='';
-  el('segPlayBadge').style.display='none';el('sheetBody').style.display='none';el('segWrap').style.display='none';
+  el('segPlayBadge').style.display='none';el('sheetBody').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';
 };
-el('btnClearRefVid').onclick=()=>{refVidFileObj=null;activeRange=null;fullVidSummary='';fullVidMasterScript='';el('refVidFile').value='';el('refVidPreview').src='';el('refVidPreview').style.display='none';el('segPlayBadge').style.display='none';el('btnClearRefVid').style.display='none';el('btnAnalyzeRefVid').style.display='none';el('analyzeProgBox').style.display='none';el('segWrap').style.display='none';el('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';};
+el('btnClearRefVid').onclick=()=>{refVidFileObj=null;activeRange=null;fullVidSummary='';fullVidMasterScript='';el('refVidFile').value='';el('refVidPreview').src='';el('refVidPreview').style.display='none';el('segPlayBadge').style.display='none';el('btnClearRefVid').style.display='none';el('btnAnalyzeRefVid').style.display='none';el('analyzeProgBox').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';};
 
 window.selectSeg=val=>{
   selectedSeg=val;
@@ -261,7 +305,7 @@ function renderSegButtons(){
 el('btnAnalyzeRefVid').onclick=async()=>{
   el('errBox').style.display='none';
   if(!refVidFileObj)return err('Please upload a Reference Video first!');
-  if(sheet.length>0){const show=el('sheetBody').style.display==='none';el('sheetBody').style.display=show?'block':'none';el('btnAnalyzeRefVid').innerText=show?'▲ Hide Script & Shot Breakdown ('+sheet.length+')':'🔍 Open Script & Shot Breakdown ('+sheet.length+')';return;}
+  if(sheet.length>0){const show=el('sheetBody').style.display==='none';el('sheetBody').style.display=show?'block':'none';el('btnAnalyzeRefVid').innerText=show?'▲ Hide Script & Timeline ('+sheet.length+')':'🔍 Open Script & Timeline ('+sheet.length+')';return;}
   const gk=localStorage.getItem('gem_api_key')||'';if(!gk)return err('Please enter your Gemini FREE API Key (AIza...) first!');
   el('btnAnalyzeRefVid').disabled=true;
   const userTyped=el('prompt').value.trim();
@@ -286,9 +330,9 @@ el('btnAnalyzeRefVid').onclick=async()=>{
     fullVidMasterScript=d.fullScript||'';
     if(!userTyped&&fullVidSummary)el('prompt').value=fullVidSummary;
     sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;
-    el('sheetBody').style.display='block';
+    el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
     renderSegButtons();renderSheet();
-    el('btnAnalyzeRefVid').innerText='▲ Hide Script & Shot Breakdown ('+sheet.length+')';
+    el('btnAnalyzeRefVid').innerText='▲ Hide Script & Timeline ('+sheet.length+')';
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnAnalyzeRefVid').disabled=false;}
 };
 
@@ -306,7 +350,7 @@ el('btnRechar').onclick=async()=>{
   try{
     const res=await fetch('/api/recharacterize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet,episodes:eps,storySummary:fullVidSummary,userPrompt,geminiKey:gk})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Failed to apply prompt & new cast.');
-    endAnalyzeBar(true,'✅ Script Updated!');
+    endAnalyzeBar(true,'✅ Script & Cast Updated!');
     if(d.storySummary){fullVidSummary=d.storySummary;if(isDefaultSummary||!userPrompt)el('prompt').value=d.storySummary;}
     if(d.fullScript)fullVidMasterScript=d.fullScript;
     if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name||sheet[i].name;if(nc.videoObservation)sheet[i].videoObservation=nc.videoObservation;const pVal=nc.imagePrompt||nc.visual;if(pVal){sheet[i].imagePrompt=pVal;sheet[i].visual=pVal;}}});
@@ -316,42 +360,85 @@ el('btnRechar').onclick=async()=>{
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnRechar').disabled=false;}
 };
 
-function syncKeys(){const gk=localStorage.getItem('gem_api_key'),ok=localStorage.getItem('oai_api_key');if(gk){el('gemKey').style.display='none';el('gemOk').style.display='inline';}if(ok){el('oaiKey').style.display='none';el('oaiOk').style.display='inline';}if(!gk)el('apiBox').style.display='block';}
+function syncKeys(){const gk=localStorage.getItem('gem_api_key'),rk=localStorage.getItem('rep_api_key'),ok=localStorage.getItem('oai_api_key');if(gk){el('gemKey').style.display='none';el('gemOk').style.display='inline';}if(rk){el('repKey').style.display='none';el('repOk').style.display='inline';}if(ok){el('oaiKey').style.display='none';el('oaiOk').style.display='inline';}if(!gk&&!rk)el('apiBox').style.display='block';}
 syncKeys();
 el('btnApi').onclick=()=>{el('apiBox').style.display=el('apiBox').style.display==='none'?'block':'none';};
 el('gemOk').onclick=()=>{el('gemKey').style.display='block';el('gemOk').style.display='none';};
+el('repOk').onclick=()=>{el('repKey').style.display='block';el('repOk').style.display='none';};
 el('oaiOk').onclick=()=>{el('oaiKey').style.display='block';el('oaiOk').style.display='none';};
-el('btnSaveKeys').onclick=()=>{if(el('gemKey').value.trim())localStorage.setItem('gem_api_key',el('gemKey').value.trim());if(el('oaiKey').value.trim())localStorage.setItem('oai_api_key',el('oaiKey').value.trim());syncKeys();el('apiBox').style.display='none';};
+el('btnSaveKeys').onclick=()=>{if(el('gemKey').value.trim())localStorage.setItem('gem_api_key',el('gemKey').value.trim());if(el('repKey').value.trim())localStorage.setItem('rep_api_key',el('repKey').value.trim());if(el('oaiKey').value.trim())localStorage.setItem('oai_api_key',el('oaiKey').value.trim());syncKeys();el('apiBox').style.display='none';};
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   mode=b.dataset.m;document.querySelectorAll('.tab').forEach(x=>x.className='tab');
-  b.className='tab '+(mode==='script'?'pro':(mode==='image'?'gem':(mode==='clone'?'clone':'on')));
+  b.className='tab '+(mode==='pro'?'pro':(mode==='image'?'gem':(mode==='clone'?'clone':'on')));
+  el('proWrap').style.display=mode==='pro'?'block':'none';
   el('cloneWrap').style.display=mode==='clone'?'block':'none';
-  el('sheetWrap').style.display=(mode==='script'||mode==='series'||mode==='clone')?'block':'none';
+  el('sheetWrap').style.display=(mode==='pro'||mode==='auto'||mode==='clone')?'block':'none';
   el('btnSheet').style.display=mode==='clone'?'none':'block';
   el('segWrap').style.display=(mode==='clone'&&eps.length)?'block':'none';
-  el('planWrap').style.display=(mode==='script'||mode==='series')?'block':'none';
-  el('rowTime').style.display=mode==='script'?'flex':'none';
-  el('rowEp').style.display=mode==='series'?'block':'none';
-  el('imgProvChip').style.display=mode==='image'?'inline-flex':'none';
-  el('btnMainAction').style.display=mode==='clone'?'none':'block';
-  if(mode==='image'){el('btnMainAction').className='gen tab gem';el('btnMainAction').innerText='🎨 Generate Reference Frame Image — FREE';}
-  else{el('btnMainAction').className='gen';el('btnMainAction').innerText=mode==='series'?'📖 Generate Episode Series Script':'📖 Generate Complete Production Script';}
+  el('vidScriptBar').style.display=(mode==='clone'&&sheet.length)?'flex':'none';
+  el('vidChips').style.display=(mode==='image'||mode==='clone')?'none':'flex';
+  el('imgChips').style.display=mode==='image'?'flex':'none';
+  el('cloneOnlyChips').style.display=mode==='clone'?'flex':'none';
+  el('durChip').style.display=mode==='auto'?'inline-flex':'none';
+  el('costTxt').style.display=mode==='clone'?'none':'block';
+  el('btnGen').style.display=mode==='clone'?'none':'block';
+  el('btnFullStory').style.display=mode==='clone'?'none':'block';
+  if(mode==='clone'){el('storyWrap').style.display='none';}
+  else if(mode==='image'){el('btnGen').className='gen tab gem';el('btnGen').innerText='Generate Free Image ('+el('imgRes').value+')';}
+  else{el('btnGen').className='gen';el('btnGen').innerText=mode==='pro'?'Generate PRO Movie (Single Full Clip)':(mode==='auto'?'Generate Episodes':'Generate Single Video');}
+  calc();
 });
+
+el('izeBtnTime').onclick=()=>{izeMode='time';el('izeRowTime').style.display='flex';el('izeRowEp').style.display='none';el('izeBtnTime').style.borderColor='#38bdf8';el('izeBtnTime').style.color='#38bdf8';el('izeBtnEp').style.borderColor='#334155';el('izeBtnEp').style.color='#94a3b8';calc();};
+el('izeBtnEp').onclick=()=>{izeMode='episode';el('izeRowTime').style.display='none';el('izeRowEp').style.display='block';el('izeBtnEp').style.borderColor='#38bdf8';el('izeBtnEp').style.color='#38bdf8';el('izeBtnTime').style.borderColor='#334155';el('izeBtnTime').style.color='#94a3b8';calc();};
+el('autoImg').onclick=()=>{autoImg=!autoImg;el('autoImg').innerText='Free Auto-Img: '+(autoImg?'ON':'OFF');};
+el('audChip').onclick=()=>{audio=!audio;el('audChip').innerText='Audio: '+(audio?'ON':'OFF');};
+
+function getTargetClips(){
+  const d=mode==='auto'?(parseInt(el('dur').value)||10):10;
+  if(mode==='manual')return 1;
+  if(mode==='auto')return 3;
+  if(izeMode==='time'){const v=Math.max(1,parseFloat(el('izeTimeVal').value||20)),u=el('izeTimeUnit').value;return Math.max(1,Math.ceil((u==='sec'?v:(u==='min'?v*60:v*3600))/d));}
+  return Math.max(1,parseInt(el('izeEpCount').value||3));
+}
+function calc(){
+  if(mode==='clone')return 0;
+  if(mode==='image'){
+    const g=el('imgProvider').value==='gemini',res=el('imgRes').value;
+    const imMult=parseFloat(el('imgRes').selectedOptions[0]?.dataset.m||'1');
+    const imCost=g?0:(0.04*imMult);
+    el('costTxt').innerText=g?('Free Image Mode ['+res+']: $0.00'):('ChatGPT Image ['+res+']: $'+imCost.toFixed(2)+' (~TZS '+Math.round(imCost*2650).toLocaleString()+')');
+    el('btnGen').innerText=g?('Generate Free Image ('+res+')'):('Generate Image ('+res+')');
+    return imCost;
+  }
+  const baseR=parseFloat(el('model').selectedOptions[0].dataset.r);
+  const resMult=parseFloat(el('vidRes').selectedOptions[0]?.dataset.m||'1');
+  const r=baseR*resMult;
+  const d=mode==='auto'?(parseInt(el('dur').value)||10):10,s=r*d,c=getTargetClips(),res=el('vidRes').value;
+  let tot=s*c,lbl='';
+  if(mode==='pro'){lbl='Continuous Movie ['+res+']: '+(c*d)+'s (1 clip)';}
+  else if(mode==='auto'){lbl=c+' Episodes ('+d+'s each) ['+res+']';}
+  else{lbl='10s Single Shot ['+res+']';}
+  el('budget').value=tot.toFixed(2);
+  el('costTxt').innerText=lbl+' | Total: $'+tot.toFixed(2)+' (~TZS '+Math.round(tot*2650).toLocaleString()+')';
+  return s;
+}
+el('model').onchange=calc;el('dur').onchange=calc;el('vidRes').onchange=calc;el('imgRes').onchange=calc;el('izeTimeVal').oninput=calc;el('izeTimeUnit').onchange=calc;el('izeEpCount').oninput=calc;calc();
 
 window.copyAssetPrompt=(idx,b)=>{if(!sheet[idx])return;navigator.clipboard.writeText(sheet[idx].imagePrompt||sheet[idx].visual||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
 window.copyMicroPrompt=(epIdx,mIdx,b)=>{const ms=eps[epIdx]?.microShots?.[mIdx];if(!ms)return;navigator.clipboard.writeText(ms.imagePrompt||ms.prompt||ms.action||'');b.innerText='✓';setTimeout(()=>{b.innerText='📋';},1200);};
 
 function renderSheet(){
   const open=el('sheetBody').style.display!=='none';
-  el('btnSheet').innerText=open?'▲ Hide Cast & Shot Breakdown ('+sheet.length+')':'Read Story & Open Cast / Shot Breakdown — FREE ('+sheet.length+')';
-  const visibleEps=getActiveEps();
-  el('assetCountLbl').innerText='1. Casts, Environments & Props ('+sheet.length+' items — Upload/Gen to Swap in Script):';
-  el('btnGenAllChars').style.display=sheet.some(c=>!c.img)?'inline-block':'none';
-  el('sheetGrid').innerHTML=sheet.map((c,idx)=>{
-    const obs=c.videoObservation||c.visual||'Detected in scene';
+  el('btnSheet').innerText=open?'▲ Hide Unlimited Sheet ('+sheet.length+')':'Read Story & Open Unlimited Sheet — FREE ('+sheet.length+')';
+  const visibleSheet=getActiveSheet(),visibleEps=getActiveEps();
+  el('assetCountLbl').innerText='1. All Characters, Environments & Props ('+visibleSheet.length+' items — Upload/Gen):';
+  el('btnGenAllChars').style.display=visibleSheet.some(c=>!c.img)?'inline-block':'none';
+  el('sheetGrid').innerHTML=visibleSheet.map((c,idx)=>{
+    const obs=c.videoObservation||c.visual||'Detected in video';
     const prm=c.imagePrompt||c.visual||('Cinematic portrait of '+c.name);
-    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;color:#38bdf8;">'+(c.type||'')+'</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#cbd5e1;margin-top:3px;"><b style="color:#38bdf8;">👁️ Role:</b> '+obs+'</div><div style="font-size:0.65rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+prm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div>'+(c.img?'<img src="'+c.img+'" class="out">':'')+'</div>';
+    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>'+c.name+'</b> <span style="font-size:0.64rem;color:#38bdf8;">'+(c.type||'')+'</span></div>'+(c.img?'<span onclick="clearCharImg('+idx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#cbd5e1;margin-top:3px;"><b style="color:#38bdf8;">👁️ Video:</b> '+obs+'</div><div style="font-size:0.65rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+prm+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnChar_'+idx+'" class="pill" style="flex:1;background:#1d4ed8;padding:5px 2px;font-size:0.68rem;" onclick="genChar('+idx+')">Free Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.68rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadCharImg('+idx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.68rem;" onclick="copyAssetPrompt('+idx+',this)">📋</button></div>'+(c.img?'<img src="'+c.img+'" class="out">':'')+'</div>';
   }).join('');
 
   const allMicros=[];
@@ -360,10 +447,10 @@ function renderSheet(){
     const list=Array.isArray(ep.microShots)&&ep.microShots.length?ep.microShots:[{time:ep.timeRange||'',action:ep.scene,elements:ep.charactersInScene||[],imagePrompt:ep.storyboardPrompt||ep.scene,img:ep.sbImg}];
     list.forEach((m,mIdx)=>allMicros.push({epIdx,mIdx,m}));
   });
-  el('microTitleLbl').innerText='2. Shot-by-Shot Script & Reference Frame Previews ('+allMicros.length+' Shots):';
+  el('microTitleLbl').innerText='2. Exact Frame-by-Frame Action Previews ('+allMicros.length+' Sequential Frames):';
   el('microGrid').innerHTML=allMicros.map(({epIdx,mIdx,m})=>{
     const imgPrm=m.imagePrompt||m.prompt||m.action||'';
-    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Shot '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#e2e8f0;margin-top:2px;"><b style="color:#38bdf8;">🎬 Action:</b> '+(m.action||'')+'</div><div style="font-size:0.64rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+imgPrm+'</div><div style="font-size:0.62rem;color:#94a3b8;margin-top:2px;">Cast: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Frame Img</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>';
+    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#c084fc;">'+(m.time||('Frame '+(mIdx+1)))+'</b>'+(m.img?'<span onclick="clearMicroImg('+epIdx+','+mIdx+')" style="color:#fca5a5;cursor:pointer;">X</span>':'')+'</div><div style="font-size:0.66rem;color:#e2e8f0;margin-top:2px;"><b style="color:#38bdf8;">👁️ Video:</b> '+(m.action||'')+'</div><div style="font-size:0.64rem;color:#a7f3d0;margin-top:3px;background:#090d16;padding:4px;border-radius:6px;"><b>🎨 Prompt:</b> '+imgPrm+'</div><div style="font-size:0.62rem;color:#94a3b8;margin-top:2px;">Elements: '+(m.elements||[]).join(', ')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button id="btnMs_'+epIdx+'_'+mIdx+'" class="pill" style="flex:1;background:#4c1d95;padding:5px 2px;font-size:0.66rem;" onclick="genMicroImg('+epIdx+','+mIdx+')">Exact Frame</button><label class="pill" style="flex:1;background:#0f766e;text-align:center;padding:5px 2px;font-size:0.66rem;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none;" onchange="uploadMicroImg('+epIdx+','+mIdx+',this)"></label><button type="button" class="pill" style="background:#334155;padding:5px 6px;font-size:0.66rem;" onclick="copyMicroPrompt('+epIdx+','+mIdx+',this)">📋</button></div>'+(m.img?'<img src="'+m.img+'" class="out">':'')+'</div>';
   }).join('');
 }
 
@@ -397,9 +484,9 @@ window.genMicroImg=async(epIdx,mIdx)=>{
   const vidFrame=await grabVidFrameAt(midSec);
   const finalImgPrompt=m.imagePrompt||m.prompt||m.action;
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:finalImgPrompt,castProfiles,videoFrame:vidFrame,aspectRatio:el('ar').value,geminiKey:localStorage.getItem('gem_api_key'),refImgs:matchedImgs})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:finalImgPrompt,castProfiles,videoFrame:vidFrame,aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key'),refImgs:matchedImgs})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);m.img=d.url;renderSheet();
-  }catch(e){if(b){b.innerText='Frame Img';b.disabled=false;}err(e.message);}
+  }catch(e){if(b){b.innerText='Exact Frame';b.disabled=false;}err(e.message);}
 };
 
 el('btnGenStoryboard').onclick=async()=>{
@@ -411,24 +498,23 @@ el('btnGenStoryboard').onclick=async()=>{
     const list=Array.isArray(targetEps[i].microShots)&&targetEps[i].microShots.length?targetEps[i].microShots:[{time:targetEps[i].timeRange,action:targetEps[i].scene}];
     for(let k=0;k<list.length;k++){
       if(!list[k].img){
-        el('btnGenStoryboard').innerText='⏳ Drawing Shot '+(k+1)+'/'+list.length+'...';
+        el('btnGenStoryboard').innerText='⏳ Drawing Frame '+(k+1)+'/'+list.length+'...';
         await window.genMicroImg(epIdx,k);
       }
     }
   }
-  el('btnGenStoryboard').innerText='🎞️ Gen All Shot Reference Images — FREE';
+  el('btnGenStoryboard').innerText='🎞️ Gen All Exact Frame Images (Matched to Casts)';
   el('btnGenStoryboard').disabled=false;
 };
 
 el('btnSheet').onclick=async()=>{
   el('errBox').style.display='none';const story=el('prompt').value.trim();if(!story)return err('Please write your story first!');
   if(story===lastSheetStory&&sheet.length>0){const s=el('sheetBody').style.display==='none';el('sheetBody').style.display=s?'block':'none';renderSheet();return;}
-  el('btnSheet').disabled=true;startAnalyzeBar('Extracting characters, environments & shot-by-shot script...',15);
+  el('btnSheet').disabled=true;startAnalyzeBar('Fetching & extracting all characters, props & frame-by-frame panels...',15);
   try{
-    const epCount=mode==='series'?Math.max(1,parseInt(el('izeEpCount').value||3)):3;
-    const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:epCount,geminiKey:localStorage.getItem('gem_api_key')||''})});
+    const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:getTargetClips(),geminiKey:localStorage.getItem('gem_api_key')||''})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed to analyze story.');
-    endAnalyzeBar(true,'✓ Breakdown Ready!');sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();
+    endAnalyzeBar(true,'✓ Story Analyzed!');sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnSheet').disabled=false;}
 };
 
@@ -438,31 +524,60 @@ window.clearCharImg=i=>{sheet[i].img=null;renderSheet();};
 window.genChar=async i=>{
   const b=el('btnChar_'+i);if(b){b.innerText='...';b.disabled=true;}
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:(sheet[i].imagePrompt||sheet[i].visual),aspectRatio:el('ar').value,geminiKey:localStorage.getItem('gem_api_key')})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:(sheet[i].imagePrompt||sheet[i].visual),aspectRatio:el('ar').value,resolution:el('vidRes').value,geminiKey:localStorage.getItem('gem_api_key'),apiKey:localStorage.getItem('rep_api_key')})});
     const d=await r.json();if(!r.ok)throw new Error(d.error);sheet[i].img=d.url;renderSheet();
   }catch(e){if(b){b.innerText='Free Img';b.disabled=false;}err(e.message);}
 };
 
-el('btnMainAction').onclick=async()=>{
-  el('errBox').style.display='none';const p=el('prompt').value.trim();if(!p)return err('Write your story or prompt first!');
-  const gk=localStorage.getItem('gem_api_key')||'',ok=localStorage.getItem('oai_api_key')||'';
+el('btnStopJob').onclick=async()=>{
+  jobCancelledClient=true;
+  clearInterval(pollT);
+  el('btnStopJob').style.display='none';
+  el('progTxt').innerText='⏹️ Stopped by user';
+  setTimeout(()=>{el('progBox').style.display='none';},1200);
+  if(activeJobId)fetch('/api/job/'+activeJobId+'/cancel',{method:'POST'}).catch(()=>{});
+};
+
+el('btnGen').onclick=async()=>{
+  el('errBox').style.display='none';jobCancelledClient=false;
+  const text=el('prompt').value.trim(),gk=localStorage.getItem('gem_api_key'),rk=localStorage.getItem('rep_api_key'),ok=localStorage.getItem('oai_api_key');
+  if(!text)return err('Write your prompt/story first!');
   if(mode==='image'){
-    startAnalyzeBar('🎨 Generating Reference Frame Image...',45);
-    try{
-      const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:el('imgProvider').value,prompt:p,aspectRatio:el('ar').value,geminiKey:gk,openaiKey:ok})});
-      const d=await r.json();if(!r.ok)throw new Error(d.error);
-      endAnalyzeBar(true,'✓ Image Ready!');
-      el('out').innerHTML='<div class="box"><img src="'+d.url+'" class="out"><a href="'+d.url+'" download="IZE_Frame.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Frame Image</a></div>';
-    }catch(e){endAnalyzeBar(false);err(e.message);}
-    return;
+    const resVal=el('imgRes').value;
+    el('progBox').style.display='block';el('progTxt').innerText='Generating Image ('+resVal+')...';el('pct').innerText='50%';el('pbarFill').style.width='50%';
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:el('imgProvider').value,prompt:text,aspectRatio:el('imgAr').value,resolution:resVal,geminiKey:gk,openaiKey:ok,apiKey:rk})});
+    const d=await r.json();el('progBox').style.display='none';if(!r.ok)return err(d.error);
+    el('out').innerHTML='<div class="box"><img src="'+d.url+'" class="out"><a href="'+d.url+'" download="IZE_'+resVal+'.png" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Image ('+resVal+')</a></div>';return;
   }
-  if(p===lastFullStoryPrompt&&el('storyOut').innerText.length>20){const s=el('storyWrap').style.display==='none';el('storyWrap').style.display=s?'block':'none';return;}
-  el('btnMainAction').disabled=true;el('storyWrap').style.display='block';el('storyOut').innerText='⏳ Writing Complete Production Script...';
+  if(!rk)return err('Please enter your Replicate API Key (r8_...) first!');
+  const s=calc(),count=getTargetClips(),dVal=mode==='auto'?el('dur').value:'10',resVal=el('vidRes').value;
+  el('progBox').style.display='block';el('btnStopJob').style.display='inline-block';el('progTxt').innerText='Sending to server...';el('pct').innerText='10%';el('pbarFill').style.width='10%';el('out').innerHTML='';
   try{
-    const res=await fetch('/api/full-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,mode:mode==='series'?'episode':'time',timeVal:el('izeTimeVal').value||15,timeUnit:el('izeTimeUnit').value||'min',episodeCount:el('izeEpCount').value||3,apiKey:gk,ratio:el('ar').value})});
+    const r=await fetch('/api/start-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode==='manual'?'manual':'auto',isProMovie:mode==='pro',model:el('model').value,prompt:text,idea:text,count,aspectRatio:el('ar').value,resolution:resVal,duration:dVal,enableAudio:audio,imageBase64:refImg,autoImage:autoImg,characterSheet:sheet,plannedEpisodes:eps,apiKey:rk,openaiKey:ok,geminiKey:gk,singleUsd:s})});
+    const d=await r.json();if(!r.ok||!d.jobId)throw new Error(d.error||'Failed to start job.');
+    if(jobCancelledClient)return;
+    activeJobId=d.jobId;clearInterval(pollT);
+    pollT=setInterval(async()=>{
+      if(jobCancelledClient){clearInterval(pollT);return;}
+      const jr=await fetch('/api/job/'+d.jobId);
+      const j=await jr.json();
+      if(!jr.ok){clearInterval(pollT);el('btnStopJob').style.display='none';return err(j.error||'Job expired');}
+      el('progTxt').innerText=j.stepText;el('pct').innerText=j.progress+'%';el('pbarFill').style.width=j.progress+'%';
+      if(j.videos&&j.videos.length)el('out').innerHTML=j.videos.map(v=>'<div class="box"><b>'+v.title+'</b><video src="'+v.url+'" controls playsinline></video><a href="'+v.url+'" download="IZE_Movie_'+resVal+'.mp4" target="_blank" class="pill" style="display:block;text-align:center;margin-top:8px;">Download Full MP4 ('+resVal+')</a></div>').join('');
+      if(j.status==='completed'||j.status==='failed'){clearInterval(pollT);el('btnStopJob').style.display='none';if(j.error)err(j.error);}
+    },2500);
+  }catch(e){el('progBox').style.display='none';el('btnStopJob').style.display='none';err(e.message);}
+};
+
+el('btnFullStory').onclick=async()=>{
+  el('errBox').style.display='none';const p=el('prompt').value.trim();if(!p)return err('Enter story idea first!');
+  if(p===lastFullStoryPrompt&&el('storyOut').innerText.length>20){const s=el('storyWrap').style.display==='none';el('storyWrap').style.display=s?'block':'none';el('btnFullStory').innerText=s?'▲ Hide Full Story':'📖 Generate Full Story (Deep Script)';return;}
+  el('btnFullStory').disabled=true;el('storyWrap').style.display='block';el('storyOut').innerText='⏳ Writing Deep Production Script...';
+  try{
+    const res=await fetch('/api/full-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,mode:izeMode,timeVal:el('izeTimeVal').value||20,timeUnit:el('izeTimeUnit').value||'min',episodeCount:el('izeEpCount').value||3,apiKey:localStorage.getItem('gem_api_key')||'',model:el('model').selectedOptions[0].text,ratio:el('ar').value})});
     const d=await res.json();if(!res.ok)throw new Error(d.error||'Error');
-    el('storyOut').innerText=d.story||d.result;lastFullStoryPrompt=p;
-  }catch(e){el('storyOut').innerText='⚠️ '+e.message;}finally{el('btnMainAction').disabled=false;}
+    el('storyOut').innerText=d.story||d.result;lastFullStoryPrompt=p;el('btnFullStory').innerText='▲ Hide Full Story';
+  }catch(e){el('storyOut').innerText='⚠️ '+e.message;el('btnFullStory').innerText='📖 Generate Full Story (Deep Script)';}finally{el('btnFullStory').disabled=false;}
 };
 
 el('btnHist').onclick=()=>{const s=el('hist').style.display==='none';el('hist').style.display=s?'block':'none';el('studio').style.display=s?'none':'block';};
