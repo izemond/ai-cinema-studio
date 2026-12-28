@@ -14,7 +14,10 @@
   .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#07090e;padding:4px;border-radius:11px;margin-bottom:10px}
   .tab{background:none;border:none;color:#94a3b8;padding:7px 2px;border-radius:8px;font-size:0.68rem;font-weight:700;cursor:pointer}
   .tab.on{background:#8b5cf6;color:#fff}.tab.pro{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}.tab.gem{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}.tab.clone{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
-  textarea{width:100%;background:none;border:none;color:#fff;font-size:0.95rem;min-height:80px;outline:none;resize:none}
+  .prompt-box{background:#090d16;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:8px;transition:border-color 0.2s}
+  .prompt-box:focus-within{border-color:#38bdf8}
+  .prompt-hint{display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;color:#38bdf8;font-weight:700;margin-bottom:6px}
+  textarea{width:100%;background:none;border:none;color:#f8fafc;font-size:0.96rem;line-height:1.55;min-height:155px;max-height:340px;overflow-y:auto;outline:none;resize:vertical}
   .btn-s{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:6px 0;cursor:pointer}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
   .seg-bar{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;background:#090d16;border-radius:10px;border:1px solid #ec4899}
@@ -37,14 +40,19 @@
   .fetch-box{display:none;margin:8px 0;padding:10px;background:#090d16;border-radius:10px;border:1px solid #0284c7}
   .fs-modal{display:none;position:fixed;inset:0;background:#07090e;z-index:9999;flex-direction:column;padding:14px}
   .fs-body{flex:1;overflow-y:auto;white-space:pre-wrap;background:#0b101b;border:1px solid #1e293b;border-radius:12px;padding:14px;font-size:0.9rem;line-height:1.6}
-  .mic-on{background:#dc2626!important;border-color:#fca5a5!important;color:#fff!important}
+  .hist-item{background:#161d2d;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
+  .hist-item.active{border-color:#10b981;background:#0f2922}
   video,img.out{width:100%;border-radius:10px;margin-top:6px;display:block}
 </style>
 </head>
 <body>
 <div class="hdr">
   <div class="brand"><div class="ico">IZE</div><span>IZE Cinema</span></div>
-  <div><button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button> <button class="pill" id="btnHist">History</button></div>
+  <div style="display:flex;gap:5px;">
+    <button class="pill" id="btnNewChat" style="background:#064e3b;border-color:#10b981;color:#6ee7b7;">+ New</button>
+    <button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button>
+    <button class="pill" id="btnHist">History (<span id="histCnt">0</span>)</button>
+  </div>
 </div>
 <div id="errBox" class="err"></div>
 
@@ -80,16 +88,19 @@
       <button class="tab" data-m="clone">Vid Script</button>
     </div>
 
-    <div style="display:flex;gap:8px;align-items:flex-start;">
-      <textarea id="prompt" placeholder="Write your story idea, speak with Voice Mic, or add director instructions..."></textarea>
-      <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;align-items:center;">
-        <button type="button" id="btnVoiceMic" class="pill" style="background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;padding:7px 9px;">🎙️ Voice</button>
-        <div id="refWrap" style="display:none;text-align:center;"><img id="refThumb" style="width:54px;height:54px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;"><span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;display:block;">Remove</span></div>
+    <div class="prompt-box">
+      <div class="prompt-hint">
+        <span>✍️ Eleza wazo lako kuanzia mwanzo hadi mwisho (Deep Explanation)</span>
+        <span id="charCountLbl" style="color:#94a3b8;font-size:0.68rem;">0 chars</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-start;">
+        <textarea id="prompt" placeholder="Eleza wazo lako kwa kina kuanzia linapotaka lianzie mpaka litakapoishia (wahusika, mazingira, tukio la kwanza, kilele, na mwisho)..."></textarea>
+        <div id="refWrap" style="display:none;flex-shrink:0;text-align:center;"><img id="refThumb" style="width:54px;height:54px;border-radius:9px;object-fit:cover;border:1px solid #38bdf8;"><span id="btnClearRef" style="font-size:0.68rem;color:#fca5a5;font-weight:700;cursor:pointer;display:block;">Remove</span></div>
       </div>
     </div>
 
     <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
-      <div style="font-size:0.78rem;font-weight:800;color:#f472b6;margin-bottom:6px;">📜 Deep Script Studio (Voice / Text Idea OR Reference Video — FREE)</div>
+      <div style="font-size:0.78rem;font-weight:800;color:#f472b6;margin-bottom:6px;">📜 Deep Script Studio (Deep Story Idea OR Reference Video — FREE)</div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
         <span style="font-size:0.72rem;color:#cbd5e1;font-weight:700;">⏱️ Duration:</span>
         <input type="number" id="scriptDurVal" value="30" min="1" step="any" style="width:58px;padding:6px;border-radius:8px;border:1px solid #475569;background:#090d16;color:#fff;font-weight:800;">
@@ -211,43 +222,83 @@
   </div>
   <div id="out"></div>
 </div>
-<div id="hist" style="display:none;"></div>
+<div id="hist" class="box" style="display:none;"></div>
 <script>
-let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidFileObj=null,refVidDur=10,isVidSource=false,activeCat=null,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='',recog=null,isRecording=false;
+let mode='pro',izeMode='time',autoImg=false,audio=true,refImg=null,refVidFileObj=null,refVidDur=10,isVidSource=false,activeCat=null,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',lastFullStoryPrompt='',fullVidSummary='',fullVidMasterScript='',currentProjId=null;
 const el=id=>document.getElementById(id),err=m=>{el('errBox').innerText=m;el('errBox').style.display='block';};
 
-el('btnVoiceMic').onclick=async()=>{
-  el('errBox').style.display='none';
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR)return err('Browser does not support Voice Mic. Please type your story idea.');
-  if(isRecording&&recog){recog.stop();return;}
-  try{
-    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      stream.getTracks().forEach(t=>t.stop());
-    }
-  }catch(permErr){
-    return err('Microphone blocked! Tap the lock/site icon (🔒) in the address bar -> Permissions -> Microphone -> Allow, then tap Voice again.');
+function updateCharCount(){el('charCountLbl').innerText=el('prompt').value.length+' chars';}
+el('prompt').addEventListener('input',()=>{updateCharCount();saveCurrentProject();});
+
+function getSavedProjects(){try{return JSON.parse(localStorage.getItem('ize_saved_projects')||'[]');}catch(e){return[];}}
+function setSavedProjects(list){
+  try{localStorage.setItem('ize_saved_projects',JSON.stringify(list.slice(0,40)));}
+  catch(e){if(list.length>5)localStorage.setItem('ize_saved_projects',JSON.stringify(list.slice(0,5)));}
+  el('histCnt').innerText=getSavedProjects().length;
+}
+function saveCurrentProject(){
+  const txt=el('prompt').value.trim();
+  if(!txt&&!sheet.length&&!fullVidMasterScript)return;
+  if(!currentProjId)currentProjId='proj_'+Date.now();
+  const cleanSheet=sheet.map(c=>({name:c.name,type:c.type,videoObservation:c.videoObservation,imagePrompt:c.imagePrompt,visual:c.visual}));
+  const cleanEps=eps.map(e=>({...e,sbImg:null,microShots:(e.microShots||[]).map(m=>({...m,img:null}))}));
+  const title=(txt||fullVidSummary||'Untitled Project').slice(0,68);
+  const item={id:currentProjId,title,updatedAt:new Date().toLocaleString(),mode,prompt:el('prompt').value,durVal:el('scriptDurVal').value,durUnit:el('scriptDurUnit').value,fullVidSummary,fullVidMasterScript,sheet:cleanSheet,eps:cleanEps};
+  const list=getSavedProjects().filter(p=>p.id!==currentProjId);
+  list.unshift(item);
+  setSavedProjects(list);
+}
+window.loadProject=id=>{
+  const p=getSavedProjects().find(x=>x.id===id);
+  if(!p)return;
+  currentProjId=p.id;
+  el('prompt').value=p.prompt||'';
+  updateCharCount();
+  if(p.durVal)el('scriptDurVal').value=p.durVal;
+  if(p.durUnit)el('scriptDurUnit').value=p.durUnit;
+  fullVidSummary=p.fullVidSummary||'';
+  fullVidMasterScript=p.fullVidMasterScript||'';
+  sheet=p.sheet||[];
+  eps=p.eps||[];
+  selectedSeg='all';activeRange=null;activeCat=null;isVidSource=false;
+  const tabBtn=document.querySelector('.tab[data-m="'+(p.mode||'clone')+'"]');
+  if(tabBtn)tabBtn.click();
+  if(sheet.length||eps.length){
+    el('vidScriptBar').style.display='flex';
+    el('sheetBody').style.display='block';
+    renderSheet();
   }
-  recog=new SR();
-  recog.lang='en-US';
-  recog.interimResults=true;
-  recog.continuous=true;
-  const baseTxt=el('prompt').value.trim();
-  recog.onstart=()=>{isRecording=true;el('btnVoiceMic').classList.add('mic-on');el('btnVoiceMic').innerText='⏹️ Stop';};
-  recog.onresult=ev=>{
-    let spoken='';
-    for(let i=0;i<ev.results.length;i++)spoken+=ev.results[i][0].transcript;
-    el('prompt').value=(baseTxt?baseTxt+' ':'')+spoken.trim();
-  };
-  recog.onerror=e=>{
-    isRecording=false;el('btnVoiceMic').classList.remove('mic-on');el('btnVoiceMic').innerText='🎙️ Voice';
-    if(e.error==='not-allowed')err('Microphone blocked! Tap 🔒 in the address bar -> Permissions -> Microphone -> Allow.');
-    else if(e.error!=='aborted')err('Mic Error: '+e.error);
-  };
-  recog.onend=()=>{isRecording=false;el('btnVoiceMic').classList.remove('mic-on');el('btnVoiceMic').innerText='🎙️ Voice';};
-  recog.start();
+  el('hist').style.display='none';
+  el('studio').style.display='block';
 };
+window.deleteProject=(id,ev)=>{
+  ev.stopPropagation();
+  const list=getSavedProjects().filter(p=>p.id!==id);
+  setSavedProjects(list);
+  renderHistory();
+};
+function renderHistory(){
+  const list=getSavedProjects();
+  el('histCnt').innerText=list.length;
+  if(!list.length){
+    el('hist').innerHTML='<div style="text-align:center;color:#94a3b8;padding:18px;font-size:0.85rem;">Hakuna chat/mradi uliohifadhiwa bado. Andika wazo lako uanze!</div>';
+    return;
+  }
+  el('hist').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#38bdf8;">📂 Miradi & Chat Zako ('+list.length+')</b><span style="font-size:0.72rem;color:#94a3b8;">Gusa kuendelea</span></div>'+list.map(p=>'<div class="hist-item'+(p.id===currentProjId?' active':'')+'" onclick="loadProject(\''+p.id+'\')"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.84rem;color:#f8fafc;">'+p.title+'</b><span onclick="deleteProject(\''+p.id+'\',event)" style="color:#fca5a5;font-size:0.75rem;padding:2px 6px;">✕</span></div><div style="font-size:0.7rem;color:#94a3b8;margin-top:4px;">🕒 '+p.updatedAt+' · '+((p.sheet||[]).length)+' Assets · '+((p.eps||[]).length)+' Segments</div></div>').join('');
+}
+el('btnNewChat').onclick=()=>{
+  currentProjId='proj_'+Date.now();
+  el('prompt').value='';updateCharCount();
+  sheet=[];eps=[];selectedSeg='all';activeRange=null;activeCat=null;isVidSource=false;
+  fullVidSummary='';fullVidMasterScript='';lastSheetStory='';lastFullStoryPrompt='';
+  el('sheetBody').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('storyWrap').style.display='none';el('out').innerHTML='';
+  el('hist').style.display='none';el('studio').style.display='block';
+};
+(function initRestoreLast(){
+  const list=getSavedProjects();
+  el('histCnt').innerText=list.length;
+  if(list.length)window.loadProject(list[0].id);
+})();
 
 function getCatKey(c){
   const t=(c.type||'').toLowerCase();
@@ -354,6 +405,7 @@ window.selectSeg=val=>{
       el('prompt').value=ep.scene;
     }
   }
+  updateCharCount();
 };
 
 function renderSegButtons(){
@@ -380,7 +432,7 @@ function renderSegButtons(){
 el('btnAnalyzeIdeaScript').onclick=async()=>{
   el('errBox').style.display='none';
   const idea=el('prompt').value.trim();
-  if(!idea)return err('Write or speak your story idea first!');
+  if(!idea)return err('Eleza wazo lako kuanzia mwanzo hadi mwisho kwanza!');
   const v=Math.max(1,parseFloat(el('scriptDurVal').value||30));
   const u=el('scriptDurUnit').value||'sec';
   const totalSec=Math.round(u==='sec'?v:(u==='min'?v*60:v*3600));
@@ -398,6 +450,7 @@ el('btnAnalyzeIdeaScript').onclick=async()=>{
     el('segWrap').style.display='none';
     el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
     renderSheet();
+    saveCurrentProject();
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnAnalyzeIdeaScript').disabled=false;}
 };
 
@@ -428,10 +481,11 @@ el('btnAnalyzeRefVid').onclick=async()=>{
     isVidSource=true;
     fullVidSummary=d.storySummary||'';
     fullVidMasterScript=d.fullScript||'';
-    if(!userTyped&&fullVidSummary)el('prompt').value=fullVidSummary;
+    if(!userTyped&&fullVidSummary){el('prompt').value=fullVidSummary;updateCharCount();}
     sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeRange=null;activeCat=null;
     el('vidScriptBar').style.display='flex';el('sheetBody').style.display='block';
     renderSegButtons();renderSheet();
+    saveCurrentProject();
     el('btnAnalyzeRefVid').innerText='▲ Hide Script & Timeline ('+sheet.length+')';
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnAnalyzeRefVid').disabled=false;}
 };
@@ -457,6 +511,8 @@ el('btnRechar').onclick=async()=>{
     if(Array.isArray(d.episodes))eps=d.episodes;
     window.selectSeg(selectedSeg);
     if(userPrompt)el('prompt').value=userPrompt;
+    updateCharCount();
+    saveCurrentProject();
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnRechar').disabled=false;}
 };
 
@@ -466,7 +522,7 @@ el('btnApi').onclick=()=>{el('apiBox').style.display=el('apiBox').style.display=
 el('gemOk').onclick=()=>{el('gemKey').style.display='block';el('gemOk').style.display='none';};
 el('repOk').onclick=()=>{el('repKey').style.display='block';el('repOk').style.display='none';};
 el('oaiOk').onclick=()=>{el('oaiKey').style.display='block';el('oaiOk').style.display='none';};
-el('btnSaveKeys').onclick=()=>{if(el('gemKey').value.trim())localStorage.setItem('gem_api_key',el('gemKey').value.trim());if(el('repKey').value.trim())localStorage.setItem('rep_api_key',el('repKey').value.trim());if(el('oaiKey').value.trim())localStorage.setItem('oaiKey').value.trim();syncKeys();el('apiBox').style.display='none';};
+el('btnSaveKeys').onclick=()=>{if(el('gemKey').value.trim())localStorage.setItem('gem_api_key',el('gemKey').value.trim());if(el('repKey').value.trim())localStorage.setItem('rep_api_key',el('repKey').value.trim());if(el('oaiKey').value.trim())localStorage.setItem('oai_api_key',el('oaiKey').value.trim());syncKeys();el('apiBox').style.display='none';};
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   mode=b.dataset.m;document.querySelectorAll('.tab').forEach(x=>x.className='tab');
@@ -630,7 +686,7 @@ el('btnSheet').onclick=async()=>{
   try{
     const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:getTargetClips(),geminiKey:localStorage.getItem('gem_api_key')||''})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed to analyze story.');
-    endAnalyzeBar(true,'✓ Story Analyzed!');isVidSource=false;sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeCat=null;lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();
+    endAnalyzeBar(true,'✓ Story Analyzed!');isVidSource=false;sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeCat=null;lastSheetStory=story;el('sheetBody').style.display='block';renderSheet();saveCurrentProject();
   }catch(e){endAnalyzeBar(false);err(e.message);}finally{el('btnSheet').disabled=false;}
 };
 
@@ -696,7 +752,12 @@ el('btnFullStory').onclick=async()=>{
   }catch(e){el('storyOut').innerText='⚠️ '+e.message;el('btnFullStory').innerText='📖 Generate Full Story (Deep Script)';}finally{el('btnFullStory').disabled=false;}
 };
 
-el('btnHist').onclick=()=>{const s=el('hist').style.display==='none';el('hist').style.display=s?'block':'none';el('studio').style.display=s?'none':'block';};
+el('btnHist').onclick=()=>{
+  const s=el('hist').style.display==='none';
+  if(s)renderHistory();
+  el('hist').style.display=s?'block':'none';
+  el('studio').style.display=s?'none':'block';
+};
 </script>
 </body>
 </html>
