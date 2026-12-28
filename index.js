@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 const ffmpegPath = require('ffmpeg-static');
 
 const app = express();
-app.use(express.json({ limit: '60mb' }));
+app.use(express.json({ limit: '80mb' }));
 app.use(express.static(__dirname));
 
 const jobs = {};
@@ -17,10 +17,10 @@ const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
-  '- "action" (Video Observation): Short 1-to-2 sentence literal summary of the SPECIFIC action beat at this timestamp.\n' +
+  '- "action" (Video Observation): Short 1-to-2 sentence literal summary of the SPECIFIC physical movement happening at this exact timestamp.\n' +
   '- "imagePrompt" (Deep Forensic Image Prompt): Write ONE seamless 5-sentence cinematic paragraph (NO numbered labels). CRITICAL RULES:\n' +
-  '  A) TEMPORAL PROGRESSION: NEVER start consecutive frames with the same opening words. Keep the true camera angle if unchanged, but START EVERY FRAME WITH THE NEW ACTION PHASE, LIMB SHIFT, AND PROXIMITY TO LENS.\n' +
-  '  B) 360-DEGREE SHARP ENVIRONMENT INVENTORY (NO BLUR, NO SHORTCUTS): Dedicate 2 full sentences to EVERY visible environmental detail across all 5 zones in sharp focus: (1) ground/surface texture beneath feet, (2) left-side structures/trees/beams, (3) right-side structures/buildings/terrain, (4) overhead girders/sky/clouds, and (5) how the background scenery shifted forward compared to the previous frame.\n';
+  '  A) TEMPORAL PROGRESSION: NEVER start consecutive frames with the same opening words. Keep the true camera angle/distance of that exact frame, and START EVERY FRAME WITH THE EXACT PHYSICAL ACTION PHASE (e.g. sprinting on train roof -> leaping mid-air -> gripping rusted bridge girder -> close-up hanging onto beam) and exact limb positions.\n' +
+  '  B) 360-DEGREE SHARP ENVIRONMENT INVENTORY (NO BLUR, NO SHORTCUTS): Dedicate 2 full sentences to EVERY visible environmental detail in sharp focus across all 5 zones: (1) surface/roof/ground beneath them, (2) left-side bridge beams/tracks/trees, (3) right-side structures/river/buildings, (4) overhead girders/sky/clouds, and (5) how the surroundings shifted compared to the previous frame.\n';
 
 function getImgDims(ar, res) {
   const map = {
@@ -216,7 +216,7 @@ app.post('/api/analyze-video', async (req, res) => {
     if (!frames.length && !videoBase64) return res.status(400).json({ error: 'No video frames received.' });
 
     const totalSec = Math.max(1, Math.round(parseFloat(videoDuration) || 10));
-    const suggestedSegs = totalSec <= 12 ? 1 : Math.min(8, Math.max(2, Math.round(totalSec / 7)));
+    const suggestedSegs = totalSec <= 12 ? 1 : Math.min(8, Math.max(2, Math.round(totalSec / 6)));
 
     const parts = [];
     if (frames.length) {
@@ -230,10 +230,10 @@ app.post('/api/analyze-video', async (req, res) => {
     }
 
     const sysText = 'You are looking at ACTUAL extracted frames from a ' + totalSec + 's video with exact timestamps.\n' +
-      'CRITICAL ANTI-HALLUCINATION & 360-ENVIRONMENT RULE: Describe ONLY what is physically visible inside those exact images! NEVER blur or summarize the background—list EVERY environmental object visible on the ground/surface, left side, right side, overhead, and distant horizon in sharp detail, and show how the environment shifts forward from frame to frame.\n' +
+      'CRITICAL ANTI-HALLUCINATION & 360-ENVIRONMENT RULE: Describe ONLY what is physically visible inside those exact images! Capture every rapid action transition (e.g., running on train roof -> leaping into air -> grabbing bridge girder -> close-up hanging on beam). NEVER blur or summarize the background—list EVERY environmental object visible on the ground/roof, left side, right side, overhead, and distant horizon in sharp detail, and show how the environment shifts forward from frame to frame.\n' +
       FORENSIC_PROMPT_RULES +
       'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's with ZERO gaps.\n' +
-      'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES matches the actual distinct visual events or camera cuts visible across the attached frame images in that segment (using their exact timestamps).\n' +
+      'DYNAMIC EVENT-DRIVEN FRAMES: Inside each segment in "episodes", create a "microShots" list where the NUMBER OF FRAMES matches every distinct physical action phase or camera cut visible across the attached frame images in that segment (using their exact timestamps).\n' +
       (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
       'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of what is actually visible in the frames","characters":[{"name":"EXACT_NAME","type":"Character | Location | Prop","videoObservation":"Short 1-sentence role seen in frames","imagePrompt":"Detailed 3-sentence portrait or environment prompt matching the frames","visual":"Detailed 3-sentence portrait or environment prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"time":"0-1.5s","action":"Short 1-2 sentence literal description of what specifically happens in the frame(s) at this timestamp","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph starting directly with the specific action phase and limb positions, followed by a complete 360-degree inventory of all ground, left, right, overhead, and background elements visible at this timestamp"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence video motion prompt matching the exact visible progression."}]}';
 
@@ -324,7 +324,7 @@ app.post('/api/recharacterize', async (req, res) => {
     const sysText = 'You are an Elite Continuity Director. NEVER write "..." or repeat words, and NEVER swap "action" and "imagePrompt"!\n' +
       FORENSIC_PROMPT_RULES +
       (notes ? ('CRITICAL USER DIRECTOR PROMPT (HIGHEST PRIORITY): "' + notes + '"\n\n') : '') +
-      'Look at the uploaded replacement image(s) and User Director Prompt. Assign clean NEW names, short 1-sentence "videoObservation", and detailed 3-sentence "imagePrompt" for characters/locations. For each microShot (keeping exact timestamps and frame count), write a SHORT 1-to-2 sentence "action" summary AND a seamless 5-sentence forensic "imagePrompt" paragraph starting directly with the SPECIFIC ACTION PHASE & LIMB SHIFT and detailing ALL 5 ENVIRONMENTAL ZONES (ground, left, right, overhead, distant background) in sharp focus while replacing the characters/environment with the new uploaded images and User Director Prompt.\n' +
+      'Look at the uploaded replacement image(s) and User Director Prompt. Assign clean NEW names, short 1-sentence "videoObservation", and detailed 3-sentence "imagePrompt" for characters/locations. For each microShot (keeping exact timestamps and frame count), write a SHORT 1-to-2 sentence "action" summary AND a seamless 5-sentence forensic "imagePrompt" paragraph starting directly with the SPECIFIC ACTION PHASE & LIMB SHIFT (preserving the exact physical choreography of the original video) and detailing ALL 5 ENVIRONMENTAL ZONES (ground, left, right, overhead, distant background) in sharp focus while replacing the characters/environment with the new uploaded images and User Director Prompt.\n' +
       'Input Data:\n' + JSON.stringify({ storySummary, characters: sheet.map(c => ({ oldName: c.name, type: c.type, videoObservation: c.videoObservation || c.visual, imagePrompt: c.imagePrompt || c.visual, replaced: !!c.img })), episodes: compactEps }) + '\n' +
       'Return ONLY clean valid JSON: {"storySummary":"Updated 2-sentence summary","characters":[{"name":"Clean single name","videoObservation":"Short 1-sentence role summary","imagePrompt":"Detailed 3-sentence visual prompt matching uploaded image","visual":"Detailed 3-sentence visual prompt matching uploaded image"}],"episodes":[{"idx":0,"scene":"Complete 3-sentence cinematic video prompt","microShots":[{"time":"0-1.2s","action":"Short 1-2 sentence video summary with new cast names","imagePrompt":"Seamless 5-sentence forensic reference image paragraph starting with the distinct action phase and detailing all 5 environmental zones in sharp focus"}]}]}';
     parts.push({ text: sysText });
@@ -419,7 +419,7 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, isProMovie, isVidClone, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, geminiKey, singleUsd } = req.body;
+  const { mode, isProMovie, isVidClone, refVideoBase64, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, geminiKey, singleUsd } = req.body;
   jobs[jobId] = { id: jobId, status: 'running', progress: 10, stepText: 'Preparing GPU job...', videos: [], error: null, cancelled: false };
   res.json({ jobId });
   (async () => {
@@ -443,26 +443,28 @@ app.post('/api/start-job', async (req, res) => {
       const allSheetImgs = sheet.filter(c => c.img).map(c => c.img);
       let fallback = imageBase64 || allSheetImgs[0] || null;
 
-      const buildIn = (txt, imgs, startFrame, segDur, beatGuide) => {
-        const beats = beatGuide ? (' Action beats: ' + beatGuide + '.') : '';
+      const buildIn = (txt, imgs, refVid, startFrame, endFrame, segDur, beatGuide) => {
+        const beats = beatGuide ? (' Exact frame-by-frame motion choreography: ' + beatGuide + '.') : '';
         const userNote = prompt && prompt !== txt ? (' Director notes: ' + prompt + '.') : '';
-        const p = txt + userNote + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', photorealistic live-action cinema';
+        const p = txt + userNote + beats + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', photorealistic live-action cinema, strict character and environment continuity';
         const d = (parseInt(segDur) || parseInt(duration) || 5) > 7 ? 10 : 5;
         const primaryFrame = startFrame || imgs[0] || null;
         if (model.includes('minimax/video-01')) return primaryFrame ? { prompt: p, first_frame_image: primaryFrame, prompt_optimizer: true } : { prompt: p, prompt_optimizer: true };
         if (model.includes('seedance')) {
           const inp = { prompt: p, duration: d, aspect_ratio: aspectRatio || '16:9', resolution: vidRes };
           if (primaryFrame) inp.image = primaryFrame;
+          if (endFrame && endFrame !== primaryFrame) inp.last_frame_image = endFrame;
           return inp;
         }
         const inp = { prompt: p, duration: d, aspect_ratio: aspectRatio || '16:9', mode: vidRes === '1080p' ? 'pro' : 'standard' };
         if (primaryFrame) inp.start_image = primaryFrame;
+        if (endFrame && endFrame !== primaryFrame) inp.tail_image = endFrame;
         return inp;
       };
 
       if (mode === 'manual') {
         const imgs = allSheetImgs.length ? allSheetImgs : (fallback ? [fallback] : []);
-        const url = await callReplicate(model, buildIn(prompt, imgs, null, duration, ''), apiKey, job);
+        const url = await callReplicate(model, buildIn(prompt, imgs, null, null, null, duration, ''), apiKey, job);
         job.videos.push({ title: 'Generated Shot (' + (resolution || '720p') + ')', desc: prompt, url, cost: singleUsd });
       } else {
         const num = isVidClone ? Math.max(1, (Array.isArray(plannedEpisodes) && plannedEpisodes.length) ? plannedEpisodes.length : 1) : (parseInt(count) || 3);
@@ -480,11 +482,13 @@ app.post('/api/start-job', async (req, res) => {
           if (!sImgs.length && fallback) sImgs.push(fallback);
 
           const beatGuide = Array.isArray(it.microShots) ? it.microShots.map(m => '[' + (m.time || '') + '] ' + (m.action || '')).join(' -> ') : '';
-          const firstMicroImg = Array.isArray(it.microShots) && it.microShots[0]?.img ? it.microShots[0].img : (sImgs[0] || fallback || null);
+          const mShots = Array.isArray(it.microShots) ? it.microShots : [];
+          const firstMicroImg = mShots[0]?.img ? mShots[0].img : (sImgs[0] || fallback || null);
+          const lastMicroImg = mShots.length > 1 && mShots[mShots.length - 1]?.img ? mShots[mShots.length - 1].img : null;
           const rangeLbl = it.timeRange ? (' [' + it.timeRange + ']') : '';
           job.stepText = (isProMovie || isVidClone) ? ('Rendering Shot ' + (i + 1) + '/' + scenes.length + rangeLbl + ' (' + (resolution || '720p') + ')...') : ('Rendering Ep ' + (i + 1) + '/' + scenes.length + '...');
           job.progress = Math.round(25 + ((i / scenes.length) * 65));
-          const url = await callReplicate(model, buildIn(it.scene, sImgs, firstMicroImg, it.durationSec, beatGuide), apiKey, job);
+          const url = await callReplicate(model, buildIn(it.scene, sImgs, refVideoBase64, firstMicroImg, lastMicroImg, it.durationSec, beatGuide), apiKey, job);
           urls.push(url);
           if (!isProMovie && !isVidClone) job.videos.push({ title: 'Episode ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
         }
