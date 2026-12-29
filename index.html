@@ -610,6 +610,14 @@ el('btnSubmitAskPanel').onclick=async()=>{
   el('btnSubmitAskPanel').disabled=false;el('btnSubmitAskPanel').innerText='Check & Fix';
 };
 
+window.readPanel=(epIdx,mIdx)=>{
+  const ep=eps[epIdx],ms=ep?.microShots?.[mIdx];
+  if(!ms)return;
+  const pNum=ms.panelNum||(mIdx+1);
+  const txt='PANEL #'+pNum+' ('+(ms.time||'')+')\nSegment: '+(ep.timeRange||'')+'\n\n🎬 VIDEO MOTION PROMPT (For Kling / Seedance / Veo):\n'+(ms.action||'')+'\n\n🖼️ PANEL IMAGE PROMPT:\n'+(ms.imagePrompt||ms.prompt||'')+'\n\n🎭 ELEMENTS IN SHOT:\n'+(ms.elements||[]).join(', ');
+  openFs(txt,'🎞️ Panel #'+pNum+' Full Prompts');
+};
+
 function renderSheet(){
   const curEps=getActiveEps();
   const cList=sheet.filter(c=>getCatKey(c)==='cast');
@@ -631,7 +639,7 @@ function renderSheet(){
     el('sbDrawer').style.display='none';
     el('castRecTip').style.display=(activeCat==='cast')?'block':'none';
     const filtered=sheet.map((c,origIdx)=>({c,origIdx})).filter(x=>getCatKey(x.c)===activeCat);
-    el('sheetGrid').innerHTML=filtered.length?filtered.map(({c,origIdx})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.76rem;color:#38bdf8;">'+c.name+'</b><span style="font-size:0.62rem;color:#94a3b8;">'+(c.type||'Asset')+'</span></div>'+(c.img?'<img src="'+c.img+'" class="out" style="height:82px;object-fit:cover;">':'<div style="height:56px;background:#090d16;border-radius:8px;margin-top:5px;display:flex;align-items:center;justify-content:center;font-size:0.66rem;color:#64748b;">No Image</div>')+'<div style="font-size:0.65rem;color:#cbd5e1;margin-top:4px;max-height:34px;overflow:hidden;">'+(c.videoObservation||c.visual||'')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button type="button" onclick="genCharImg('+origIdx+')" style="flex:1;background:#0284c7;color:#fff;border:none;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;">Gen</button><label style="flex:1;background:#334155;color:#fff;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;text-align:center;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none" onchange="upCharImg('+origIdx+',this)"></label></div></div>').join(''):'<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:0.76rem;padding:10px;">No items in this category yet.</div>';
+    el('sheetGrid').innerHTML=filtered.length?filtered.map(({c,origIdx})=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.76rem;color:#38bdf8;">'+c.name+'</b><span style="font-size:0.62rem;color:#94a3b8;">'+(c.type||'Asset')+'</span></div>'+(c.img?'<img src="'+c.img+'" class="out" style="height:82px;object-fit:cover;">':'<div style="height:56px;background:#090d16;border-radius:8px;margin-top:5px;display:flex;align-items:center;justify-content:center;font-size:0.66rem;color:#64748b;">No Image</div>')+'<div style="font-size:0.65rem;color:#cbd5e1;margin-top:4px;max-height:34px;overflow:hidden;">'+(c.videoObservation||c.visual||'')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button type="button" id="charBtn_'+origIdx+'" onclick="genCharImg('+origIdx+')" style="flex:1;background:#0284c7;color:#fff;border:none;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;cursor:pointer;">Gen</button><label style="flex:1;background:#334155;color:#fff;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;text-align:center;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none" onchange="upCharImg('+origIdx+',this)"></label></div></div>').join(''):'<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:0.76rem;padding:10px;">No items in this category yet.</div>';
   }else if(activeCat==='sb'){
     el('catDrawer').style.display='none';
     el('sbDrawer').style.display='block';
@@ -640,7 +648,8 @@ function renderSheet(){
       if(selectedSeg!=='all'&&String(epIdx)!==selectedSeg)return;
       (ep.microShots||[]).forEach((ms,mIdx)=>{
         const pNum=ms.panelNum||(mIdx+1);
-        cards.push('<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#f472b6;">Panel #'+pNum+' ('+(ms.time||'')+')</b><button type="button" onclick="openAskPanel('+epIdx+','+mIdx+')" style="background:#78350f;border:1px solid #f59e0b;color:#fde68a;border-radius:6px;padding:2px 6px;font-size:0.62rem;font-weight:800;cursor:pointer;">Ask / Fix</button></div>'+(ms.img?'<img src="'+ms.img+'" class="out" style="height:82px;object-fit:cover;">':'<div style="height:56px;background:#090d16;border-radius:8px;margin-top:5px;display:flex;align-items:center;justify-content:center;font-size:0.66rem;color:#64748b;">No Frame</div>')+'<div style="font-size:0.65rem;color:#6ee7b7;margin-top:4px;max-height:36px;overflow:hidden;">🎬 '+(ms.action||'')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button type="button" onclick="genMicroImg('+epIdx+','+mIdx+')" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;">Swap / Gen</button><button type="button" onclick="openFs(\'PANEL #'+pNum+' ('+(ms.time||'')+')\\n\\n🎬 VIDEO MOTION PROMPT (For Kling/Runway/Seedance):\\n'+(ms.action||'').replace(/'/g,"\\'")+'\\n\\n🖼️ PANEL IMAGE PROMPT:\\n'+(ms.imagePrompt||ms.prompt||'').replace(/'/g,"\\'")+'\',\'🎞️ Panel #'+pNum+' Prompts\')" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:5px 7px;border-radius:7px;font-size:0.68rem;font-weight:700;">Read</button></div></div>');
+        const btnId='sbBtn_'+epIdx+'_'+mIdx;
+        cards.push('<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#f472b6;">Panel #'+pNum+' ('+(ms.time||'')+')</b><button type="button" onclick="openAskPanel('+epIdx+','+mIdx+')" style="background:#78350f;border:1px solid #f59e0b;color:#fde68a;border-radius:6px;padding:2px 6px;font-size:0.62rem;font-weight:800;cursor:pointer;">Ask / Fix</button></div>'+(ms.img?'<img src="'+ms.img+'" class="out" style="height:82px;object-fit:cover;">':'<div style="height:56px;background:#090d16;border-radius:8px;margin-top:5px;display:flex;align-items:center;justify-content:center;font-size:0.66rem;color:#64748b;">No Frame</div>')+'<div style="font-size:0.65rem;color:#6ee7b7;margin-top:4px;max-height:36px;overflow:hidden;">🎬 '+(ms.action||'')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button type="button" id="'+btnId+'" onclick="genMicroImg('+epIdx+','+mIdx+')" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;cursor:pointer;">Swap / Gen</button><button type="button" onclick="readPanel('+epIdx+','+mIdx+')" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:5px 7px;border-radius:7px;font-size:0.68rem;font-weight:700;cursor:pointer;">Read</button></div></div>');
       });
     });
     el('microGrid').innerHTML=cards.length?cards.join(''):'<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:0.76rem;padding:10px;">No storyboard panels yet.</div>';
@@ -653,11 +662,11 @@ function renderSheet(){
 function renderProPreview(){
   if(!sheet.length&&!eps.length){el('proPreviewDrawer').style.display='none';return;}
   el('proPreviewDrawer').style.display='block';
-  el('proPreviewSheet').innerHTML=sheet.map((c,i)=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#38bdf8;">'+c.name+'</b><span style="font-size:0.6rem;color:#94a3b8;">'+(c.type||'Asset')+'</span></div>'+(c.img?'<img src="'+c.img+'" class="out" style="height:74px;object-fit:cover;">':'<div style="height:48px;background:#090d16;border-radius:7px;margin-top:4px;display:flex;align-items:center;justify-content:center;font-size:0.64rem;color:#64748b;">No Image</div>')+'<div style="display:flex;gap:4px;margin-top:5px;"><button type="button" onclick="genCharImg('+i+')" style="flex:1;background:#0284c7;color:#fff;border:none;padding:4px;border-radius:6px;font-size:0.66rem;font-weight:700;">Re-Gen</button><label style="flex:1;background:#334155;color:#fff;padding:4px;border-radius:6px;font-size:0.66rem;font-weight:700;text-align:center;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none" onchange="upCharImg('+i+',this)"></label></div></div>').join('');
+  el('proPreviewSheet').innerHTML=sheet.map((c,i)=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#38bdf8;">'+c.name+'</b><span style="font-size:0.6rem;color:#94a3b8;">'+(c.type||'Asset')+'</span></div>'+(c.img?'<img src="'+c.img+'" class="out" style="height:74px;object-fit:cover;">':'<div style="height:48px;background:#090d16;border-radius:7px;margin-top:4px;display:flex;align-items:center;justify-content:center;font-size:0.64rem;color:#64748b;">No Image</div>')+'<div style="display:flex;gap:4px;margin-top:5px;"><button type="button" onclick="genCharImg('+i+')" style="flex:1;background:#0284c7;color:#fff;border:none;padding:4px;border-radius:6px;font-size:0.66rem;font-weight:700;cursor:pointer;">Re-Gen</button><label style="flex:1;background:#334155;color:#fff;padding:4px;border-radius:6px;font-size:0.66rem;font-weight:700;text-align:center;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none" onchange="upCharImg('+i+',this)"></label></div></div>').join('');
 
   el('proPreviewShots').innerHTML=eps.map((ep,i)=>{
     const fImg=ep.microShots?.[0]?.img||null;
-    return '<div class="card" style="margin-bottom:7px;border-color:#334155;"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.75rem;color:#fbbf24;">🎬 Shot #'+(i+1)+' ('+(ep.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+')</b><div style="display:flex;gap:4px;"><button type="button" onclick="genProShotImg('+i+')" style="background:#7c3aed;color:#fff;border:none;padding:3px 7px;border-radius:6px;font-size:0.65rem;font-weight:700;">Re-Gen Frame</button><label style="background:#334155;color:#fff;padding:3px 7px;border-radius:6px;font-size:0.65rem;font-weight:700;cursor:pointer;">+ Img<input type="file" accept="image/*" style="display:none" onchange="upProShotImg('+i+',this)"></label><span onclick="delProShot('+i+')" style="color:#fca5a5;cursor:pointer;font-weight:900;padding:0 4px;">✕</span></div></div>'+(fImg?'<img src="'+fImg+'" class="out" style="height:95px;object-fit:cover;">':'')+'<textarea class="edit-shot-ta" onchange="editProShotText('+i+',this.value)">'+(ep.scene||'')+'</textarea></div>';
+    return '<div class="card" style="margin-bottom:7px;border-color:#334155;"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.75rem;color:#fbbf24;">🎬 Shot #'+(i+1)+' ('+(ep.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+')</b><div style="display:flex;gap:4px;"><button type="button" onclick="genProShotImg('+i+')" style="background:#7c3aed;color:#fff;border:none;padding:3px 7px;border-radius:6px;font-size:0.65rem;font-weight:700;cursor:pointer;">Re-Gen Frame</button><label style="background:#334155;color:#fff;padding:3px 7px;border-radius:6px;font-size:0.65rem;font-weight:700;cursor:pointer;">+ Img<input type="file" accept="image/*" style="display:none" onchange="upProShotImg('+i+',this)"></label><span onclick="delProShot('+i+')" style="color:#fca5a5;cursor:pointer;font-weight:900;padding:0 4px;">✕</span></div></div>'+(fImg?'<img src="'+fImg+'" class="out" style="height:95px;object-fit:cover;">':'')+'<textarea class="edit-shot-ta" onchange="editProShotText('+i+',this.value)">'+(ep.scene||'')+'</textarea></div>';
   }).join('');
 }
 
@@ -685,16 +694,21 @@ window.upCharImg=(idx,inp)=>{readImgFile(inp.files[0],res=>{sheet[idx].img=res;r
 window.genCharImg=async idx=>{
   const c=sheet[idx];if(!c)return;
   el('errBox').style.display='none';
+  const btn=el('charBtn_'+idx);
+  if(btn){btn.disabled=true;btn.innerText='⏳...';}
   try{
     const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:c.imagePrompt||c.visual||c.name,aspectRatio:'1:1',resolution:'1080p',geminiKey:localStorage.getItem('gem')||'',apiKey:localStorage.getItem('rep')||''})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
     c.img=d.url;renderSheet();renderProPreview();saveCurrentProject();
   }catch(e){err(e.message);}
+  if(btn){btn.disabled=false;btn.innerText='Gen';}
 };
 
 window.genMicroImg=async(epIdx,mIdx)=>{
   const ep=eps[epIdx],ms=ep?.microShots?.[mIdx];if(!ms)return;
   el('errBox').style.display='none';
+  const btn=el('sbBtn_'+epIdx+'_'+mIdx);
+  if(btn){btn.disabled=true;btn.innerText='⏳ Drawing...';}
   const refImgs=sheet.filter(c=>c.img&&getCatKey(c)==='cast').map(c=>c.img);
   const castProfiles=sheet.map(c=>c.name+': '+(c.imagePrompt||c.visual||''));
   try{
@@ -703,6 +717,7 @@ window.genMicroImg=async(epIdx,mIdx)=>{
     if(!ms.origImg&&ms.img)ms.origImg=ms.img;
     ms.img=d.url;renderSheet();renderProPreview();saveCurrentProject();
   }catch(e){err(e.message);}
+  if(btn){btn.disabled=false;btn.innerText='Swap / Gen';}
 };
 
 el('btnProPreview').onclick=async()=>{
@@ -728,8 +743,25 @@ el('btnProPreview').onclick=async()=>{
   }catch(e){stopAnalyzeProg(false);err(e.message);}
 };
 
-el('btnGenAllChars').onclick=async()=>{for(let i=0;i<sheet.length;i++){if(!sheet[i].img)await genCharImg(i);}};
-el('btnGenStoryboard').onclick=async()=>{for(let i=0;i<eps.length;i++){if(selectedSeg!=='all'&&String(i)!==selectedSeg)continue;for(let k=0;k<(eps[i].microShots||[]).length;k++)await genMicroImg(i,k);}};
+el('btnGenAllChars').onclick=async()=>{
+  el('btnGenAllChars').disabled=true;el('btnGenAllChars').innerText='⏳ Generating...';
+  for(let i=0;i<sheet.length;i++){if(!sheet[i].img)await genCharImg(i);}
+  el('btnGenAllChars').disabled=false;el('btnGenAllChars').innerText='⚡ Gen Missing Imgs';
+};
+
+el('btnGenStoryboard').onclick=async()=>{
+  el('btnGenStoryboard').disabled=true;
+  let done=0;
+  for(let i=0;i<eps.length;i++){
+    if(selectedSeg!=='all'&&String(i)!==selectedSeg)continue;
+    for(let k=0;k<(eps[i].microShots||[]).length;k++){
+      done++;
+      el('btnGenStoryboard').innerText='⏳ Panel '+done+'...';
+      await genMicroImg(i,k);
+    }
+  }
+  el('btnGenStoryboard').disabled=false;el('btnGenStoryboard').innerText='🎞️ Swap Cast on All Panels';
+};
 
 async function runRecharSync(){
   el('errBox').style.display='none';
