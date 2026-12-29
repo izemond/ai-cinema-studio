@@ -109,7 +109,7 @@ async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfile
     const u = await callReplicate('black-forest-labs/flux-schnell', { prompt: p, aspect_ratio: ar || '16:9', output_format: 'jpg' }, repKey, null);
     const r3 = await fetch(u); return 'data:image/jpeg;base64,' + Buffer.from(await r3.arrayBuffer()).toString('base64');
   }
-  throw new Error('Free image server busy. Please upload an image (+ Upload) or add a Gemini/Replicate Key.');
+  throw new Error('Free image server busy. Please upload an image (+ Upload) or add a Gemini Key.');
 }
 
 async function callOpenAIImg(prompt, ar, oaiKey, mdl) {
@@ -507,6 +507,62 @@ app.post('/api/recharacterize', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.name === 'AbortError' ? 'Request took too long. Try again with 1-2 images.' : e.message }); }
 });
 
+app.post('/api/build-template', async (req, res) => {
+  try {
+    const { templateName, templateBase, characterDesc, envDesc, camAngle, camMove, aspectRatio, geminiKey } = req.body;
+    const gemK = process.env.GEMINI_API_KEY || geminiKey;
+    if (!characterDesc && !envDesc) return res.status(400).json({ error: 'Describe your character and environment first!' });
+
+    const fallbackImgPrompt = 'Cinematic ' + (camAngle || 'low-angle wide shot') + ' of ' + (characterDesc || 'a heroic warrior') + ' inside ' + (envDesc || 'a dramatic cinematic landscape') + ', inspired by ' + (templateBase || templateName || 'epic action cinema') + ', photorealistic 35mm anamorphic lens, sharp focus, dramatic lighting, 8k film still.';
+    const fallbackMotionPrompt = (camMove || 'Dynamic camera push-in with subtle handheld shake') + ' from a ' + (camAngle || 'low-angle') + ' perspective as ' + (characterDesc || 'the hero') + ' executes the action in ' + (envDesc || 'the scene') + ', explosive physical momentum, natural wind and debris physics, immersive cinematic sound effects, 24fps.';
+
+    let imagePrompt = fallbackImgPrompt;
+    let motionPrompt = fallbackMotionPrompt;
+    let directorTip = 'Use the generated Keyframe as your Start Frame in Single or PRO Movie, and paste the Video Motion Prompt below it so the AI focuses 100% on movement and camera physics.';
+
+    if (gemK) {
+      const sys = 'You are a World-Class Hollywood Cinematographer & AI Video Prompt Architect.\n' +
+        'The user selected a visual shot archetype ("' + (templateName || '') + '": ' + (templateBase || '') + ') and customized it with:\n' +
+        '- Character: "' + (characterDesc || '') + '"\n' +
+        '- Environment: "' + (envDesc || '') + '"\n' +
+        '- Camera Angle: "' + (camAngle || '') + '"\n' +
+        '- Camera Movement Trick: "' + (camMove || '') + '"\n\n' +
+        'Generate:\n' +
+        '1) "imagePrompt": A 4-sentence photorealistic Image Prompt placing the user\'s exact character and environment into that exact camera angle and composition.\n' +
+        '2) "motionPrompt": A 3-sentence Image-to-Video Motion Prompt (for Kling/Seedance/Veo) detailing exact body movement, physics, and the chosen camera movement trick + sound effects.\n' +
+        '3) "directorTip": 1 short, practical tip explaining why this camera angle + movement trick makes the AI video look like a real blockbuster movie.\n' +
+        'Return ONLY valid JSON: {"imagePrompt":"...","motionPrompt":"...","directorTip":"..."}';
+
+      for (const mdl of GEM_MODELS) {
+        try {
+          const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(gemK), {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: sys }] }], generationConfig: { responseMimeType: 'application/json' } })
+          });
+          if (r.ok) {
+            const d = await r.json();
+            const m = (d.candidates?.[0]?.content?.parts?.[0]?.text || '').match(/\{[\s\S]*\}/);
+            if (m) {
+              const p = JSON.parse(m[0]);
+              if (p.imagePrompt) imagePrompt = stripAnimeNames(p.imagePrompt);
+              if (p.motionPrompt) motionPrompt = stripAnimeNames(p.motionPrompt);
+              if (p.directorTip) directorTip = p.directorTip;
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    let previewUrl = null;
+    try {
+      previewUrl = await callFreeImg(imagePrompt, aspectRatio || '16:9', '1080p', gemK, null, null, null, null);
+    } catch (e) {}
+
+    res.json({ imagePrompt, motionPrompt, directorTip, previewUrl });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 async function mergeClips(urls, jobId) {
   const dir = path.join(__dirname, 'renders');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -560,7 +616,7 @@ app.post('/api/start-job', async (req, res) => {
           if (job.cancelled) throw new Error('Stopped by user.');
           if (!sheet[k].img) {
             job.stepText = 'Generating Asset ' + (k + 1) + '/' + sheet.length + ': ' + sheet[k].name + '...';
-            try { sheet[k].img = await callFreeImg(sheet[k].imagePrompt || sheet[k].visual, aspectRatio, resolution, gemK, apiKey, null, null, null); } catch (e) {}
+            try { sheet[k].img = await callFreeImg(sheet[k].imagePrompt || sheet[k].visual, aspectRatio, resolution, gemK, null, null, null, null); } catch (e) {}
           }
         }
       }
