@@ -530,33 +530,52 @@ app.post('/api/start-job', async (req, res) => {
         }
       }
       const allSheetImgs = sheet.filter(c => c.img).map(c => c.img);
-      let fallback = imageBase64 || allSheetImgs[0] || null;
-      let fallbackEnd = endImageBase64 || null;
+      const fallbackStart = imageBase64 || allSheetImgs[0] || null;
+      const fallbackEnd = endImageBase64 || null;
 
       const buildIn = (txt, imgs, startFrame, endFrame, segDur) => {
         const p = stripAnimeNames(txt) + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', photorealistic live-action cinema, strict character and environment continuity';
-        const d = (parseInt(segDur) || parseInt(duration) || 5) > 7 ? 10 : 5;
+        const reqDur = parseInt(segDur) || parseInt(duration) || 10;
         const primaryFrame = startFrame || imgs[0] || null;
-        const finalFrame = endFrame || fallbackEnd || null;
-        if (model.includes('minimax/video-01')) return primaryFrame ? { prompt: p, first_frame_image: primaryFrame, prompt_optimizer: true } : { prompt: p, prompt_optimizer: true };
+        const tailFrame = endFrame || fallbackEnd || null;
+
+        if (model.includes('seedance-2.6')) {
+          const inp = { prompt: p, duration: Math.min(30, Math.max(5, reqDur)), aspect_ratio: aspectRatio || '16:9', resolution: vidRes, generate_audio: Boolean(enableAudio) };
+          if (primaryFrame) inp.image = primaryFrame;
+          if (tailFrame && tailFrame !== primaryFrame) inp.last_frame_image = tailFrame;
+          return inp;
+        }
+        if (model.includes('kling-v4.5')) {
+          const inp = { prompt: p, duration: Math.min(30, Math.max(5, reqDur)), aspect_ratio: aspectRatio || '16:9', mode: vidRes === '1080p' ? 'pro' : 'standard' };
+          if (primaryFrame) inp.start_image = primaryFrame;
+          if (tailFrame && tailFrame !== primaryFrame) inp.tail_image = tailFrame;
+          return inp;
+        }
+        if (model.includes('happywan')) {
+          const inp = { prompt: p, duration: Math.min(30, Math.max(5, reqDur)), aspect_ratio: aspectRatio || '16:9' };
+          if (primaryFrame) inp.first_frame = primaryFrame;
+          if (tailFrame && tailFrame !== primaryFrame) inp.last_frame = tailFrame;
+          return inp;
+        }
+        const d = reqDur > 7 ? 10 : 5;
         if (model.includes('seedance')) {
           const inp = { prompt: p, duration: d, aspect_ratio: aspectRatio || '16:9', resolution: vidRes };
           if (primaryFrame) inp.image = primaryFrame;
-          if (finalFrame && finalFrame !== primaryFrame) inp.last_frame_image = finalFrame;
+          if (tailFrame && tailFrame !== primaryFrame) inp.last_frame_image = tailFrame;
           return inp;
         }
         const inp = { prompt: p, duration: d, aspect_ratio: aspectRatio || '16:9', mode: vidRes === '1080p' ? 'pro' : 'standard' };
         if (primaryFrame) inp.start_image = primaryFrame;
-        if (finalFrame && finalFrame !== primaryFrame) inp.tail_image = finalFrame;
+        if (tailFrame && tailFrame !== primaryFrame) inp.tail_image = tailFrame;
         return inp;
       };
 
-      const num = Math.max(1, parseInt(count) || 1);
-      if (mode === 'manual' && num === 1) {
-        const imgs = allSheetImgs.length ? allSheetImgs : (fallback ? [fallback] : []);
-        const url = await callReplicate(model, buildIn(prompt, imgs, fallback, fallbackEnd, duration), apiKey, job);
-        job.videos.push({ title: 'Single Shot (' + (resolution || '720p') + ')', desc: prompt, url, cost: singleUsd });
+      if (mode === 'manual') {
+        const imgs = allSheetImgs.length ? allSheetImgs : (fallbackStart ? [fallbackStart] : []);
+        const url = await callReplicate(model, buildIn(prompt, imgs, fallbackStart, fallbackEnd, duration), apiKey, job);
+        job.videos.push({ title: 'Single Clip (' + (duration || 10) + 's · ' + (resolution || '720p') + ')', desc: prompt, url, cost: singleUsd });
       } else {
+        const num = parseInt(count) || 3;
         let scenes = (Array.isArray(plannedEpisodes) && plannedEpisodes.length) ? plannedEpisodes.slice(0, num) : (await aiBreakdown(idea || prompt, num, gemK)).episodes;
         const urls = [];
         for (let i = 0; i < scenes.length; i++) {
@@ -566,18 +585,17 @@ app.post('/api/start-job', async (req, res) => {
           const sImgs = [];
           names.forEach(nm => { const f = sheet.find(c => c.img && c.name.toLowerCase().includes(nm.toLowerCase())); if (f && !sImgs.includes(f.img)) sImgs.push(f.img); });
           allSheetImgs.forEach(im => { if (!sImgs.includes(im) && sImgs.length < 4) sImgs.push(im); });
-          if (!sImgs.length && fallback) sImgs.push(fallback);
+          if (!sImgs.length && fallbackStart) sImgs.push(fallbackStart);
 
           const mShots = Array.isArray(it.microShots) ? it.microShots : [];
-          const firstMicroImg = mShots[0]?.img ? mShots[0].img : (i === 0 && fallback ? fallback : (sImgs[0] || fallback || null));
-          const lastMicroImg = mShots.length > 1 && mShots[mShots.length - 1]?.img ? mShots[mShots.length - 1].img : (i === scenes.length - 1 && fallbackEnd ? fallbackEnd : null);
-          job.stepText = isProMovie ? ('Rendering PRO Shot ' + (i + 1) + '/' + scenes.length + ' (' + (resolution || '720p') + ')...') : ('Rendering Segment ' + (i + 1) + '/' + scenes.length + '...');
+          const firstMicroImg = mShots[0]?.img ? mShots[0].img : (sImgs[0] || fallbackStart || null);
+          const lastMicroImg = mShots.length > 1 && mShots[mShots.length - 1]?.img ? mShots[mShots.length - 1].img : (i === scenes.length - 1 ? fallbackEnd : null);
+          job.stepText = 'Rendering Shot ' + (i + 1) + '/' + scenes.length + ' (' + (resolution || '720p') + ')...';
           job.progress = Math.round(25 + ((i / scenes.length) * 65));
-          const url = await callReplicate(model, buildIn(it.scene, sImgs, firstMicroImg, lastMicroImg, it.durationSec), apiKey, job);
+          const url = await callReplicate(model, buildIn(it.scene, sImgs, firstMicroImg, lastMicroImg, it.durationSec || 10), apiKey, job);
           urls.push(url);
-          if (!isProMovie) job.videos.push({ title: 'Segment ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
         }
-        if (isProMovie && urls.length && !job.cancelled) {
+        if (urls.length && !job.cancelled) {
           job.stepText = 'Merging Shots into Single Clip...'; job.progress = 94;
           let finalUrl = urls[0];
           if (urls.length > 1) { try { finalUrl = await mergeClips(urls, jobId); } catch (e) {} }
@@ -601,28 +619,6 @@ app.post('/api/job/:id/cancel', (req, res) => {
   res.json({ ok: true });
 });
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-
-app.post('/api/full-story', async (req, res) => {
-  try {
-    const { prompt, mode, timeVal, timeUnit, episodeCount, model, ratio } = req.body;
-    const apiKey = process.env.GEMINI_API_KEY || req.body.apiKey;
-    if (!apiKey) return res.status(400).json({ error: 'Enter Gemini API Key (AIza...) first!' });
-    const rule = mode === 'episode' ? ('DRAMA SERIES with ' + episodeCount + ' Episodes.') : ('TIMED FILM of ' + timeVal + ' ' + timeUnit + '.');
-    const fullPrompt = 'Write a DEEP, COMPLETE PRODUCTION SCRIPT for: "' + prompt + '" (' + rule + ', Style: ' + model + ', Ratio: ' + ratio + '). Include: 1) TITLE & LOGLINE, 2) ALL CHARACTERS, ENVIRONMENTS & PROPS WITH IMAGE PROMPTS, 3) SHOT-BY-SHOT STORYBOARD & DIALOGUE WITH CAMERA, LIGHTING & SFX.';
-    for (const mdl of GEM_MODELS) {
-      const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }] })
-      });
-      if (r.ok) {
-        const d = await r.json();
-        const story = d.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (story) return res.json({ story, result: story });
-      }
-    }
-    res.status(500).json({ error: 'Failed to generate script from Gemini.' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('IZE Cinema Live on ' + PORT));
