@@ -13,7 +13,7 @@ const repHost = ['https://', 'api.', 'replicate.com'].join('');
 const oaiHost = ['https://', 'api.', 'openai.com'].join('');
 const gemHost = ['https://', 'generativelanguage.', 'googleapis.com'].join('');
 const polHost = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
-const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+const GEM_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const FORENSIC_PROMPT_RULES =
   'STRICT FIELD ROLES (DO NOT SWAP THEM!):\n' +
@@ -167,7 +167,7 @@ function localAnalyze(story, count, totalSec) {
   const segLen = Math.max(1, Math.round(dur / n));
   const stop = new Set([
     'The','This','That','These','Those','There','Their','Then','Thus','Therefore','However','Meanwhile','Behind','Because','Unaware','After','Before','When','Where','While','Every','Each','One','Two','First','Second','Third','Finally','Worse','Inside','Outside','During','Under','Over','Into','From','With','Without','Upon','Across','Through','Against','Between','Among','Until','Unless','Although','Though','Since','Once','Later','Soon','Now','Here','Today','Tonight','Yesterday','Tomorrow',
-    'Movie','Title','World','Rite','Double','Life','Secret','Villain','Trap','Birth','Monster','Battle','Climax','Signature','Weapons','Powers','Weapon','Project','Super','Soldier','Living','Sacred','Arena','Ship','Earth','African','Protection','Protector','Story','Scene','Shot','Panel','Action','Video','Image','Prompt','Part','Chapter','Episode','Act'
+    'Movie','Title','World','Rite','Double','Life','Secret','Villain','Trap','Birth','Monster','Battle','Climax','Signature','Weapons','Powers','Weapon','Project','Super','Soldier','Living','Sacred','Arena','Ship','Earth','African','Protection','Protector','Story','Scene','Shot','Panel','Action','Video','Image','Prompt','Part','Chapter','Episode','Act','Fashion','Icon','Secretly'
   ]);
   const placeWords = new Set(['Paris','France','Boma','London','Tokyo','Nairobi','Tanzania','Kenya','Africa','City','Village','Canyon','Lab','Laboratory','Street','Rooftop']);
   const elemWords = new Set(['Shuka','Horns','Horn','Chain','Sword','Shield','Ship','Spacecraft','Remote','Serum','Dna','Skyboard','Jet','Motorcycle','Avatar','Suit','Armor']);
@@ -229,15 +229,16 @@ async function aiBreakdown(story, count, apiKey, totalSec) {
   const dur = Math.max(5, parseInt(totalSec) || 30);
   const segCount = Math.min(12, Math.max(2, parseInt(count) || Math.ceil(dur / 10)));
   if (apiKey && story) {
-    const prompt = 'You are an Elite Film Screenwriter & AI Video Prompt Director.\n' +
+    const prompt = 'You are an Elite Hollywood Story Editor, Screenwriter & AI Film Director.\n' +
+      'HUMAN-LEVEL COMPREHENSION RULE: Even if the user\'s raw notes contain typos, broken English/Swahili, messy formatting, or incomplete sentences, deeply understand their true creative vision, fix narrative logic seamlessly, and extract ONLY real characters, real locations, and real props (NEVER extract adjectives, verbs, or title words like "Fashion", "Secretly", "Icon", "However", "Project" as characters!).\n' +
       FORENSIC_PROMPT_RULES +
-      'Analyze the user\'s story idea deeply for a ' + dur + '-second production (' + segCount + ' continuous segments from 0s to ' + dur + 's). Extract EVERY required asset to complete this video:\n' +
-      '1) "Cast" (every main & supporting character—recommend uploading a clean Character Sheet turnaround portrait),\n' +
-      '2) "Environment" (every location, terrain, lighting & weather setting),\n' +
-      '3) "Element" (every critical prop, vehicle, weapon, artifact, SFX/VFX element needed to complete the video).\n' +
-      'Break the ' + dur + 's timeline into ' + segCount + ' sequential segments ending at EXACTLY ' + dur + 's. Inside each segment, create sequential storyboard panels in "microShots" where "action" is the exact Image-to-Video motion prompt to generate video from that panel image.\n' +
-      'User Idea: "' + story + '"\n' +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence cinematic logline & summary","characters":[{"name":"EXACT_NAME","type":"Cast | Environment | Element","videoObservation":"Role & Character Sheet recommendation","imagePrompt":"Detailed 3-sentence Character Sheet / asset prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_SUBJECT","charactersInScene":["ALL_NAMES"],"microShots":[{"time":"0-5s","action":"2-3 sentence Image-to-Video motion prompt describing exact movement, camera motion & SFX when animating this panel image","elements":["NAMES"],"imagePrompt":"Seamless 5-sentence photorealistic panel image prompt"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence cinematic production script."}]}';
+      'Analyze the user\'s story deeply for a ' + dur + '-second production (' + segCount + ' continuous segments from 0s to ' + dur + 's). Extract:\n' +
+      '1) "Cast" (ONLY actual living characters/beings—e.g. "Masai", "Mutated Official", "Boma Elders"),\n' +
+      '2) "Environment" (ONLY actual locations/settings—e.g. "Boma Canyon Arena", "Paris Fashion Runway", "Secret Underground Lab"),\n' +
+      '3) "Element" (ONLY actual physical objects/powers/vehicles—e.g. "Sacred Living Shuka", "Dual Chained Bull Horns", "Boma Spacecraft").\n' +
+      'Break the ' + dur + 's timeline into ' + segCount + ' sequential segments ending at EXACTLY ' + dur + 's. Inside each segment, create 2 sequential storyboard panels in "microShots" where "action" is the exact Image-to-Video motion prompt.\n' +
+      'User Raw Story:\n"""\n' + story + '\n"""\n' +
+      'Return ONLY valid JSON: {"storySummary":"2-sentence polished cinematic logline & summary","characters":[{"name":"EXACT_REAL_NAME","type":"Cast | Environment | Element","videoObservation":"Role & visual description","imagePrompt":"Detailed 3-sentence Character Sheet / asset prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-10s","durationSec":10,"character":"PRIMARY_CAST_NAME","charactersInScene":["REAL_CAST_NAMES"],"microShots":[{"time":"0-5s","action":"2-3 sentence Image-to-Video motion prompt describing exact physical movement, camera motion & SFX","elements":["REAL_ASSET_NAMES"],"imagePrompt":"Seamless 5-sentence photorealistic panel image prompt"}],"storyboardPrompt":"Composition prompt","scene":"Complete 3-sentence polished cinematic script."}]}';
     for (const mdl of GEM_MODELS) {
       try {
         const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
