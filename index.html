@@ -202,14 +202,14 @@
       </div>
     </div>
 
-    <div id="singleSegWrap" class="card" style="display:none;margin-bottom:8px;border-color:#38bdf8;">
+    <div id="proWrap" class="card" style="margin-bottom:8px;border-color:#f59e0b;">
       <div style="display:flex;gap:8px;margin-bottom:8px;">
         <button type="button" id="izeBtnTime" style="flex:1;padding:8px;border-radius:10px;border:1px solid #38bdf8;background:#1e293b;color:#38bdf8;font-weight:700;cursor:pointer;">⏱️ Time (Min/Sec/Hrs)</button>
         <button type="button" id="izeBtnEp" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-weight:700;cursor:pointer;">📺 Episode (1 - 100+)</button>
       </div>
       <div id="izeRowTime" style="display:flex;gap:8px;margin-bottom:8px;">
-        <input type="number" id="izeTimeVal" value="10" min="1" step="any" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
-        <select id="izeTimeUnit" style="width:90px;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"><option value="sec" selected>Sec</option><option value="min">Min</option><option value="hrs">Hrs</option></select>
+        <input type="number" id="izeTimeVal" value="2" min="1" step="any" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
+        <select id="izeTimeUnit" style="width:90px;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"><option value="sec">Sec</option><option value="min" selected>Min</option><option value="hrs">Hrs</option></select>
       </div>
       <div id="izeRowEp" style="display:none;margin-bottom:8px;"><input type="number" id="izeEpCount" value="3" min="1" style="width:100%;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;border-top:1px solid #283548;padding-top:7px;">
@@ -218,10 +218,10 @@
     </div>
 
     <div id="vidChips" class="chips">
-      <div class="chip"><select id="model"><option value="kwaivgi/kling-v2.1" data-r="0.14">Kling 2.1 Pro Cinema (0.14/s)</option><option value="kwaivgi/kling-v1.6-pro" data-r="0.10">Kling 1.6 Pro (0.10/s)</option><option value="bytedance/seedance-1-pro" data-r="0.15">Seedance 1 Pro (0.15/s)</option><option value="minimax/video-01" data-r="0.08">MiniMax 01 (0.08/s)</option></select></div>
+      <div class="chip"><select id="model"><option value="bytedance/seedance-2.6" data-r="0.16">Seedance 2.6 (Up to 30s · 0.16/s)</option><option value="kwaivgi/kling-v4.5-preview" data-r="0.15">Kling 4.5 Preview (Up to 30s · 0.15/s)</option><option value="alibaba/happywan" data-r="0.12">HappyWan All-in-One (Up to 30s · 0.12/s)</option><option value="kwaivgi/kling-v2.1" data-r="0.14">Kling 2.1 Pro (5s/10s · 0.14/s)</option><option value="bytedance/seedance-1-pro" data-r="0.15">Seedance 1 Pro (5s/10s · 0.15/s)</option></select></div>
       <div class="chip"><select id="ar"><option value="16:9">16:9 Cinema</option><option value="9:16">9:16 Vertical</option><option value="1:1">1:1 Square</option></select></div>
       <div class="chip" style="border-color:#06b6d4;"><select id="vidRes"><option value="480p" data-m="0.6">480p Fast (0.6x)</option><option value="720p" data-m="1.0" selected>720p HD (1.0x)</option><option value="1080p" data-m="1.5">1080p Full HD (1.5x)</option><option value="4K" data-m="2.2">4K Ultra HD (2.2x)</option></select></div>
-      <div class="chip" id="durChip"><select id="dur"><option value="5">5s Shot</option><option value="10" selected>10s Shot</option></select></div>
+      <div class="chip" id="durChip" style="border-color:#f59e0b;"><select id="dur"><option value="5">5s Clip</option><option value="10" selected>10s Clip</option><option value="15">15s Clip</option><option value="20">20s Clip</option><option value="25">25s Clip</option><option value="30">30s Clip</option></select></div>
       <div class="chip" id="autoImg" style="border-color:#38bdf8;color:#7dd3fc;">Free Auto-Img: OFF</div>
       <div class="chip" id="audChip">Audio: ON</div>
     </div>
@@ -503,6 +503,7 @@ function buildCurrentVidScript(){
   const sbTxt=curEps.map((e,i)=>'Segment '+(i+1)+' ['+(e.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+']: '+(e.scene||e.storyboardPrompt||'')).join('\n\n');
   return (fullVidMasterScript||fullVidSummary)+'\n\n==============================\nCASTS, ENVIRONMENTS & ELEMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt+'\n\n==============================\nTIMELINE SEGMENTS\n==============================\n\n'+sbTxt;
 }
+
 function openFs(t,title){el('fsTitle').innerText=title||'📜 Deep Director Script & Storyboard';el('btnFsCopy').style.display='inline-block';el('fsBody').innerText=t;el('fsModal').style.display='flex';}
 el('btnFsClose').onclick=()=>{el('fsModal').style.display='none';};
 el('btnFsCopy').onclick=()=>{navigator.clipboard.writeText(el('fsBody').innerText);el('btnFsCopy').innerText='✓ Copied!';setTimeout(()=>el('btnFsCopy').innerText='📋 Copy All',1500);};
@@ -750,17 +751,17 @@ function switchTabUI(m,skipSave){
     b.className='tab';
     if(b.dataset.m===m)b.classList.add(m==='pro'?'pro':(m==='clone'?'clone':'on'));
   });
-  const isClone=(m==='clone');
+  const isClone=(m==='clone'),isPro=(m==='pro'),isSingle=(m==='manual');
   el('cloneWrap').style.display=isClone?'block':'none';
   el('sheetWrap').style.display=isClone?'block':'none';
   el('cloneOnlyChips').style.display=isClone?'flex':'none';
   el('refFramesBox').style.display=isClone?'none':'block';
-  el('singleSegWrap').style.display=(m==='manual')?'block':'none';
+  el('proWrap').style.display=isPro?'block':'none';
   el('vidChips').style.display=isClone?'none':'flex';
-  el('durChip').style.display=(m==='pro')?'inline-flex':'none';
+  el('durChip').style.display=isSingle?'inline-flex':'none';
   el('btnGen').style.display=isClone?'none':'block';
   el('costTxt').style.display=isClone?'none':'block';
-  el('btnGen').innerText=(m==='pro')?'Generate PRO Movie (Single Full Clip)':'Generate Single / Segmented Video';
+  el('btnGen').innerText=isPro?'Generate PRO Movie (Single Full Clip)':'Generate Single Clip ('+el('dur').value+'s)';
   calc();
   if(!skipSave)saveCurrentProject();
 }
@@ -772,24 +773,29 @@ el('izeBtnEp').onclick=()=>{izeMode='ep';el('izeRowTime').style.display='none';e
 el('autoImg').onclick=()=>{autoImg=!autoImg;el('autoImg').innerText='Free Auto-Img: '+(autoImg?'ON':'OFF');};
 el('audChip').onclick=()=>{audio=!audio;el('audChip').innerText='Audio: '+(audio?'ON':'OFF');};
 
-function getSingleCount(){
-  if(mode!=='manual')return 1;
+function getProCount(){
   if(izeMode==='ep')return Math.max(1,parseInt(el('izeEpCount').value)||1);
-  const v=parseFloat(el('izeTimeVal').value)||10,u=el('izeTimeUnit').value;
+  const v=parseFloat(el('izeTimeVal').value)||2,u=el('izeTimeUnit').value;
   const sec=u==='hrs'?v*3600:(u==='min'?v*60:v);
   return Math.max(1,Math.ceil(sec/10));
 }
 
 function calc(){
   if(mode==='clone')return;
-  const opt=el('model').selectedOptions[0],rate=parseFloat(opt?.dataset.r||0.14);
+  const opt=el('model').selectedOptions[0],rate=parseFloat(opt?.dataset.r||0.15);
   const mult=parseFloat(el('vidRes').selectedOptions[0]?.dataset.m||1.0);
-  const d=mode==='pro'?(parseInt(el('dur').value)||10):10;
-  const singleUsd=Math.round(rate*d*mult*100)/100;
-  const cnt=getSingleCount();
+  if(mode==='manual'){
+    const d=parseInt(el('dur').value)||10;
+    const singleUsd=Math.round(rate*d*mult*100)/100;
+    el('btnGen').innerText='Generate Single Clip ('+d+'s)';
+    el('costTxt').innerText='Est. Cost: $'+singleUsd.toFixed(2)+' (1 Single Clip · '+d+'s)';
+    return{singleUsd,cnt:1,dur:d};
+  }
+  const cnt=getProCount();
+  const singleUsd=Math.round(rate*10*mult*100)/100;
   const total=Math.round(singleUsd*cnt*100)/100;
-  el('costTxt').innerText=mode==='pro'?('Est. Cost: $'+singleUsd.toFixed(2)+' (1 Full Clip · '+d+'s)'):('Est. Cost: $'+total.toFixed(2)+' ('+cnt+' Clip'+(cnt>1?'s':'')+' × $'+singleUsd.toFixed(2)+')');
-  return{singleUsd,cnt};
+  el('costTxt').innerText='Est. Cost: $'+total.toFixed(2)+' ('+cnt+' Shots merged into 1 PRO Movie · $'+singleUsd.toFixed(2)+'/shot)';
+  return{singleUsd,cnt,dur:10};
 }
 ['model','vidRes','dur','izeTimeVal','izeTimeUnit','izeEpCount'].forEach(id=>el(id).addEventListener('change',calc));
 
@@ -825,8 +831,8 @@ el('btnGen').onclick=async()=>{
   if(!prompt&&!startFrameImg)return err('Write your prompt or upload a Start Frame first!');
   if(!repKey)return err('Enter Replicate API Key (r8_...) in Rep settings first!');
   el('errBox').style.display='none';
-  const{singleUsd,cnt}=calc();
-  const isSegmented=(mode==='manual'&&cnt>1);
+  const{singleUsd,cnt,dur}=calc();
+  const isPro=(mode==='pro');
   el('btnGen').disabled=true;el('progBox').style.display='block';el('btnStopJob').style.display='inline-block';
   el('progTxt').innerText='Starting GPU...';el('pct').innerText='10%';el('pbarFill').style.width='10%';
   jobCancelledClient=false;
@@ -834,15 +840,15 @@ el('btnGen').onclick=async()=>{
     const r=await fetch('/api/start-job',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
-        mode:isSegmented?'auto':'manual',
-        isProMovie:false,
+        mode:isPro?'auto':'manual',
+        isProMovie:isPro,
         model:el('model').value,
         prompt,
         idea:prompt,
         count:cnt,
         aspectRatio:el('ar').value,
         resolution:el('vidRes').value,
-        duration:mode==='pro'?el('dur').value:10,
+        duration:dur,
         enableAudio:audio,
         imageBase64:startFrameImg,
         endImageBase64:endFrameImg,
@@ -877,4 +883,3 @@ switchTabUI('pro',true);
 </script>
 </body>
 </html>
-
