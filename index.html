@@ -17,7 +17,7 @@
   .prompt-box{background:#090d16;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:8px;transition:border-color 0.2s}
   .prompt-box:focus-within{border-color:#38bdf8}
   .prompt-hint{display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;color:#38bdf8;font-weight:700;margin-bottom:6px}
-  textarea{width:100%;background:none;border:none;color:#f8fafc;font-size:0.96rem;line-height:1.55;min-height:145px;max-height:340px;overflow-y:auto;outline:none;resize:vertical}
+  textarea{width:100%;background:none;border:none;color:#f8fafc;font-size:0.96rem;line-height:1.55;min-height:135px;max-height:340px;overflow-y:auto;outline:none;resize:vertical}
   .btn-s{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:6px 0;cursor:pointer}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
   .seg-bar{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;background:#090d16;border-radius:10px;border:1px solid #ec4899}
@@ -46,8 +46,13 @@
   .tip-banner{background:#0f172a;border:1px dashed #38bdf8;color:#bae6fd;font-size:0.7rem;padding:7px 9px;border-radius:9px;margin-bottom:7px;line-height:1.4}
   .ask-box{display:none;background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:10px;margin-bottom:8px}
   .ask-reply{background:#090d16;border:1px solid #334155;border-radius:9px;padding:9px;font-size:0.78rem;line-height:1.45;margin-top:8px;display:none}
+  .ref-mode-bar{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .ref-mode-btn{background:#090d16;border:1px solid #334155;color:#94a3b8;padding:7px 6px;border-radius:8px;font-size:0.72rem;font-weight:800;cursor:pointer;text-align:center}
+  .ref-mode-btn.on{background:#1e1b4b;border-color:#38bdf8;color:#38bdf8}
   .frame-slot{flex:1;background:#090d16;border:1px dashed #475569;border-radius:10px;padding:8px;text-align:center;cursor:pointer}
-  .frame-slot img{width:100%;height:74px;object-fit:cover;border-radius:7px;margin-bottom:4px;display:none}
+  .frame-slot img{width:100%;height:78px;object-fit:cover;border-radius:7px;margin-bottom:4px;display:none}
+  .edit-shot-ta{width:100%;background:#090d16;border:1px solid #334155;border-radius:8px;padding:6px;color:#e2e8f0;font-size:0.72rem;line-height:1.4;min-height:56px;max-height:120px;margin-top:5px}
+  .dl-btn{display:block;text-align:center;background:#059669;color:#fff;text-decoration:none;padding:8px;border-radius:9px;font-size:0.78rem;font-weight:800;margin-top:7px}
   video,img.out{width:100%;border-radius:10px;margin-top:6px;display:block}
 </style>
 </head>
@@ -102,16 +107,20 @@
 
     <div id="refFramesBox" class="card" style="margin-bottom:8px;border-color:#8b5cf6;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span style="font-size:0.74rem;color:#ddd6fe;font-weight:800;">🖼️ Reference Keyframes (Start Frame & End Frame — Optional)</span>
-        <span id="btnClearFrames" style="font-size:0.7rem;color:#fca5a5;font-weight:700;cursor:pointer;display:none;">Clear Frames</span>
+        <span style="font-size:0.74rem;color:#ddd6fe;font-weight:800;">🖼️ Reference Visual Mode (Optional)</span>
+        <span id="btnClearFrames" style="font-size:0.7rem;color:#fca5a5;font-weight:700;cursor:pointer;display:none;">Clear</span>
+      </div>
+      <div class="ref-mode-bar">
+        <button type="button" id="btnRefModePic" class="ref-mode-btn on">🖼️ Picture to Video</button>
+        <button type="button" id="btnRefModeFrames" class="ref-mode-btn">🎞️ Frames to Video</button>
       </div>
       <div style="display:flex;gap:8px;">
         <label class="frame-slot">
           <img id="startThumb">
-          <span id="startLbl" style="font-size:0.72rem;color:#38bdf8;font-weight:800;">+ Start Frame</span>
+          <span id="startLbl" style="font-size:0.72rem;color:#38bdf8;font-weight:800;">+ Upload Reference Picture</span>
           <input type="file" id="startFile" accept="image/*" style="display:none;">
         </label>
-        <label class="frame-slot">
+        <label class="frame-slot" id="endFrameSlot" style="display:none;">
           <img id="endThumb">
           <span id="endLbl" style="font-size:0.72rem;color:#f472b6;font-weight:800;">+ End Frame</span>
           <input type="file" id="endFile" accept="image/*" style="display:none;">
@@ -208,12 +217,28 @@
         <button type="button" id="izeBtnEp" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#94a3b8;font-weight:700;cursor:pointer;">📺 Episode (1 - 100+)</button>
       </div>
       <div id="izeRowTime" style="display:flex;gap:8px;margin-bottom:8px;">
-        <input type="number" id="izeTimeVal" value="2" min="1" step="any" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
+        <input type="number" id="izeTimeVal" value="1" min="1" step="any" style="flex:1;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;">
         <select id="izeTimeUnit" style="width:90px;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"><option value="sec">Sec</option><option value="min" selected>Min</option><option value="hrs">Hrs</option></select>
       </div>
       <div id="izeRowEp" style="display:none;margin-bottom:8px;"><input type="number" id="izeEpCount" value="3" min="1" style="width:100%;padding:8px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;border-top:1px solid #283548;padding-top:7px;">
         <span>Total Budget (USD):</span><input type="number" id="budget" value="180.00" step="0.01" style="width:95px;text-align:right;color:#fbbf24;font-weight:800;font-size:0.9rem;">
+      </div>
+
+      <button type="button" id="btnProPreview" class="btn-s" style="background:linear-gradient(135deg,#0284c7,#2563eb);border:none;color:#fff;margin-top:9px;padding:10px;">👁️ Preview & Edit Blueprint First (FREE · $0.00)</button>
+
+      <div id="proPreviewDrawer" style="display:none;margin-top:8px;border-top:1px solid #334155;padding-top:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <b style="font-size:0.78rem;color:#38bdf8;">🎬 Editable Movie Blueprint (Verify Before Spending USD)</b>
+          <span onclick="el('proPreviewDrawer').style.display='none'" style="color:#fca5a5;cursor:pointer;font-weight:900;font-size:0.78rem;">Hide</span>
+        </div>
+        <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:5px;">1. Cast, Env & Elements (Tap Gen or + Upload to lock visuals):</div>
+        <div id="proPreviewSheet" class="grid2"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 5px 0;">
+          <span style="font-size:0.72rem;color:#94a3b8;">2. Timeline Shots (Edit text, re-gen frame, or delete/add):</span>
+          <button type="button" onclick="addProShot()" class="pill" style="background:#064e3b;border-color:#10b981;color:#6ee7b7;padding:4px 8px;font-size:0.68rem;">+ Add Shot</button>
+        </div>
+        <div id="proPreviewShots"></div>
       </div>
     </div>
 
@@ -232,14 +257,6 @@
 
     <div id="costTxt" style="font-size:0.78rem;color:#6ee7b7;margin-bottom:10px;"></div>
     <button id="btnGen" class="gen">Generate PRO Movie (Single Full Clip)</button>
-
-    <div id="storyWrap" style="display:none;margin-top:10px;">
-      <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <button type="button" id="btnStoryFs" class="pill" style="flex:1;background:#0f172a;border-color:#38bdf8;color:#38bdf8;">⛶ Full Screen</button>
-        <button type="button" id="btnStoryCopy" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;color:#6ee7b7;">📋 Copy Script</button>
-      </div>
-      <div id="storyOut" style="white-space:pre-wrap;background:#090d16;border:1px solid #1e293b;padding:12px;border-radius:12px;font-size:0.88rem;line-height:1.5;max-height:380px;overflow-y:auto;"></div>
-    </div>
   </div>
 
   <div id="progBox" class="box" style="display:none;">
@@ -253,18 +270,30 @@
 </div>
 <div id="hist" class="box" style="display:none;"></div>
 <script>
-let mode='pro',izeMode='time',autoImg=false,audio=true,startFrameImg=null,endFrameImg=null,refVidFileObj=null,refVidDur=10,isVidSource=false,activeCat=null,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',fullVidSummary='',fullVidMasterScript='',currentProjId=null,askTarget=null;
+let mode='pro',izeMode='time',refMode='pic',autoImg=false,audio=true,startFrameImg=null,endFrameImg=null,refVidFileObj=null,refVidDur=10,isVidSource=false,activeCat=null,sheet=[],eps=[],selectedSeg='all',activeRange=null,pollT=null,activeJobId=null,jobCancelledClient=false,analyzeTimer=null,lastSheetStory='',fullVidSummary='',fullVidMasterScript='',currentProjId=null,askTarget=null;
 const el=id=>document.getElementById(id),err=m=>{el('errBox').innerText=m;el('errBox').style.display='block';};
 
 function updateCharCount(){el('charCountLbl').innerText=el('prompt').value.length+' chars';}
 el('prompt').addEventListener('input',()=>{updateCharCount();saveCurrentProject();});
 
+function setRefMode(rm,skipSave){
+  refMode=rm;
+  el('btnRefModePic').className='ref-mode-btn'+(rm==='pic'?' on':'');
+  el('btnRefModeFrames').className='ref-mode-btn'+(rm==='frames'?' on':'');
+  el('endFrameSlot').style.display=(rm==='frames')?'block':'none';
+  if(rm==='pic'){endFrameImg=null;el('endFile').value='';}
+  updateFrameUI();
+  if(!skipSave)saveCurrentProject();
+}
+el('btnRefModePic').onclick=()=>setRefMode('pic');
+el('btnRefModeFrames').onclick=()=>setRefMode('frames');
+
 function updateFrameUI(){
-  if(startFrameImg){el('startThumb').src=startFrameImg;el('startThumb').style.display='block';el('startLbl').innerText='✓ Start Frame';}
-  else{el('startThumb').style.display='none';el('startLbl').innerText='+ Start Frame';}
-  if(endFrameImg){el('endThumb').src=endFrameImg;el('endThumb').style.display='block';el('endLbl').innerText='✓ End Frame';}
+  if(startFrameImg){el('startThumb').src=startFrameImg;el('startThumb').style.display='block';el('startLbl').innerText=refMode==='pic'?'✓ Picture Ready':'✓ Start Frame';}
+  else{el('startThumb').style.display='none';el('startLbl').innerText=refMode==='pic'?'+ Upload Reference Picture':'+ Start Frame';}
+  if(endFrameImg&&refMode==='frames'){el('endThumb').src=endFrameImg;el('endThumb').style.display='block';el('endLbl').innerText='✓ End Frame';}
   else{el('endThumb').style.display='none';el('endLbl').innerText='+ End Frame';}
-  el('btnClearFrames').style.display=(startFrameImg||endFrameImg)?'inline':'none';
+  el('btnClearFrames').style.display=(startFrameImg||(endFrameImg&&refMode==='frames'))?'inline':'none';
 }
 
 function readImgFile(file,cb){
@@ -342,6 +371,7 @@ function saveCurrentProject(){
       title,
       updatedAt:new Date().toLocaleString(),
       mode,
+      refMode,
       isVidSource,
       activeCat,
       selectedSeg,
@@ -380,7 +410,7 @@ window.loadProject=async id=>{
   isVidSource=Boolean(p.isVidSource);
   startFrameImg=p.startFrameImg||p.refImg||null;
   endFrameImg=p.endFrameImg||null;
-  updateFrameUI();
+  setRefMode(p.refMode||(endFrameImg?'frames':'pic'),true);
 
   if(p.refVidBlob){
     refVidFileObj=p.refVidBlob;
@@ -390,7 +420,6 @@ window.loadProject=async id=>{
     v.style.display='block';
     el('btnClearRefVid').style.display='inline';
     el('btnAnalyzeRefVid').style.display='block';
-    el('btnAnalyzeRefVid').innerText=sheet.length?'▲ Hide Storyboard & Sheet':'🔍 Slice Video to Storyboard & Extract Prompts — FREE';
     el('refVidLbl').innerText='Change Reference Video';
   }else{
     refVidFileObj=null;
@@ -407,6 +436,7 @@ window.loadProject=async id=>{
     el('sheetBody').style.display='block';
     if(isVidSource)renderSegButtons();
     renderSheet();
+    renderProPreview();
   }else{
     el('vidScriptBar').style.display='none';
     el('sheetBody').style.display='none';
@@ -438,10 +468,10 @@ el('btnNewChat').onclick=()=>{
   currentProjId='proj_'+Date.now();
   el('prompt').value='';updateCharCount();
   sheet=[];eps=[];selectedSeg='all';activeRange=null;activeCat=null;isVidSource=false;
-  startFrameImg=null;endFrameImg=null;el('startFile').value='';el('endFile').value='';updateFrameUI();
+  startFrameImg=null;endFrameImg=null;el('startFile').value='';el('endFile').value='';setRefMode('pic',true);
   refVidFileObj=null;fullVidSummary='';fullVidMasterScript='';lastSheetStory='';
   el('refVidFile').value='';el('refVidPreview').src='';el('refVidPreview').style.display='none';el('btnClearRefVid').style.display='none';el('btnAnalyzeRefVid').style.display='none';el('refVidLbl').innerText='+ Upload Reference Video (Max 35MB)';
-  el('sheetBody').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('storyWrap').style.display='none';el('out').innerHTML='';
+  el('sheetBody').style.display='none';el('vidScriptBar').style.display='none';el('segWrap').style.display='none';el('proPreviewDrawer').style.display='none';el('out').innerHTML='';
   el('hist').style.display='none';el('studio').style.display='block';
 };
 
@@ -490,10 +520,9 @@ function getActiveEps(){
   const idx=parseInt(selectedSeg);
   return eps[idx]?[eps[idx]]:eps;
 }
-function getActiveSheet(){return sheet;}
 
 function buildCurrentVidScript(){
-  const curEps=getActiveEps(),curSheet=getActiveSheet();
+  const curEps=getActiveEps(),curSheet=sheet;
   const promptsTxt=curSheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nRole & Need: '+(c.videoObservation||c.visual||'')+'\nImage Prompt: '+(c.imagePrompt||c.visual||'')).join('\n\n');
   if(selectedSeg!=='all'&&curEps[0]){
     const ep=curEps[0];
@@ -509,8 +538,6 @@ el('btnFsClose').onclick=()=>{el('fsModal').style.display='none';};
 el('btnFsCopy').onclick=()=>{navigator.clipboard.writeText(el('fsBody').innerText);el('btnFsCopy').innerText='✓ Copied!';setTimeout(()=>el('btnFsCopy').innerText='📋 Copy All',1500);};
 el('btnViewFullVidScript').onclick=()=>openFs(buildCurrentVidScript(),'📜 Deep Video & Storyboard Script');
 el('btnCopyVidScript').onclick=()=>{navigator.clipboard.writeText(buildCurrentVidScript());el('btnCopyVidScript').innerText='✓ Copied!';setTimeout(()=>el('btnCopyVidScript').innerText='📋 Copy Deep Script',1500);};
-el('btnStoryFs').onclick=()=>openFs(el('storyOut').innerText,'📖 Full Production Script');
-el('btnStoryCopy').onclick=()=>{navigator.clipboard.writeText(el('storyOut').innerText);el('btnStoryCopy').innerText='✓ Copied!';setTimeout(()=>el('btnStoryCopy').innerText='📋 Copy Script',1500);};
 
 window.selectSeg=val=>{
   selectedSeg=val;
@@ -577,7 +604,7 @@ el('btnSubmitAskPanel').onclick=async()=>{
       if(d.fixedAction)ms.action=d.fixedAction;
       if(d.fixedImagePrompt){ms.imagePrompt=d.fixedImagePrompt;ms.prompt=d.fixedImagePrompt;}
       if(d.fixedScene)ep.scene=d.fixedScene;
-      renderSheet();saveCurrentProject();
+      renderSheet();renderProPreview();saveCurrentProject();
     }
   }catch(e){el('panelAskReply').innerHTML='<span style="color:#fca5a5;">'+e.message+'</span>';}
   el('btnSubmitAskPanel').disabled=false;el('btnSubmitAskPanel').innerText='Check & Fix';
@@ -623,14 +650,45 @@ function renderSheet(){
   }
 }
 
-window.upCharImg=(idx,inp)=>{readImgFile(inp.files[0],res=>{sheet[idx].img=res;renderSheet();saveCurrentProject();});};
+function renderProPreview(){
+  if(!sheet.length&&!eps.length){el('proPreviewDrawer').style.display='none';return;}
+  el('proPreviewDrawer').style.display='block';
+  el('proPreviewSheet').innerHTML=sheet.map((c,i)=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#38bdf8;">'+c.name+'</b><span style="font-size:0.6rem;color:#94a3b8;">'+(c.type||'Asset')+'</span></div>'+(c.img?'<img src="'+c.img+'" class="out" style="height:74px;object-fit:cover;">':'<div style="height:48px;background:#090d16;border-radius:7px;margin-top:4px;display:flex;align-items:center;justify-content:center;font-size:0.64rem;color:#64748b;">No Image</div>')+'<div style="display:flex;gap:4px;margin-top:5px;"><button type="button" onclick="genCharImg('+i+')" style="flex:1;background:#0284c7;color:#fff;border:none;padding:4px;border-radius:6px;font-size:0.66rem;font-weight:700;">Re-Gen</button><label style="flex:1;background:#334155;color:#fff;padding:4px;border-radius:6px;font-size:0.66rem;font-weight:700;text-align:center;cursor:pointer;">+ Upload<input type="file" accept="image/*" style="display:none" onchange="upCharImg('+i+',this)"></label></div></div>').join('');
+
+  el('proPreviewShots').innerHTML=eps.map((ep,i)=>{
+    const fImg=ep.microShots?.[0]?.img||null;
+    return '<div class="card" style="margin-bottom:7px;border-color:#334155;"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.75rem;color:#fbbf24;">🎬 Shot #'+(i+1)+' ('+(ep.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+')</b><div style="display:flex;gap:4px;"><button type="button" onclick="genProShotImg('+i+')" style="background:#7c3aed;color:#fff;border:none;padding:3px 7px;border-radius:6px;font-size:0.65rem;font-weight:700;">Re-Gen Frame</button><label style="background:#334155;color:#fff;padding:3px 7px;border-radius:6px;font-size:0.65rem;font-weight:700;cursor:pointer;">+ Img<input type="file" accept="image/*" style="display:none" onchange="upProShotImg('+i+',this)"></label><span onclick="delProShot('+i+')" style="color:#fca5a5;cursor:pointer;font-weight:900;padding:0 4px;">✕</span></div></div>'+(fImg?'<img src="'+fImg+'" class="out" style="height:95px;object-fit:cover;">':'')+'<textarea class="edit-shot-ta" onchange="editProShotText('+i+',this.value)">'+(ep.scene||'')+'</textarea></div>';
+  }).join('');
+}
+
+window.editProShotText=(idx,val)=>{if(eps[idx]){eps[idx].scene=val;saveCurrentProject();}};
+window.delProShot=idx=>{eps.splice(idx,1);renderProPreview();renderSheet();calc();saveCurrentProject();};
+window.addProShot=()=>{
+  const idx=eps.length;
+  eps.push({timeRange:(idx*10)+'-'+((idx+1)*10)+'s',durationSec:10,character:sheet[0]?.name||'',charactersInScene:sheet.map(c=>c.name),microShots:[{panelNum:idx+1,time:(idx*10)+'-'+((idx+1)*10)+'s',action:'New cinematic action shot',imagePrompt:el('prompt').value.trim()||'Cinematic live-action shot'}],scene:el('prompt').value.trim()||'New cinematic action shot.'});
+  renderProPreview();renderSheet();calc();saveCurrentProject();
+};
+window.upProShotImg=(idx,inp)=>{
+  readImgFile(inp.files[0],res=>{
+    if(!eps[idx].microShots||!eps[idx].microShots.length)eps[idx].microShots=[{panelNum:idx+1,time:eps[idx].timeRange,action:eps[idx].scene,imagePrompt:eps[idx].scene}];
+    eps[idx].microShots[0].img=res;
+    renderProPreview();renderSheet();saveCurrentProject();
+  });
+};
+window.genProShotImg=async idx=>{
+  const ep=eps[idx];if(!ep)return;
+  if(!ep.microShots||!ep.microShots.length)ep.microShots=[{panelNum:idx+1,time:ep.timeRange,action:ep.scene,imagePrompt:ep.scene}];
+  await genMicroImg(idx,0);
+};
+
+window.upCharImg=(idx,inp)=>{readImgFile(inp.files[0],res=>{sheet[idx].img=res;renderSheet();renderProPreview();saveCurrentProject();});};
 window.genCharImg=async idx=>{
   const c=sheet[idx];if(!c)return;
   el('errBox').style.display='none';
   try{
     const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:c.imagePrompt||c.visual||c.name,aspectRatio:'1:1',resolution:'1080p',geminiKey:localStorage.getItem('gem')||'',apiKey:localStorage.getItem('rep')||''})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
-    c.img=d.url;renderSheet();saveCurrentProject();
+    c.img=d.url;renderSheet();renderProPreview();saveCurrentProject();
   }catch(e){err(e.message);}
 };
 
@@ -640,11 +698,34 @@ window.genMicroImg=async(epIdx,mIdx)=>{
   const refImgs=sheet.filter(c=>c.img&&getCatKey(c)==='cast').map(c=>c.img);
   const castProfiles=sheet.map(c=>c.name+': '+(c.imagePrompt||c.visual||''));
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:ms.imagePrompt||ms.prompt||ms.action,aspectRatio:el('ar').value||'16:9',resolution:'1080p',geminiKey:localStorage.getItem('gem')||'',apiKey:localStorage.getItem('rep')||'',refImgs,castProfiles,videoFrame:ms.origImg||ms.img||null})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:ms.imagePrompt||ms.prompt||ms.action||ep.scene,aspectRatio:el('ar').value||'16:9',resolution:'1080p',geminiKey:localStorage.getItem('gem')||'',apiKey:localStorage.getItem('rep')||'',refImgs,castProfiles,videoFrame:ms.origImg||ms.img||null})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
     if(!ms.origImg&&ms.img)ms.origImg=ms.img;
-    ms.img=d.url;renderSheet();saveCurrentProject();
+    ms.img=d.url;renderSheet();renderProPreview();saveCurrentProject();
   }catch(e){err(e.message);}
+};
+
+el('btnProPreview').onclick=async()=>{
+  const story=el('prompt').value.trim();
+  if(!story)return err('Write your movie idea in the box above first!');
+  el('errBox').style.display='none';
+  const cnt=getProCount();
+  startAnalyzeProg('👁️ Creating Editable Blueprint & Drawing Cast/Shots (FREE)...');
+  try{
+    const r=await fetch('/api/analyze-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story,episodeCount:cnt,totalSec:cnt*10,geminiKey:localStorage.getItem('gem')||''})});
+    const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
+    sheet=d.characters||[];eps=d.episodes||[];fullVidSummary=d.storySummary||story;fullVidMasterScript=d.fullScript||'';
+    renderProPreview();renderSheet();
+    for(let i=0;i<Math.min(4,sheet.length);i++){
+      el('analyzeProgTxt').innerText='🎨 Drawing Asset '+(i+1)+'/'+Math.min(4,sheet.length)+': '+sheet[i].name+'...';
+      if(!sheet[i].img)await genCharImg(i);
+    }
+    for(let k=0;k<eps.length;k++){
+      el('analyzeProgTxt').innerText='🎞️ Drawing Shot Frame '+(k+1)+'/'+eps.length+'...';
+      if(eps[k].microShots?.[0]&&!eps[k].microShots[0].img)await genMicroImg(k,0);
+    }
+    stopAnalyzeProg(true);saveCurrentProject();
+  }catch(e){stopAnalyzeProg(false);err(e.message);}
 };
 
 el('btnGenAllChars').onclick=async()=>{for(let i=0;i<sheet.length;i++){if(!sheet[i].img)await genCharImg(i);}};
@@ -660,7 +741,7 @@ async function runRecharSync(){
     fullVidMasterScript=d.fullScript||fullVidMasterScript;
     if(Array.isArray(d.characters))d.characters.forEach((nc,i)=>{if(sheet[i]){sheet[i].name=nc.name;sheet[i].videoObservation=nc.videoObservation;sheet[i].imagePrompt=nc.imagePrompt;sheet[i].visual=nc.visual;}});
     if(Array.isArray(d.episodes))eps=d.episodes;
-    stopAnalyzeProg(true);renderSegButtons();renderSheet();saveCurrentProject();
+    stopAnalyzeProg(true);renderSegButtons();renderSheet();renderProPreview();saveCurrentProject();
   }catch(e){stopAnalyzeProg(false);err(e.message);}
 }
 el('btnRechar').onclick=runRecharSync;
@@ -694,7 +775,7 @@ el('btnAnalyzeIdeaScript').onclick=async()=>{
     isVidSource=false;fullVidSummary=d.storySummary||story;fullVidMasterScript=d.fullScript||'';
     sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeCat='sb';
     el('sheetWrap').style.display='block';el('sheetBody').style.display='block';el('vidScriptBar').style.display='flex';
-    renderSegButtons();renderSheet();stopAnalyzeProg(true);saveCurrentProject();
+    renderSegButtons();renderSheet();renderProPreview();stopAnalyzeProg(true);saveCurrentProject();
   }catch(e){stopAnalyzeProg(false);err(e.message);}
 };
 
@@ -741,7 +822,7 @@ el('btnAnalyzeRefVid').onclick=async()=>{
     sheet=d.characters||[];eps=d.episodes||[];selectedSeg='all';activeCat='sb';
     eps.forEach(ep=>(ep.microShots||[]).forEach(ms=>{if(frames[ms.frameIdx]){ms.img=frames[ms.frameIdx].img;ms.origImg=frames[ms.frameIdx].img;}}));
     el('sheetWrap').style.display='block';el('sheetBody').style.display='block';el('vidScriptBar').style.display='flex';
-    renderSegButtons();renderSheet();stopAnalyzeProg(true);saveCurrentProject();
+    renderSegButtons();renderSheet();renderProPreview();stopAnalyzeProg(true);saveCurrentProject();
   }catch(e){stopAnalyzeProg(false);err(e.message);}
 };
 
@@ -774,8 +855,9 @@ el('autoImg').onclick=()=>{autoImg=!autoImg;el('autoImg').innerText='Free Auto-I
 el('audChip').onclick=()=>{audio=!audio;el('audChip').innerText='Audio: '+(audio?'ON':'OFF');};
 
 function getProCount(){
+  if(eps.length)return eps.length;
   if(izeMode==='ep')return Math.max(1,parseInt(el('izeEpCount').value)||1);
-  const v=parseFloat(el('izeTimeVal').value)||2,u=el('izeTimeUnit').value;
+  const v=parseFloat(el('izeTimeVal').value)||1,u=el('izeTimeUnit').value;
   const sec=u==='hrs'?v*3600:(u==='min'?v*60:v);
   return Math.max(1,Math.ceil(sec/10));
 }
@@ -828,7 +910,7 @@ el('btnStopJob').onclick=async()=>{
 el('btnGen').onclick=async()=>{
   const prompt=el('prompt').value.trim();
   const repKey=localStorage.getItem('rep')||'';
-  if(!prompt&&!startFrameImg)return err('Write your prompt or upload a Start Frame first!');
+  if(!prompt&&!startFrameImg)return err('Write your prompt or upload a Reference Picture first!');
   if(!repKey)return err('Enter Replicate API Key (r8_...) in Rep settings first!');
   el('errBox').style.display='none';
   const{singleUsd,cnt,dur}=calc();
@@ -851,7 +933,7 @@ el('btnGen').onclick=async()=>{
         duration:dur,
         enableAudio:audio,
         imageBase64:startFrameImg,
-        endImageBase64:endFrameImg,
+        endImageBase64:(refMode==='frames'?endFrameImg:null),
         autoImage:autoImg,
         characterSheet:sheet,
         plannedEpisodes:eps,
@@ -871,7 +953,7 @@ el('btnGen').onclick=async()=>{
       el('pbarFill').style.width=(jd.progress||0)+'%';
       if(jd.status==='completed'){
         clearInterval(pollT);el('btnStopJob').style.display='none';el('btnGen').disabled=false;
-        el('out').innerHTML=(jd.videos||[]).map(v=>'<div class="card" style="margin-bottom:10px;"><b>'+v.title+'</b><video src="'+v.url+'" controls playsinline class="out"></video><div style="font-size:0.74rem;color:#94a3b8;margin-top:5px;">'+v.desc+'</div></div>').join('');
+        el('out').innerHTML=(jd.videos||[]).map(v=>'<div class="card" style="margin-bottom:10px;"><b>'+v.title+'</b><video src="'+v.url+'" controls playsinline class="out"></video><a href="'+v.url+'" download="IZE_Cinema.mp4" target="_blank" class="dl-btn">⬇️ Download MP4 Video</a><div style="font-size:0.74rem;color:#94a3b8;margin-top:5px;">'+v.desc+'</div></div>').join('');
       }else if(jd.status==='failed'){
         clearInterval(pollT);el('btnStopJob').style.display='none';el('btnGen').disabled=false;err(jd.error||'Job failed');
       }
