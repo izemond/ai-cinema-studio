@@ -30,6 +30,7 @@
     <div><a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a><button type="button" id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;cursor:pointer;">Sync USD</button></div>
   </div>
 </div>
+
 <div id="studio">
   <div class="box">
     <div class="tabs">
@@ -69,7 +70,6 @@
         </label>
       </div>
     </div>
-
     <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
       <div style="font-size:0.78rem;font-weight:800;color:#f472b6;margin-bottom:6px;">📜 Deep Script & Storyboard Studio (Story Idea OR Reference Video — FREE)</div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
@@ -94,7 +94,8 @@
       <video id="refVidPreview" controls playsinline style="display:none;max-height:175px;border-radius:8px;"></video>
       <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Slice Video to Storyboard & Extract Prompts — FREE</button>
     </div>
-<div id="tplWrap" class="card" style="display:none;margin:8px 0;border-color:#06b6d4;">
+
+    <div id="tplWrap" class="card" style="display:none;margin:8px 0;border-color:#06b6d4;">
       <div style="font-size:0.8rem;font-weight:800;color:#38bdf8;margin-bottom:4px;">🎬 Global Visual Prompt & Camera Tricks Library</div>
       <div style="font-size:0.7rem;color:#94a3b8;margin-bottom:8px;">1. Tap a visual shot template below that matches your scene idea:</div>
       <div id="tplGrid" class="grid2"></div>
@@ -1028,13 +1029,17 @@ el('btnGen').onclick=async()=>{
   }catch(e){el('btnStopJob').style.display='none';el('btnGen').disabled=false;err(e.message);}
 };
 
+function makeTplArt(bg1,bg2,emoji,cam){
+  const svg='<svg xmlns="http://w3.org" width="480" height="270"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="'+bg1+'"/><stop offset="100%" stop-color="'+bg2+'"/></linearGradient></defs><rect width="480" height="270" fill="url(#g)"/><rect x="14" y="14" width="452" height="242" rx="14" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/><text x="240" y="135" font-size="74" text-anchor="middle" dominant-baseline="middle">'+emoji+'</text><text x="240" y="226" font-family="sans-serif" font-size="18" font-weight="bold" fill="#e2e8f0" text-anchor="middle">'+cam+'</text></svg>';
+  return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+}
 const SHOT_TEMPLATES=[
-  {id:'leap',title:'🦅 Cliff Leap & Flight',desc:'Hero leaps off a towering edge into clouds/sky',base:'Dramatic mid-air dive off a high cliff edge into misty canyon clouds, cloth billowing in rushing wind',img:'https://pollinations.ai'},
-  {id:'clash',title:'💥 Titan Punch Clash',desc:'Two fighters colliding with shockwave & dust',base:'High-impact martial arts collision between two warriors, shockwave ripples in air, sparks blasting outward',img:'https://pollinations.ai'},
-  {id:'suitup',title:'⚡ Superhero Suit-Up',desc:'Mystic energy/cloth transforming hero outfit',base:'Swirling cosmic energy and living fabric wrapping around hero body, transforming clothes into glowing futuristic armor',img:'https://pollinations.ai'},
-  {id:'weapon',title:'⛓️ Chained Weapon Swing',desc:'Swinging across city rooftops with chained weapons',base:'Acrobatic mid-air swing between skyscrapers using glowing chained metallic weapons anchored into concrete',img:'https://pollinations.ai'},
-  {id:'ride',title:'🏍️ Hover / Skyboard Chase',desc:'High-speed chase on flying board or futuristic bike',base:'High-speed aerial pursuit weaving through buildings on a glowing levitating skyboard',img:'https://pollinations.ai'},
-  {id:'boss',title:'👹 Giant Mutant Stand-Off',desc:'Hero facing a towering mutated giant villain',base:'Tense stand-off between an agile hero in foreground and a towering oversized-arms giant monster in smoky ruins',img:'https://pollinations.ai'}
+  {id:'leap',title:'🦅 Cliff Leap & Flight',desc:'Hero leaps off a towering edge into clouds/sky',base:'Dramatic mid-air dive off a high cliff edge into misty canyon clouds, cloth billowing in rushing wind',img:makeTplArt('#0f172a','#0284c7','🦅','HIGH-ANGLE CANYON DIVE')},
+  {id:'clash',title:'💥 Titan Punch Clash',desc:'Two fighters colliding with shockwave & dust',base:'High-impact martial arts collision between two warriors, shockwave ripples in air, sparks blasting outward',img:makeTplArt('#450a0a','#d97706','💥','WHIP-PAN IMPACT CLASH')},
+  {id:'suitup',title:'⚡ Superhero Suit-Up',desc:'Mystic energy/cloth transforming hero outfit',base:'Swirling cosmic energy and living fabric wrapping around hero body, transforming clothes into glowing futuristic armor',img:makeTplArt('#1e1b4b','#7c3aed','⚡','360° LOW-ANGLE SUIT-UP')},
+  {id:'weapon',title:'⛓️ Chained Weapon Swing',desc:'Swinging across city rooftops with chained weapons',base:'Acrobatic mid-air swing between skyscrapers using glowing chained metallic weapons anchored into concrete',img:makeTplArt('#090d16','#059669','⛓️','FPV ROOFTOP SWING')},
+  {id:'ride',title:'🏍️ Hover / Skyboard Chase',desc:'High-speed chase on flying board or futuristic bike',base:'High-speed aerial pursuit weaving through buildings on a glowing levitating skyboard',img:makeTplArt('#31102f','#db2777','🏍️','FPV HIGH-SPEED CHASE')},
+  {id:'boss',title:'👹 Giant Mutant Stand-Off',desc:'Hero facing a towering mutated giant villain',base:'Tense stand-off between an agile hero in foreground and a towering oversized-arms giant monster in smoky ruins',img:makeTplArt('#1c1917','#b91c1c','👹','OVER-SHOULDER BOSS SHOT')}
 ];
 let activeTpl=null,lastTplData=null;
 
