@@ -30,7 +30,7 @@
   .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
   .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff;display:inline-flex;align-items:center}
-  select,input[type=number],input[type=text]{background:transparent;border:none;color:#fff;font-size:0.78rem;outline:none}
+  select,input[type=number],input[type=text],input[type=password]{background:transparent;border:none;color:#fff;font-size:0.78rem;outline:none}
   select option{background:#0f172a}
   .gen{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800;cursor:pointer}
   .api-row{display:flex;align-items:center;gap:8px;background:#090d16;border:1px solid #334155;padding:9px;border-radius:10px;margin-bottom:8px}
@@ -79,13 +79,13 @@
 </div>
 
 <div id="apiBox" class="box" style="display:none;">
-  <div class="api-row"><div class="logo" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;">G</div><input type="text" id="gemKey" placeholder="Paste Gemini FREE Key (AIza...)" style="flex:1"><span id="gemOk" style="color:#38bdf8;font-size:0.75rem;font-weight:700;display:none;">Free Active</span></div>
-  <div class="api-row"><div class="logo" style="background:#fff;color:#000;">R</div><input type="text" id="repKey" placeholder="Paste Replicate Key (r8_...)" style="flex:1"><span id="repOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span></div>
-  <div class="api-row"><div class="logo" style="background:#10a37f;color:#fff;">AI</div><input type="text" id="oaiKey" placeholder="Paste ChatGPT Key (sk-...) Optional" style="flex:1"><span id="oaiOk" style="color:#34d399;font-size:0.75rem;font-weight:700;display:none;">Connected</span></div>
+  <div class="api-row"><div class="logo" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;">G</div><input type="password" id="gemKey" placeholder="Paste Gemini FREE Key (AIza...)" style="flex:1"><span onclick="toggleKeyVis('gemKey',this)" style="cursor:pointer;font-size:0.75rem;padding:0 4px;">👁️</span><span id="gemOk" style="color:#38bdf8;font-size:0.72rem;font-weight:700;display:none;">Active</span></div>
+  <div class="api-row"><div class="logo" style="background:#fff;color:#000;">R</div><input type="password" id="repKey" placeholder="Paste Replicate Key (r8_...)" style="flex:1"><span onclick="toggleKeyVis('repKey',this)" style="cursor:pointer;font-size:0.75rem;padding:0 4px;">👁️</span><span id="repOk" style="color:#34d399;font-size:0.72rem;font-weight:700;display:none;">Active</span></div>
+  <div class="api-row"><div class="logo" style="background:#10a37f;color:#fff;">AI</div><input type="password" id="oaiKey" placeholder="Paste ChatGPT Key (sk-...) Optional" style="flex:1"><span onclick="toggleKeyVis('oaiKey',this)" style="cursor:pointer;font-size:0.75rem;padding:0 4px;">👁️</span><span id="oaiOk" style="color:#34d399;font-size:0.72rem;font-weight:700;display:none;">Active</span></div>
   <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;margin-bottom:10px;">Save API Keys</button>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:#94a3b8;border-top:1px solid #334155;padding-top:9px;">
-    <span>Bal: <b id="balFull" style="color:#34d399;">$0.00</b></span>
-    <div><a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a><button id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;">Sync USD</button></div>
+    <span>Bal: <b id="balFull" style="color:#34d399;">$0.00</b> <span id="repUserLbl" style="font-size:0.68rem;color:#38bdf8;"></span></span>
+    <div><a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a><button type="button" id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;cursor:pointer;">Sync USD</button></div>
   </div>
 </div>
 
@@ -881,6 +881,39 @@ function calc(){
 }
 ['model','vidRes','dur','izeTimeVal','izeTimeUnit','izeEpCount'].forEach(id=>el(id).addEventListener('change',calc));
 
+window.toggleKeyVis=(id,btn)=>{
+  const inp=el(id);
+  inp.type=(inp.type==='password')?'text':'password';
+  btn.innerText=(inp.type==='password')?'👁️':'🙈';
+};
+function updateBalUI(val,user){
+  const num=parseFloat(val);
+  if(!isNaN(num)){
+    localStorage.setItem('repBal',num.toFixed(2));
+    el('bal').innerText='$'+num.toFixed(2);
+    el('balFull').innerText='$'+num.toFixed(2);
+  }
+  if(user)el('repUserLbl').innerText='(@'+user+')';
+}
+el('btnSyncBal').onclick=async()=>{
+  const repKey=el('repKey').value.trim()||localStorage.getItem('rep')||'';
+  if(!repKey)return err('Paste your Replicate Key (r8_...) first!');
+  el('errBox').style.display='none';
+  el('btnSyncBal').innerText='Syncing...';
+  try{
+    const r=await fetch('/api/replicate-balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({apiKey:repKey})});
+    const d=await r.json();
+    if(!r.ok||d.error)throw new Error(d.error||'Sync failed');
+    if(d.balance!==null){updateBalUI(d.balance,d.username);}
+    else{
+      el('repUserLbl').innerText='(@'+d.username+' · Connected)';
+      const manual=prompt('Replicate account @'+d.username+' connected! Enter your current USD balance to track it here:',localStorage.getItem('repBal')||'10.00');
+      if(manual!==null)updateBalUI(manual,d.username);
+    }
+  }catch(e){err(e.message);}
+  el('btnSyncBal').innerText='Sync USD';
+};
+
 el('btnApi').onclick=()=>{el('apiBox').style.display=el('apiBox').style.display==='none'?'block':'none';};
 el('btnHist').onclick=()=>{
   const h=el('hist');
@@ -894,10 +927,11 @@ el('btnSaveKeys').onclick=()=>{
   loadKeys();el('apiBox').style.display='none';
 };
 function loadKeys(){
-  const g=localStorage.getItem('gem'),r=localStorage.getItem('rep'),o=localStorage.getItem('oai');
+  const g=localStorage.getItem('gem'),r=localStorage.getItem('rep'),o=localStorage.getItem('oai'),b=localStorage.getItem('repBal');
   if(g){el('gemKey').value=g;el('gemOk').style.display='inline';}
   if(r){el('repKey').value=r;el('repOk').style.display='inline';}
   if(o){el('oaiKey').value=o;el('oaiOk').style.display='inline';}
+  if(b)updateBalUI(b);
 }
 loadKeys();
 
@@ -953,6 +987,9 @@ el('btnGen').onclick=async()=>{
       el('pbarFill').style.width=(jd.progress||0)+'%';
       if(jd.status==='completed'){
         clearInterval(pollT);el('btnStopJob').style.display='none';el('btnGen').disabled=false;
+        const spent=jd.videos.reduce((s,v)=>s+(parseFloat(v.cost)||0),0);
+        const curB=parseFloat(localStorage.getItem('repBal'));
+        if(!isNaN(curB)&&spent>0)updateBalUI(Math.max(0,curB-spent));
         el('out').innerHTML=(jd.videos||[]).map(v=>'<div class="card" style="margin-bottom:10px;"><b>'+v.title+'</b><video src="'+v.url+'" controls playsinline class="out"></video><a href="'+v.url+'" download="IZE_Cinema.mp4" target="_blank" class="dl-btn">⬇️ Download MP4 Video</a><div style="font-size:0.74rem;color:#94a3b8;margin-top:5px;">'+v.desc+'</div></div>').join('');
       }else if(jd.status==='failed'){
         clearInterval(pollT);el('btnStopJob').style.display='none';el('btnGen').disabled=false;err(jd.error||'Job failed');
