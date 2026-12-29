@@ -127,13 +127,21 @@ async function callOpenAIImg(prompt, ar, oaiKey, mdl) {
 
 async function callReplicate(model, input, apiKey, job) {
   if (job) { job.stepText = 'Connecting to ' + model + '...'; job.progress = 15; }
-  const res = await fetch(repHost + '/v1/models/' + model + '/predictions', {
-    method: 'POST', headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input })
-  });
-  const rawTxt = await res.text();
-  let pred = {};
-  try { pred = JSON.parse(rawTxt); } catch (e) { throw new Error('Model (' + model + ') error: ' + rawTxt.slice(0, 120)); }
+  let res, rawTxt, pred = {};
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await fetch(repHost + '/v1/models/' + model + '/predictions', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input })
+    });
+    rawTxt = await res.text();
+    try { pred = JSON.parse(rawTxt); } catch (e) { throw new Error('Model (' + model + ') error: ' + rawTxt.slice(0, 120)); }
+    if (res.status === 429 && attempt < 2) {
+      if (job) job.stepText = 'Replicate queue busy (429) — waiting 8s to retry...';
+      await new Promise(r => setTimeout(r, 8000));
+      continue;
+    }
+    break;
+  }
   if (!res.ok) throw new Error('Replicate (' + res.status + '): ' + (pred.detail || pred.title || JSON.stringify(pred)));
   if (job) { job.cancelUrl = pred.urls?.cancel || null; job.repKey = apiKey; job.stepText = 'Rendering on GPU (' + model + ')...'; job.progress = 35; }
   while (pred.status !== 'succeeded' && pred.status !== 'failed' && pred.status !== 'canceled') {
@@ -157,15 +165,41 @@ function localAnalyze(story, count, totalSec) {
   const n = Math.max(1, parseInt(count) || 3);
   const dur = Math.max(5, parseInt(totalSec) || (n * 10));
   const segLen = Math.max(1, Math.round(dur / n));
-  const stop = new Set(['The','This','That','When','Where','While','After','Before','In','On','At','To','From','With','By','For','Of','And','But','Or','As','He','She','It','They','We','You','His','Her']);
+  const stop = new Set([
+    'The','This','That','These','Those','There','Their','Then','Thus','Therefore','However','Meanwhile','Behind','Because','Unaware','After','Before','When','Where','While','Every','Each','One','Two','First','Second','Third','Finally','Worse','Inside','Outside','During','Under','Over','Into','From','With','Without','Upon','Across','Through','Against','Between','Among','Until','Unless','Although','Though','Since','Once','Later','Soon','Now','Here','Today','Tonight','Yesterday','Tomorrow',
+    'Movie','Title','World','Rite','Double','Life','Secret','Villain','Trap','Birth','Monster','Battle','Climax','Signature','Weapons','Powers','Weapon','Project','Super','Soldier','Living','Sacred','Arena','Ship','Earth','African','Protection','Protector','Story','Scene','Shot','Panel','Action','Video','Image','Prompt','Part','Chapter','Episode','Act'
+  ]);
+  const placeWords = new Set(['Paris','France','Boma','London','Tokyo','Nairobi','Tanzania','Kenya','Africa','City','Village','Canyon','Lab','Laboratory','Street','Rooftop']);
+  const elemWords = new Set(['Shuka','Horns','Horn','Chain','Sword','Shield','Ship','Spacecraft','Remote','Serum','Dna','Skyboard','Jet','Motorcycle','Avatar','Suit','Armor']);
+
   const freq = {};
-  (story.match(/\b[A-Z][a-zA-Z]{2,}\b/g) || []).forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
-  const characters = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).map(name => ({
-    name, type: 'Cast', videoObservation: 'Upload a clean Character Sheet portrait (front/3-quarter view, plain background) for accurate swapping', imagePrompt: 'Character sheet turnaround portrait of ' + name + ' in neutral studio lighting: ' + story.slice(0, 160), visual: 'Character sheet portrait of ' + name
-  }));
-  characters.push({ name: 'Main Environment', type: 'Environment', videoObservation: 'Primary filming location', imagePrompt: 'Wide establishing shot of the environment: ' + story.slice(0, 180), visual: 'Wide shot of setting' });
-  characters.push({ name: 'Key Story Element', type: 'Element', videoObservation: 'Essential visual prop/element needed for the scene', imagePrompt: 'Close-up studio prop shot of the essential story element: ' + story.slice(0, 140), visual: 'Close-up of key prop' });
-  const sents = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 6);
+  (story.match(/\b[A-Z][a-z]{2,}\b/g) || []).forEach(w => {
+    if (!stop.has(w) && w === w.toUpperCase()) return;
+    if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1;
+  });
+
+  const characters = [];
+  Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 8).forEach(name => {
+    if (placeWords.has(name)) {
+      characters.push({ name, type: 'Environment', videoObservation: 'Key story location (' + name + ')', imagePrompt: 'Wide cinematic establishing shot of ' + name + ', photorealistic 35mm film', visual: 'Establishing shot of ' + name });
+    } else if (elemWords.has(name)) {
+      characters.push({ name, type: 'Element', videoObservation: 'Signature prop / element (' + name + ')', imagePrompt: 'Detailed studio close-up of ' + name + ' with dramatic lighting', visual: 'Close-up of ' + name });
+    } else {
+      characters.push({ name, type: 'Cast', videoObservation: 'Main character — upload a clean Character Sheet portrait for consistency', imagePrompt: 'Character sheet turnaround portrait of ' + name + ' in neutral studio lighting, front and 3/4 view', visual: 'Character sheet portrait of ' + name });
+    }
+  });
+
+  if (!characters.some(c => c.type === 'Cast')) {
+    characters.unshift({ name: 'Main Hero', type: 'Cast', videoObservation: 'Primary protagonist', imagePrompt: 'Character sheet portrait of the main hero in studio lighting', visual: 'Main hero portrait' });
+  }
+  if (!characters.some(c => c.type === 'Environment')) {
+    characters.push({ name: 'Main Environment', type: 'Environment', videoObservation: 'Primary filming location', imagePrompt: 'Wide establishing shot of the main environment: ' + story.slice(0, 160), visual: 'Wide shot of setting' });
+  }
+  if (!characters.some(c => c.type === 'Element')) {
+    characters.push({ name: 'Key Story Element', type: 'Element', videoObservation: 'Essential visual prop/element', imagePrompt: 'Close-up studio prop shot of the key story element', visual: 'Close-up of key prop' });
+  }
+
+  const sents = story.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 8);
   let pCounter = 1;
   const episodes = Array.from({ length: n }, (_, i) => {
     const ch = sents[i % Math.max(1, sents.length)] || story;
@@ -540,7 +574,8 @@ app.post('/api/start-job', async (req, res) => {
         const tailFrame = endFrame || fallbackEnd || null;
 
         if (model.includes('seedance-2.6')) {
-          const inp = { prompt: p, duration: Math.min(30, Math.max(5, reqDur)), aspect_ratio: aspectRatio || '16:9', resolution: vidRes, generate_audio: Boolean(enableAudio) };
+          const sdRes = resolution === '4K' ? '4k' : '720p';
+          const inp = { prompt: p, duration: Math.min(30, Math.max(5, reqDur)), aspect_ratio: aspectRatio || '16:9', resolution: sdRes, generate_audio: Boolean(enableAudio) };
           if (primaryFrame) inp.image = primaryFrame;
           if (tailFrame && tailFrame !== primaryFrame) inp.last_frame_image = tailFrame;
           return inp;
