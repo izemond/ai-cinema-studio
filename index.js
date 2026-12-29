@@ -618,6 +618,21 @@ app.post('/api/job/:id/cancel', (req, res) => {
   }
   res.json({ ok: true });
 });
+
+app.post('/api/replicate-balance', async (req, res) => {
+  try {
+    const apiKey = req.body.apiKey || process.env.REPLICATE_API_TOKEN;
+    if (!apiKey) return res.status(400).json({ error: 'Enter Replicate Key (r8_...) first!' });
+    const r = await fetch(repHost + '/v1/account', {
+      headers: { 'Authorization': 'Bearer ' + apiKey }
+    });
+    const d = await r.json();
+    if (!r.ok) return res.status(r.status).json({ error: d.detail || 'Invalid Replicate Key' });
+    const bal = typeof d.balance === 'number' ? d.balance : (typeof d.credit_balance === 'number' ? d.credit_balance : null);
+    res.json({ ok: true, username: d.username || 'Connected', balance: bal });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 const PORT = process.env.PORT || 3000;
