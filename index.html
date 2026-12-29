@@ -1089,6 +1089,23 @@ el('btnUseTplSingle').onclick=()=>{
 };
 
 switchTabUI('pro',true);
+function makeCanvasArt(bg1,bg2,emoji,cam){
+  const c=document.createElement('canvas');c.width=480;c.height=270;
+  const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,480,270);g.addColorStop(0,bg1);g.addColorStop(1,bg2);
+  x.fillStyle=g;x.fillRect(0,0,480,270);
+  x.strokeStyle='rgba(255,255,255,0.25)';x.lineWidth=3;x.strokeRect(14,14,452,242);
+  x.font='78px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(emoji,240,122);
+  x.font='bold 18px sans-serif';x.fillStyle='#f8fafc';x.fillText(cam,240,224);
+  return c.toDataURL('image/png');
+}
+SHOT_TEMPLATES[0].img=makeCanvasArt('#0f172a','#0284c7','🦅','HIGH-ANGLE CANYON DIVE');
+SHOT_TEMPLATES[1].img=makeCanvasArt('#450a0a','#d97706','💥','WHIP-PAN IMPACT CLASH');
+SHOT_TEMPLATES[2].img=makeCanvasArt('#1e1b4b','#7c3aed','⚡','360° LOW-ANGLE SUIT-UP');
+SHOT_TEMPLATES[3].img=makeCanvasArt('#090d16','#059669','⛓️','FPV ROOFTOP SWING');
+SHOT_TEMPLATES[4].img=makeCanvasArt('#31102f','#db2777','🏍️','FPV HIGH-SPEED CHASE');
+SHOT_TEMPLATES[5].img=makeCanvasArt('#1c1917','#b91c1c','👹','OVER-SHOULDER BOSS SHOT');
+renderTemplates();
 </script>
 </body>
 </html>
