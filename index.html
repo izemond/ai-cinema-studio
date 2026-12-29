@@ -1,156 +1,58 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>IZE Cinema</title>
-<style>
-  *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
-  body{background:#07090e;color:#f8fafc;margin:0;padding:14px;padding-bottom:80px}
-  .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
-  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem}
-  .ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#8b5cf6,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.8rem}
-  .pill{background:#1e293b;border:1px solid #334155;color:#fff;padding:6px 10px;border-radius:20px;font-size:0.75rem;font-weight:700;cursor:pointer}
-  .box{background:#111622;border:1px solid #312e81;border-radius:16px;padding:13px;margin-bottom:14px}
-  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#07090e;padding:4px;border-radius:11px;margin-bottom:10px}
-  .tab{background:none;border:none;color:#94a3b8;padding:9px 4px;border-radius:8px;font-size:0.76rem;font-weight:800;cursor:pointer}
-  .tab.on{background:#8b5cf6;color:#fff}.tab.pro{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff}.tab.clone{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
-  .prompt-box{background:#090d16;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:8px;transition:border-color 0.2s}
-  .prompt-box:focus-within{border-color:#38bdf8}
-  .prompt-hint{display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;color:#38bdf8;font-weight:700;margin-bottom:6px}
-  textarea{width:100%;background:none;border:none;color:#f8fafc;font-size:0.96rem;line-height:1.55;min-height:135px;max-height:340px;overflow-y:auto;outline:none;resize:vertical}
-  .btn-s{width:100%;background:#1e1b4b;border:1px solid #06b6d4;color:#67e8f9;padding:9px;border-radius:10px;font-weight:800;font-size:0.8rem;margin:6px 0;cursor:pointer}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-  .seg-bar{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;padding:8px;background:#090d16;border-radius:10px;border:1px solid #ec4899}
-  .seg-btn{background:#1e293b;border:1px solid #475569;color:#e2e8f0;padding:6px 9px;border-radius:8px;font-size:0.72rem;font-weight:800;cursor:pointer}
-  .seg-btn.on{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:#f472b6;color:#fff}
-  .cat-bar{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:6px 0 8px 0}
-  .cat-btn{background:#1e293b;border:1px solid #475569;color:#e2e8f0;padding:9px 6px;border-radius:10px;font-size:0.75rem;font-weight:800;cursor:pointer;text-align:center}
-  .cat-btn.on{background:linear-gradient(135deg,#0284c7,#6366f1);border-color:#38bdf8;color:#fff}
-  .cat-btn.sb-on{background:linear-gradient(135deg,#9333ea,#ec4899);border-color:#f472b6;color:#fff}
-  .card{background:#161d2d;border:1px solid #283548;border-radius:11px;padding:8px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-  .chip{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:0.75rem;color:#fff;display:inline-flex;align-items:center}
-  select,input[type=number],input[type=text],input[type=password]{background:transparent;border:none;color:#fff;font-size:0.78rem;outline:none}
-  select option{background:#0f172a}
-  .gen{width:100%;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:none;padding:13px;border-radius:12px;font-size:0.95rem;font-weight:800;cursor:pointer}
-  .api-row{display:flex;align-items:center;gap:8px;background:#090d16;border:1px solid #334155;padding:9px;border-radius:10px;margin-bottom:8px}
-  .logo{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0}
-  .err{background:#450a0a;border:1px solid #ef4444;color:#fca5a5;padding:10px;border-radius:10px;font-size:0.8rem;margin-bottom:10px;display:none}
-  .pbar-wrap{width:100%;height:11px;background:#090d16;border:1px solid #334155;border-radius:99px;overflow:hidden;margin-top:6px}
-  .pbar-fill{height:100%;width:0%;background:linear-gradient(90deg,#8b5cf6,#06b6d4,#10b981);transition:width 0.3s ease}
-  .fetch-box{display:none;margin:8px 0;padding:10px;background:#090d16;border-radius:10px;border:1px solid #0284c7}
-  .fs-modal{display:none;position:fixed;inset:0;background:#07090e;z-index:9999;flex-direction:column;padding:14px}
-  .fs-body{flex:1;overflow-y:auto;white-space:pre-wrap;background:#0b101b;border:1px solid #1e293b;border-radius:12px;padding:14px;font-size:0.9rem;line-height:1.6}
-  .hist-item{background:#161d2d;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
-  .hist-item.active{border-color:#10b981;background:#0f2922}
-  .tip-banner{background:#0f172a;border:1px dashed #38bdf8;color:#bae6fd;font-size:0.7rem;padding:7px 9px;border-radius:9px;margin-bottom:7px;line-height:1.4}
-  .ask-box{display:none;background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:10px;margin-bottom:8px}
-  .ask-reply{background:#090d16;border:1px solid #334155;border-radius:9px;padding:9px;font-size:0.78rem;line-height:1.45;margin-top:8px;display:none}
-  .ref-mode-bar{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
-  .ref-mode-btn{background:#090d16;border:1px solid #334155;color:#94a3b8;padding:7px 6px;border-radius:8px;font-size:0.72rem;font-weight:800;cursor:pointer;text-align:center}
-  .ref-mode-btn.on{background:#1e1b4b;border-color:#38bdf8;color:#38bdf8}
-  .frame-slot{flex:1;background:#090d16;border:1px dashed #475569;border-radius:10px;padding:8px;text-align:center;cursor:pointer}
-  .frame-slot img{width:100%;height:78px;object-fit:cover;border-radius:7px;margin-bottom:4px;display:none}
-  .edit-shot-ta{width:100%;background:#090d16;border:1px solid #334155;border-radius:8px;padding:6px;color:#e2e8f0;font-size:0.72rem;line-height:1.4;min-height:56px;max-height:120px;margin-top:5px}
-  .dl-btn{display:block;text-align:center;background:#059669;color:#fff;text-decoration:none;padding:8px;border-radius:9px;font-size:0.78rem;font-weight:800;margin-top:7px}
-  video,img.out{width:100%;border-radius:10px;margin-top:6px;display:block}
-</style>
-</head>
-<body>
-<div class="hdr">
-  <div class="brand"><div class="ico">IZE</div><span>IZE Cinema</span></div>
-  <div style="display:flex;gap:5px;">
-    <button class="pill" id="btnNewChat" style="background:#064e3b;border-color:#10b981;color:#6ee7b7;">+ New</button>
-    <button class="pill" id="btnApi">Rep: <span id="bal">$0.00</span></button>
-    <button class="pill" id="btnHist">History (<span id="histCnt">0</span>)</button>
-  </div>
-</div>
-<div id="errBox" class="err"></div>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>IZE Cinema</title>
+    <div id="tplWrap" class="card" style="display:none;margin:8px 0;border-color:#06b6d4;">
+      <div style="font-size:0.8rem;font-weight:800;color:#38bdf8;margin-bottom:4px;">🎬 Global Visual Prompt & Camera Tricks Library</div>
+      <div style="font-size:0.7rem;color:#94a3b8;margin-bottom:8px;">1. Tap a visual shot template below that matches your scene idea:</div>
+      <div id="tplGrid" class="grid2"></div>
 
-<div id="fsModal" class="fs-modal">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-    <b id="fsTitle" style="color:#38bdf8;">📜 Deep Director Script & Storyboard</b>
-    <div style="display:flex;gap:6px;">
-      <button type="button" id="btnFsCopy" class="pill" style="background:#059669;">📋 Copy All</button>
-      <button type="button" id="btnFsClose" class="pill" style="background:#7f1d1d;">✕ Close</button>
-    </div>
-  </div>
-  <div id="fsBody" class="fs-body"></div>
-</div>
+      <div id="tplCustomBox" style="display:none;background:#090d16;border:1px solid #38bdf8;border-radius:11px;padding:10px;margin-top:8px;">
+        <b id="tplSelTitle" style="font-size:0.78rem;color:#fbbf24;">Selected Template</b>
+        <div style="margin-top:7px;">
+          <div style="font-size:0.7rem;color:#cbd5e1;font-weight:700;margin-bottom:3px;">🎭 Your Character:</div>
+          <input type="text" id="tplCharInp" placeholder="e.g., Masai superhero in red-black armor holding chained bull horns" style="width:100%;background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff;">
+        </div>
+        <div style="margin-top:7px;">
+          <div style="font-size:0.7rem;color:#cbd5e1;font-weight:700;margin-bottom:3px;">🌍 Your Environment:</div>
+          <input type="text" id="tplEnvInp" placeholder="e.g., Paris rooftops at night with rain and glowing Eiffel Tower" style="width:100%;background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff;">
+        </div>
+        <div class="grid2" style="margin-top:7px;margin-bottom:6px;">
+          <div class="card" style="padding:6px;">
+            <div style="font-size:0.65rem;color:#38bdf8;font-weight:700;">📐 Camera Angle</div>
+            <select id="tplCamAngle" style="width:100%;margin-top:3px;">
+              <option value="Low-Angle Hero Shot (looking up, powerful)">Low-Angle Hero (Powerful)</option>
+              <option value="High-Angle / Bird's-Eye Canyon View">High-Angle / Bird's-Eye</option>
+              <option value="Over-the-Shoulder Combat Framing">Over-the-Shoulder (Combat)</option>
+              <option value="Extreme Close-Up on Eyes & Emotion">Extreme Close-Up (Face/Eyes)</option>
+              <option value="Dutch Tilt Angle (intense tension)">Dutch Tilt (High Tension)</option>
+              <option value="Wide Anamorphic Establishing Shot">Wide Anamorphic Landscape</option>
+            </select>
+          </div>
+          <div class="card" style="padding:6px;">
+            <div style="font-size:0.65rem;color:#f472b6;font-weight:700;">🎥 Camera Movement Trick</div>
+            <select id="tplCamMove" style="width:100%;margin-top:3px;">
+              <option value="Explosive Whip-Pan with impact shake">Whip-Pan + Impact Shake</option>
+              <option value="360-Degree Slow-Motion Bullet-Time Orbit">360° Slow-Mo Orbit</option>
+              <option value="High-Speed FPV Drone Dive tracking subject">FPV Drone Dive Tracking</option>
+              <option value="Dramatic Dolly Push-In toward face">Dramatic Dolly Push-In</option>
+              <option value="Handheld Shaky Cam running alongside">Handheld Action Run</option>
+              <option value="Smooth Crane Rise revealing scale">Crane Rise Reveal</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" id="btnBuildTpl" class="gen" style="background:linear-gradient(135deg,#0284c7,#10b981);padding:10px;font-size:0.84rem;">✨ Generate Sample Visual & Pro Prompts (FREE)</button>
 
-<div id="apiBox" class="box" style="display:none;">
-  <div class="api-row"><div class="logo" style="background:linear-gradient(135deg,#3b82f6,#06b6d4);color:#fff;">G</div><input type="password" id="gemKey" placeholder="Paste Gemini FREE Key (AIza...)" style="flex:1"><span onclick="toggleKeyVis('gemKey',this)" style="cursor:pointer;font-size:0.75rem;padding:0 4px;">👁️</span><span id="gemOk" style="color:#38bdf8;font-size:0.72rem;font-weight:700;display:none;">Active</span></div>
-  <div class="api-row"><div class="logo" style="background:#fff;color:#000;">R</div><input type="password" id="repKey" placeholder="Paste Replicate Key (r8_...)" style="flex:1"><span onclick="toggleKeyVis('repKey',this)" style="cursor:pointer;font-size:0.75rem;padding:0 4px;">👁️</span><span id="repOk" style="color:#34d399;font-size:0.72rem;font-weight:700;display:none;">Active</span></div>
-  <div class="api-row"><div class="logo" style="background:#10a37f;color:#fff;">AI</div><input type="password" id="oaiKey" placeholder="Paste ChatGPT Key (sk-...) Optional" style="flex:1"><span onclick="toggleKeyVis('oaiKey',this)" style="cursor:pointer;font-size:0.75rem;padding:0 4px;">👁️</span><span id="oaiOk" style="color:#34d399;font-size:0.72rem;font-weight:700;display:none;">Active</span></div>
-  <button id="btnSaveKeys" class="gen" style="background:#10b981;padding:10px;margin-bottom:10px;">Save API Keys</button>
-  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:#94a3b8;border-top:1px solid #334155;padding-top:9px;">
-    <span>Bal: <b id="balFull" style="color:#34d399;">$0.00</b> <span id="repUserLbl" style="font-size:0.68rem;color:#38bdf8;"></span></span>
-    <div><a href="https://replicate.com" target="_blank" style="color:#fbbf24;margin-right:8px;font-weight:800;text-decoration:none;">+ Top Up Rep</a><button type="button" id="btnSyncBal" style="background:#334155;color:#fff;border:none;padding:5px 9px;border-radius:7px;font-weight:700;cursor:pointer;">Sync USD</button></div>
-  </div>
-</div>
-
-<div id="studio">
-  <div class="box">
-    <div class="tabs">
-      <button class="tab pro" data-m="pro">PRO Movie</button>
-      <button class="tab" data-m="manual">Single</button>
-      <button class="tab" data-m="clone">Vid Script</button>
-    </div>
-
-    <div class="prompt-box">
-      <div class="prompt-hint">
-        <span>✍️ Describe your idea deeply from start to finish (Deep Explanation)</span>
-        <span id="charCountLbl" style="color:#94a3b8;font-size:0.68rem;">0 chars</span>
+        <div id="tplResultBox" style="display:none;margin-top:10px;border-top:1px solid #334155;padding-top:9px;">
+          <div id="tplDirectorTip" class="tip-banner"></div>
+          <img id="tplResImg" class="out" style="display:none;max-height:190px;object-fit:cover;margin-bottom:8px;">
+          <div style="font-size:0.7rem;color:#38bdf8;font-weight:800;">🖼️ Image Prompt:</div>
+          <div id="tplResImgPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 8px 0;"></div>
+          <div style="font-size:0.7rem;color:#6ee7b7;font-weight:800;">🎬 Video Motion Prompt:</div>
+          <div id="tplResMotPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 8px 0;"></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btnUseTplSingle" class="pill" style="flex:1;background:#7c3aed;border-color:#a855f7;padding:8px;">🚀 Send to Single Video</button>
+            <button type="button" id="btnCopyTplPrompts" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;padding:8px;">📋 Copy Prompts</button>
+          </div>
+        </div>
       </div>
-      <textarea id="prompt" placeholder="Write a deep explanation of your idea from where you want it to begin until the very end (characters, setting, opening scene, climax, and ending)..."></textarea>
-    </div>
-
-    <div id="refFramesBox" class="card" style="margin-bottom:8px;border-color:#8b5cf6;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span style="font-size:0.74rem;color:#ddd6fe;font-weight:800;">🖼️ Reference Visual Mode (Optional)</span>
-        <span id="btnClearFrames" style="font-size:0.7rem;color:#fca5a5;font-weight:700;cursor:pointer;display:none;">Clear</span>
-      </div>
-      <div class="ref-mode-bar">
-        <button type="button" id="btnRefModePic" class="ref-mode-btn on">🖼️ Picture to Video</button>
-        <button type="button" id="btnRefModeFrames" class="ref-mode-btn">🎞️ Frames to Video</button>
-      </div>
-      <div style="display:flex;gap:8px;">
-        <label class="frame-slot">
-          <img id="startThumb">
-          <span id="startLbl" style="font-size:0.72rem;color:#38bdf8;font-weight:800;">+ Upload Reference Picture</span>
-          <input type="file" id="startFile" accept="image/*" style="display:none;">
-        </label>
-        <label class="frame-slot" id="endFrameSlot" style="display:none;">
-          <img id="endThumb">
-          <span id="endLbl" style="font-size:0.72rem;color:#f472b6;font-weight:800;">+ End Frame</span>
-          <input type="file" id="endFile" accept="image/*" style="display:none;">
-        </label>
-      </div>
-    </div>
-
-    <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
-      <div style="font-size:0.78rem;font-weight:800;color:#f472b6;margin-bottom:6px;">📜 Deep Script & Storyboard Studio (Story Idea OR Reference Video — FREE)</div>
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-        <span style="font-size:0.72rem;color:#cbd5e1;font-weight:700;">⏱️ Duration:</span>
-        <input type="number" id="scriptDurVal" value="30" min="1" step="any" style="width:58px;padding:6px;border-radius:8px;border:1px solid #475569;background:#090d16;color:#fff;font-weight:800;">
-        <select id="scriptDurUnit" style="width:68px;padding:6px;border-radius:8px;border:1px solid #475569;background:#090d16;color:#fff;font-weight:700;">
-          <option value="sec" selected>Sec</option>
-          <option value="min">Min</option>
-          <option value="hrs">Hrs</option>
-        </select>
-        <button type="button" id="btnAnalyzeIdeaScript" class="btn-s" style="flex:1;background:linear-gradient(135deg,#10b981,#059669);border:none;color:#030712;margin:0;padding:8px 6px;">✨ Analyze Idea — FREE</button>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #283548;padding-top:6px;margin-top:4px;">
-        <span style="font-size:0.74rem;color:#f9a8d4;font-weight:700;">OR Upload Reference Video (Auto-Slices into Storyboard):</span>
-        <span id="btnClearRefVid" style="font-size:0.72rem;color:#fca5a5;font-weight:700;cursor:pointer;display:none;">Remove</span>
-      </div>
-      <label class="btn-s" style="display:block;text-align:center;background:#4a044e;border-color:#ec4899;color:#fbcfe8;">
-        <span id="refVidLbl">+ Upload Reference Video (Max 35MB)</span>
-        <input type="file" id="refVidFile" accept="video/*" style="display:none;">
-      </label>
-      <div id="segPlayBadge" style="display:none;background:#312e81;color:#7dd3fc;font-size:0.72rem;font-weight:800;padding:5px 8px;border-radius:7px;margin-top:6px;text-align:center;"></div>
-      <video id="refVidPreview" controls playsinline style="display:none;max-height:175px;border-radius:8px;"></video>
-      <button type="button" id="btnAnalyzeRefVid" class="btn-s" style="display:none;background:#1e1b4b;border-color:#38bdf8;color:#7dd3fc;">🔍 Slice Video to Storyboard & Extract Prompts — FREE</button>
     </div>
 
     <div id="analyzeProgBox" class="fetch-box">
@@ -617,7 +519,6 @@ window.readPanel=(epIdx,mIdx)=>{
   const txt='PANEL #'+pNum+' ('+(ms.time||'')+')\nSegment: '+(ep.timeRange||'')+'\n\n🎬 VIDEO MOTION PROMPT (For Kling / Seedance / Veo):\n'+(ms.action||'')+'\n\n🖼️ PANEL IMAGE PROMPT:\n'+(ms.imagePrompt||ms.prompt||'')+'\n\n🎭 ELEMENTS IN SHOT:\n'+(ms.elements||[]).join(', ');
   openFs(txt,'🎞️ Panel #'+pNum+' Full Prompts');
 };
-
 function renderSheet(){
   const curEps=getActiveEps();
   const cList=sheet.filter(c=>getCatKey(c)==='cast');
@@ -697,7 +598,7 @@ window.genCharImg=async idx=>{
   const btn=el('charBtn_'+idx);
   if(btn){btn.disabled=true;btn.innerText='⏳...';}
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:c.imagePrompt||c.visual||c.name,aspectRatio:'1:1',resolution:'1080p',geminiKey:localStorage.getItem('gem')||'',apiKey:localStorage.getItem('rep')||''})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:c.imagePrompt||c.visual||c.name,aspectRatio:'1:1',resolution:'1080p',geminiKey:localStorage.getItem('gem')||''})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
     c.img=d.url;renderSheet();renderProPreview();saveCurrentProject();
   }catch(e){err(e.message);}
@@ -712,7 +613,7 @@ window.genMicroImg=async(epIdx,mIdx)=>{
   const refImgs=sheet.filter(c=>c.img&&getCatKey(c)==='cast').map(c=>c.img);
   const castProfiles=sheet.map(c=>c.name+': '+(c.imagePrompt||c.visual||''));
   try{
-    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:ms.imagePrompt||ms.prompt||ms.action||ep.scene,aspectRatio:el('ar').value||'16:9',resolution:'1080p',geminiKey:localStorage.getItem('gem')||'',apiKey:localStorage.getItem('rep')||'',refImgs,castProfiles,videoFrame:ms.origImg||ms.img||null})});
+    const r=await fetch('/api/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'gemini',prompt:ms.imagePrompt||ms.prompt||ms.action||ep.scene,aspectRatio:el('ar').value||'16:9',resolution:'1080p',geminiKey:localStorage.getItem('gem')||'',refImgs,castProfiles,videoFrame:ms.origImg||ms.img||null})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
     if(!ms.origImg&&ms.img)ms.origImg=ms.img;
     ms.img=d.url;renderSheet();renderProPreview();saveCurrentProject();
@@ -864,16 +765,18 @@ function switchTabUI(m,skipSave){
     b.className='tab';
     if(b.dataset.m===m)b.classList.add(m==='pro'?'pro':(m==='clone'?'clone':'on'));
   });
-  const isClone=(m==='clone'),isPro=(m==='pro'),isSingle=(m==='manual');
+  const isClone=(m==='clone'),isPro=(m==='pro'),isSingle=(m==='manual'),isTpl=(m==='tpl');
+  document.querySelector('.prompt-box').style.display=isTpl?'none':'block';
+  el('tplWrap').style.display=isTpl?'block':'none';
   el('cloneWrap').style.display=isClone?'block':'none';
   el('sheetWrap').style.display=isClone?'block':'none';
   el('cloneOnlyChips').style.display=isClone?'flex':'none';
-  el('refFramesBox').style.display=isClone?'none':'block';
+  el('refFramesBox').style.display=(isClone||isTpl)?'none':'block';
   el('proWrap').style.display=isPro?'block':'none';
-  el('vidChips').style.display=isClone?'none':'flex';
+  el('vidChips').style.display=(isClone||isTpl)?'none':'flex';
   el('durChip').style.display=isSingle?'inline-flex':'none';
-  el('btnGen').style.display=isClone?'none':'block';
-  el('costTxt').style.display=isClone?'none':'block';
+  el('btnGen').style.display=(isClone||isTpl)?'none':'block';
+  el('costTxt').style.display=(isClone||isTpl)?'none':'block';
   el('btnGen').innerText=isPro?'Generate PRO Movie (Single Full Clip)':'Generate Single Clip ('+el('dur').value+'s)';
   calc();
   if(!skipSave)saveCurrentProject();
@@ -895,7 +798,7 @@ function getProCount(){
 }
 
 function calc(){
-  if(mode==='clone')return;
+  if(mode==='clone'||mode==='tpl')return;
   const opt=el('model').selectedOptions[0],rate=parseFloat(opt?.dataset.r||0.15);
   const mult=parseFloat(el('vidRes').selectedOptions[0]?.dataset.m||1.0);
   if(mode==='manual'){
@@ -1028,6 +931,61 @@ el('btnGen').onclick=async()=>{
       }
     },2500);
   }catch(e){el('btnStopJob').style.display='none';el('btnGen').disabled=false;err(e.message);}
+};
+
+const SHOT_TEMPLATES=[
+  {id:'leap',title:'🦅 Cliff Leap & Flight',desc:'Hero leaps off a towering edge into clouds/sky',base:'Dramatic mid-air dive off a high cliff edge into misty canyon clouds, cloth billowing in rushing wind',img:'https://pollinations.ai'},
+  {id:'clash',title:'💥 Titan Punch Clash',desc:'Two fighters colliding with shockwave & dust',base:'High-impact martial arts collision between two warriors, shockwave ripples in air, sparks blasting outward',img:'https://pollinations.ai'},
+  {id:'suitup',title:'⚡ Superhero Suit-Up',desc:'Mystic energy/cloth transforming hero outfit',base:'Swirling cosmic energy and living fabric wrapping around hero body, transforming clothes into glowing futuristic armor',img:'https://pollinations.ai'},
+  {id:'weapon',title:'⛓️ Chained Weapon Swing',desc:'Swinging across city rooftops with chained weapons',base:'Acrobatic mid-air swing between skyscrapers using glowing chained metallic weapons anchored into concrete',img:'https://pollinations.ai'},
+  {id:'ride',title:'🏍️ Hover / Skyboard Chase',desc:'High-speed chase on flying board or futuristic bike',base:'High-speed aerial pursuit weaving through buildings on a glowing levitating skyboard',img:'https://pollinations.ai'},
+  {id:'boss',title:'👹 Giant Mutant Stand-Off',desc:'Hero facing a towering mutated giant villain',base:'Tense stand-off between an agile hero in foreground and a towering oversized-arms giant monster in smoky ruins',img:'https://pollinations.ai'}
+];
+let activeTpl=null,lastTplData=null;
+
+function renderTemplates(){
+  el('tplGrid').innerHTML=SHOT_TEMPLATES.map((t,idx)=>'<div class="card" onclick="selectTpl('+idx+')" style="cursor:pointer;border-color:'+(activeTpl&&activeTpl.id===t.id?'#38bdf8':'#283548')+';"><img src="'+t.img+'" class="out" style="height:76px;object-fit:cover;margin-top:0;margin-bottom:5px;"><b style="font-size:0.74rem;color:#f8fafc;">'+t.title+'</b><div style="font-size:0.64rem;color:#94a3b8;margin-top:2px;">'+t.desc+'</div></div>').join('');
+}
+window.selectTpl=idx=>{
+  activeTpl=SHOT_TEMPLATES[idx];
+  renderTemplates();
+  el('tplSelTitle').innerText='🎯 Customizing: '+activeTpl.title;
+  el('tplCustomBox').style.display='block';
+  el('tplResultBox').style.display='none';
+};
+renderTemplates();
+
+el('btnBuildTpl').onclick=async()=>{
+  if(!activeTpl)return err('Tap a visual template first!');
+  const characterDesc=el('tplCharInp').value.trim();
+  const envDesc=el('tplEnvInp').value.trim();
+  if(!characterDesc&&!envDesc)return err('Enter your Character and Environment first!');
+  el('errBox').style.display='none';
+  el('btnBuildTpl').disabled=true;el('btnBuildTpl').innerText='⏳ Creating Sample Visual & Prompts...';
+  try{
+    const r=await fetch('/api/build-template',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({templateName:activeTpl.title,templateBase:activeTpl.base,characterDesc,envDesc,camAngle:el('tplCamAngle').value,camMove:el('tplCamMove').value,aspectRatio:el('ar').value,geminiKey:localStorage.getItem('gem')||''})});
+    const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
+    lastTplData=d;
+    el('tplDirectorTip').innerHTML='🎥 <b>Director Camera Trick:</b> '+d.directorTip;
+    el('tplResImgPrm').innerText=d.imagePrompt;
+    el('tplResMotPrm').innerText=d.motionPrompt;
+    if(d.previewUrl){el('tplResImg').src=d.previewUrl;el('tplResImg').style.display='block';}
+    else{el('tplResImg').style.display='none';}
+    el('tplResultBox').style.display='block';
+  }catch(e){err(e.message);}
+  el('btnBuildTpl').disabled=false;el('btnBuildTpl').innerText='✨ Generate Sample Visual & Pro Prompts (FREE)';
+};
+
+el('btnCopyTplPrompts').onclick=()=>{
+  if(!lastTplData)return;
+  navigator.clipboard.writeText('IMAGE PROMPT:\n'+lastTplData.imagePrompt+'\n\nVIDEO MOTION PROMPT:\n'+lastTplData.motionPrompt);
+  el('btnCopyTplPrompts').innerText='✓ Copied!';setTimeout(()=>el('btnCopyTplPrompts').innerText='📋 Copy Prompts',1500);
+};
+el('btnUseTplSingle').onclick=()=>{
+  if(!lastTplData)return;
+  el('prompt').value=lastTplData.motionPrompt;updateCharCount();
+  if(lastTplData.previewUrl){startFrameImg=lastTplData.previewUrl;setRefMode('pic',true);}
+  switchTabUI('manual');
 };
 
 switchTabUI('pro',true);
