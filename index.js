@@ -508,7 +508,7 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/start-job', async (req, res) => {
   const jobId = 'job_' + Date.now();
-  const { mode, isProMovie, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, geminiKey, singleUsd } = req.body;
+  const { mode, isProMovie, model, prompt, idea, count, aspectRatio, resolution, duration, enableAudio, imageBase64, endImageBase64, autoImage, characterSheet, plannedEpisodes, apiKey, geminiKey, singleUsd } = req.body;
   jobs[jobId] = { id: jobId, status: 'running', progress: 10, stepText: 'Preparing GPU job...', videos: [], error: null, cancelled: false };
   res.json({ jobId });
   (async () => {
@@ -531,30 +531,32 @@ app.post('/api/start-job', async (req, res) => {
       }
       const allSheetImgs = sheet.filter(c => c.img).map(c => c.img);
       let fallback = imageBase64 || allSheetImgs[0] || null;
+      let fallbackEnd = endImageBase64 || null;
 
       const buildIn = (txt, imgs, startFrame, endFrame, segDur) => {
         const p = stripAnimeNames(txt) + qPromptTag + (enableAudio ? ', realistic sound effects' : '') + ', photorealistic live-action cinema, strict character and environment continuity';
         const d = (parseInt(segDur) || parseInt(duration) || 5) > 7 ? 10 : 5;
         const primaryFrame = startFrame || imgs[0] || null;
+        const finalFrame = endFrame || fallbackEnd || null;
         if (model.includes('minimax/video-01')) return primaryFrame ? { prompt: p, first_frame_image: primaryFrame, prompt_optimizer: true } : { prompt: p, prompt_optimizer: true };
         if (model.includes('seedance')) {
           const inp = { prompt: p, duration: d, aspect_ratio: aspectRatio || '16:9', resolution: vidRes };
           if (primaryFrame) inp.image = primaryFrame;
-          if (endFrame && endFrame !== primaryFrame) inp.last_frame_image = endFrame;
+          if (finalFrame && finalFrame !== primaryFrame) inp.last_frame_image = finalFrame;
           return inp;
         }
         const inp = { prompt: p, duration: d, aspect_ratio: aspectRatio || '16:9', mode: vidRes === '1080p' ? 'pro' : 'standard' };
         if (primaryFrame) inp.start_image = primaryFrame;
-        if (endFrame && endFrame !== primaryFrame) inp.tail_image = endFrame;
+        if (finalFrame && finalFrame !== primaryFrame) inp.tail_image = finalFrame;
         return inp;
       };
 
-      if (mode === 'manual') {
+      const num = Math.max(1, parseInt(count) || 1);
+      if (mode === 'manual' && num === 1) {
         const imgs = allSheetImgs.length ? allSheetImgs : (fallback ? [fallback] : []);
-        const url = await callReplicate(model, buildIn(prompt, imgs, null, null, duration), apiKey, job);
-        job.videos.push({ title: 'Generated Shot (' + (resolution || '720p') + ')', desc: prompt, url, cost: singleUsd });
+        const url = await callReplicate(model, buildIn(prompt, imgs, fallback, fallbackEnd, duration), apiKey, job);
+        job.videos.push({ title: 'Single Shot (' + (resolution || '720p') + ')', desc: prompt, url, cost: singleUsd });
       } else {
-        const num = parseInt(count) || 3;
         let scenes = (Array.isArray(plannedEpisodes) && plannedEpisodes.length) ? plannedEpisodes.slice(0, num) : (await aiBreakdown(idea || prompt, num, gemK)).episodes;
         const urls = [];
         for (let i = 0; i < scenes.length; i++) {
@@ -567,13 +569,13 @@ app.post('/api/start-job', async (req, res) => {
           if (!sImgs.length && fallback) sImgs.push(fallback);
 
           const mShots = Array.isArray(it.microShots) ? it.microShots : [];
-          const firstMicroImg = mShots[0]?.img ? mShots[0].img : (sImgs[0] || fallback || null);
-          const lastMicroImg = mShots.length > 1 && mShots[mShots.length - 1]?.img ? mShots[mShots.length - 1].img : null;
-          job.stepText = isProMovie ? ('Rendering Shot ' + (i + 1) + '/' + scenes.length + ' (' + (resolution || '720p') + ')...') : ('Rendering Ep ' + (i + 1) + '/' + scenes.length + '...');
+          const firstMicroImg = mShots[0]?.img ? mShots[0].img : (i === 0 && fallback ? fallback : (sImgs[0] || fallback || null));
+          const lastMicroImg = mShots.length > 1 && mShots[mShots.length - 1]?.img ? mShots[mShots.length - 1].img : (i === scenes.length - 1 && fallbackEnd ? fallbackEnd : null);
+          job.stepText = isProMovie ? ('Rendering PRO Shot ' + (i + 1) + '/' + scenes.length + ' (' + (resolution || '720p') + ')...') : ('Rendering Segment ' + (i + 1) + '/' + scenes.length + '...');
           job.progress = Math.round(25 + ((i / scenes.length) * 65));
           const url = await callReplicate(model, buildIn(it.scene, sImgs, firstMicroImg, lastMicroImg, it.durationSec), apiKey, job);
           urls.push(url);
-          if (!isProMovie) job.videos.push({ title: 'Episode ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
+          if (!isProMovie) job.videos.push({ title: 'Segment ' + (i + 1) + '/' + scenes.length, desc: it.scene, url, cost: singleUsd });
         }
         if (isProMovie && urls.length && !job.cancelled) {
           job.stepText = 'Merging Shots into Single Clip...'; job.progress = 94;
