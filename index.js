@@ -71,7 +71,7 @@ async function callFreeImg(prompt, ar, res, gemKey, repKey, refImgs, castProfile
       }
       (refImgs || []).slice(0, 4).forEach((im, idx) => {
         if (im && im.startsWith('data:image')) {
-          parts.push({ text: 'CHARACTER SHEET REFERENCE #' + (idx + 1) + ' (EXTRACT THIS EXACT CHARACTER\'S FACE, SKIN TONE, HAIR/MASK/HORNS & OUTFIT AND PLACE THEM INTO IMAGE 1\'S EXACT POSE):' });
+          parts.push({ text: 'REFERENCE PHOTO #' + (idx + 1) + ' (COMPOSITE THIS EXACT SUBJECT/OBJECT INTO THE SCENE):' });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: im.split(',')[1] } });
         }
       });
@@ -507,37 +507,86 @@ app.post('/api/recharacterize', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.name === 'AbortError' ? 'Request took too long. Try again with 1-2 images.' : e.message }); }
 });
 
-app.post('/api/build-template', async (req, res) => {
+app.post('/api/custom-shot-slots', async (req, res) => {
   try {
-    const { templateName, templateBase, characterDesc, envDesc, camAngle, camMove, aspectRatio, geminiKey } = req.body;
+    const { shotIdea, geminiKey } = req.body;
     const gemK = process.env.GEMINI_API_KEY || geminiKey;
-    if (!characterDesc && !envDesc) return res.status(400).json({ error: 'Describe your character and environment first!' });
-
-    const fallbackImgPrompt = 'Cinematic ' + (camAngle || 'low-angle wide shot') + ' of ' + (characterDesc || 'a heroic warrior') + ' inside ' + (envDesc || 'a dramatic cinematic landscape') + ', inspired by ' + (templateBase || templateName || 'epic action cinema') + ', photorealistic 35mm anamorphic lens, sharp focus, dramatic lighting, 8k film still.';
-    const fallbackMotionPrompt = (camMove || 'Dynamic camera push-in with subtle handheld shake') + ' from a ' + (camAngle || 'low-angle') + ' perspective as ' + (characterDesc || 'the hero') + ' executes the action in ' + (envDesc || 'the scene') + ', explosive physical momentum, natural wind and debris physics, immersive cinematic sound effects, 24fps.';
-
-    let imagePrompt = fallbackImgPrompt;
-    let motionPrompt = fallbackMotionPrompt;
-    let directorTip = 'Use the generated Keyframe as your Start Frame in Single or PRO Movie, and paste the Video Motion Prompt below it so the AI focuses 100% on movement and camera physics.';
-
+    if (!shotIdea) return res.status(400).json({ error: 'Write a short shot idea first!' });
+    let slots = ['Main Character', 'Second Subject / Object', 'Environment / Background'];
+    let camAngle = 'Over-the-Shoulder Two-Shot';
+    let camMove = 'Subtle Handheld Push-In with focus pull';
     if (gemK) {
-      const sys = 'You are a World-Class Hollywood Cinematographer & AI Video Prompt Architect.\n' +
-        'The user selected a visual shot archetype ("' + (templateName || '') + '": ' + (templateBase || '') + ') and customized it with:\n' +
-        '- Character: "' + (characterDesc || '') + '"\n' +
-        '- Environment: "' + (envDesc || '') + '"\n' +
-        '- Camera Angle: "' + (camAngle || '') + '"\n' +
-        '- Camera Movement Trick: "' + (camMove || '') + '"\n\n' +
-        'Generate:\n' +
-        '1) "imagePrompt": A 4-sentence photorealistic Image Prompt placing the user\'s exact character and environment into that exact camera angle and composition.\n' +
-        '2) "motionPrompt": A 3-sentence Image-to-Video Motion Prompt (for Kling/Seedance/Veo) detailing exact body movement, physics, and the chosen camera movement trick + sound effects.\n' +
-        '3) "directorTip": 1 short, practical tip explaining why this camera angle + movement trick makes the AI video look like a real blockbuster movie.\n' +
-        'Return ONLY valid JSON: {"imagePrompt":"...","motionPrompt":"...","directorTip":"..."}';
-
+      const sys = 'Given this film shot idea: "' + shotIdea + '", list 3 to 4 concrete visual photo upload slots needed to composite this shot (e.g. ["Car Photo","Person Inside Car","Person Outside Window","Street Environment"]), plus best "camAngle" and "camMove". Return ONLY JSON: {"slots":["..."],"camAngle":"...","camMove":"..."}';
       for (const mdl of GEM_MODELS) {
         try {
           const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(gemK), {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ contents: [{ parts: [{ text: sys }] }], generationConfig: { responseMimeType: 'application/json' } })
+          });
+          if (r.ok) {
+            const d = await r.json();
+            const m = (d.candidates?.[0]?.content?.parts?.[0]?.text || '').match(/\{[\s\S]*\}/);
+            if (m) {
+              const p = JSON.parse(m[0]);
+              if (Array.isArray(p.slots) && p.slots.length) slots = p.slots.slice(0, 5);
+              if (p.camAngle) camAngle = p.camAngle;
+              if (p.camMove) camMove = p.camMove;
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    res.json({ slots, camAngle, camMove });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/build-template', async (req, res) => {
+  try {
+    const { categoryName, templateName, templateBase, slotItems, camAngle, camMove, aspectRatio, geminiKey } = req.body;
+    const gemK = process.env.GEMINI_API_KEY || geminiKey;
+    const items = Array.isArray(slotItems) ? slotItems : [];
+    const filled = items.filter(x => (x.img && x.img.startsWith('data:image')) || (x.text && x.text.trim()));
+    if (!filled.length) return res.status(400).json({ error: 'Upload at least 1 photo (or enter a short label) into the shot slots first!' });
+
+    const slotSummary = items.map(x => x.label + ': ' + (x.text && x.text.trim() ? x.text.trim() : (x.img ? '[Reference Photo Uploaded]' : 'Not specified'))).join(' | ');
+    let imagePrompt = 'Cinematic ' + (camAngle || 'low-angle shot') + ' for "' + (templateName || 'Action Shot') + '" (' + (templateBase || '') + '). Elements placed into exact shot geometry: ' + slotSummary + ', photorealistic 35mm anamorphic film still, sharp focus, natural lighting, 8k.';
+    let motionPrompt = (camMove || 'Dynamic camera push-in') + ' from a ' + (camAngle || 'cinematic') + ' perspective capturing ' + (templateName || 'the scene') + ' (' + slotSummary + '), realistic body and object physics, immersive ambient SFX, 24fps.';
+    let directorTip = 'Upload the generated composite keyframe into Single or PRO Movie as your Start Frame, then paste the Angle & Motion Prompt so the video generator animates the exact camera movement.';
+
+    const refImgs = [];
+    const castProfiles = [];
+    items.forEach(x => {
+      if (x.img && x.img.startsWith('data:image')) {
+        refImgs.push(x.img);
+        castProfiles.push(x.label + (x.text ? ' (' + x.text + ')' : ''));
+      }
+    });
+
+    if (gemK) {
+      const parts = [];
+      items.forEach((x, idx) => {
+        if (x.img && x.img.startsWith('data:image')) {
+          parts.push({ text: 'REFERENCE PHOTO #' + (idx + 1) + ' FOR SLOT "' + x.label + '"' + (x.text ? ' (' + x.text + ')' : '') + ':' });
+          parts.push({ inline_data: { mime_type: 'image/jpeg', data: x.img.split(',')[1] } });
+        }
+      });
+      const sys = 'You are an Elite Hollywood Cinematographer & AI Visual Compositor.\n' +
+        'The user selected Category "' + (categoryName || '') + '" -> Shot Template "' + (templateName || '') + '" (' + (templateBase || '') + ').\n' +
+        'Camera Angle: "' + (camAngle || '') + '" | Camera Movement Trick: "' + (camMove || '') + '".\n' +
+        'User Slot Inputs: ' + slotSummary + '\n' +
+        'Inspect all uploaded slot photos carefully (faces, outfits, cars, props, backgrounds) and write:\n' +
+        '1) "imagePrompt": A 4-sentence photorealistic Image Prompt placing EVERY uploaded subject/object/environment into the exact spatial layout and camera angle of "' + (templateName || '') + '".\n' +
+        '2) "motionPrompt": A 3-sentence Image-to-Video Motion Prompt describing exact movement, dialogue/action physics, and the chosen camera movement trick + sound effects.\n' +
+        '3) "directorTip": 1 short, practical tip explaining how this exact camera angle & prompt setup works.\n' +
+        'Return ONLY valid JSON: {"imagePrompt":"...","motionPrompt":"...","directorTip":"..."}';
+      parts.push({ text: sys });
+
+      for (const mdl of GEM_MODELS) {
+        try {
+          const r = await fetch(gemHost + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(gemK), {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
           });
           if (r.ok) {
             const d = await r.json();
@@ -556,7 +605,7 @@ app.post('/api/build-template', async (req, res) => {
 
     let previewUrl = null;
     try {
-      previewUrl = await callFreeImg(imagePrompt, aspectRatio || '16:9', '1080p', gemK, null, null, null, null);
+      previewUrl = await callFreeImg(imagePrompt, aspectRatio || '16:9', '1080p', gemK, null, refImgs, castProfiles, null);
     } catch (e) {}
 
     res.json({ imagePrompt, motionPrompt, directorTip, previewUrl });
