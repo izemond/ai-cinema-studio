@@ -70,6 +70,7 @@
         </label>
       </div>
     </div>
+
     <div id="cloneWrap" class="card" style="display:none;margin:8px 0;border-color:#ec4899;">
       <div style="font-size:0.78rem;font-weight:800;color:#f472b6;margin-bottom:6px;">📜 Deep Script & Storyboard Studio (Story Idea OR Reference Video — FREE)</div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
@@ -96,26 +97,23 @@
     </div>
 
     <div id="tplWrap" class="card" style="display:none;margin:8px 0;border-color:#06b6d4;">
-      <div style="font-size:0.8rem;font-weight:800;color:#38bdf8;margin-bottom:4px;">🎬 Global Visual Prompt & Camera Tricks Library</div>
-      <div style="font-size:0.7rem;color:#94a3b8;margin-bottom:8px;">1. Tap a visual shot template below that matches your scene idea:</div>
+      <div style="font-size:0.82rem;font-weight:800;color:#38bdf8;margin-bottom:3px;">🎬 Global Visual Shot & Angle Composer (FREE)</div>
+      <div style="font-size:0.7rem;color:#94a3b8;margin-bottom:7px;">1. Pick a Category, tap a Shot, then drop your Photos into the slots:</div>
+      <div id="tplCatBar" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;"></div>
       <div id="tplGrid" class="grid2"></div>
 
       <div id="tplCustomBox" style="display:none;background:#090d16;border:1px solid #38bdf8;border-radius:11px;padding:10px;margin-top:8px;">
-        <b id="tplSelTitle" style="font-size:0.78rem;color:#fbbf24;">Selected Template</b>
-        <div style="margin-top:7px;">
-          <div style="font-size:0.7rem;color:#cbd5e1;font-weight:700;margin-bottom:3px;">🎭 Your Character:</div>
-          <input type="text" id="tplCharInp" placeholder="e.g., Masai superhero in red-black armor holding chained bull horns" style="width:100%;background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff;">
-        </div>
-        <div style="margin-top:7px;">
-          <div style="font-size:0.7rem;color:#cbd5e1;font-weight:700;margin-bottom:3px;">🌍 Your Environment:</div>
-          <input type="text" id="tplEnvInp" placeholder="e.g., Paris rooftops at night with rain and glowing Eiffel Tower" style="width:100%;background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;color:#fff;">
-        </div>
-        <div class="grid2" style="margin-top:7px;margin-bottom:6px;">
+        <b id="tplSelTitle" style="font-size:0.8rem;color:#fbbf24;">Selected Shot</b>
+        <div id="tplSelDesc" style="font-size:0.68rem;color:#94a3b8;margin-top:2px;margin-bottom:8px;"></div>
+        <div id="tplSlotsGrid" class="grid2"></div>
+
+        <div class="grid2" style="margin-top:6px;margin-bottom:6px;">
           <div class="card" style="padding:6px;">
             <div style="font-size:0.65rem;color:#38bdf8;font-weight:700;">📐 Camera Angle</div>
             <select id="tplCamAngle" style="width:100%;margin-top:3px;">
+              <option value="Through-Window Over-the-Shoulder Two-Shot">Through-Window Two-Shot</option>
               <option value="Low-Angle Hero Shot (looking up, powerful)">Low-Angle Hero (Powerful)</option>
-              <option value="High-Angle / Bird's-Eye Canyon View">High-Angle / Bird's-Eye</option>
+              <option value="High-Angle / Bird's-Eye Aerial View">High-Angle / Bird's-Eye</option>
               <option value="Over-the-Shoulder Combat Framing">Over-the-Shoulder (Combat)</option>
               <option value="Extreme Close-Up on Eyes & Emotion">Extreme Close-Up (Face/Eyes)</option>
               <option value="Dutch Tilt Angle (intense tension)">Dutch Tilt (High Tension)</option>
@@ -125,23 +123,23 @@
           <div class="card" style="padding:6px;">
             <div style="font-size:0.65rem;color:#f472b6;font-weight:700;">🎥 Camera Movement Trick</div>
             <select id="tplCamMove" style="width:100%;margin-top:3px;">
+              <option value="Subtle Handheld Push-In with natural focus pull">Handheld Push-In + Focus Pull</option>
               <option value="Explosive Whip-Pan with impact shake">Whip-Pan + Impact Shake</option>
               <option value="360-Degree Slow-Motion Bullet-Time Orbit">360° Slow-Mo Orbit</option>
               <option value="High-Speed FPV Drone Dive tracking subject">FPV Drone Dive Tracking</option>
-              <option value="Dramatic Dolly Push-In toward face">Dramatic Dolly Push-In</option>
-              <option value="Handheld Shaky Cam running alongside">Handheld Action Run</option>
+              <option value="High-Speed Tracking Rig alongside vehicle">High-Speed Vehicle Tracking</option>
               <option value="Smooth Crane Rise revealing scale">Crane Rise Reveal</option>
             </select>
           </div>
         </div>
-        <button type="button" id="btnBuildTpl" class="gen" style="background:linear-gradient(135deg,#0284c7,#10b981);padding:10px;font-size:0.84rem;">✨ Generate Sample Visual & Pro Prompts (FREE)</button>
+        <button type="button" id="btnBuildTpl" class="gen" style="background:linear-gradient(135deg,#0284c7,#10b981);padding:10px;font-size:0.84rem;">✨ Composite Photos & Show Angle Prompt (FREE)</button>
 
         <div id="tplResultBox" style="display:none;margin-top:10px;border-top:1px solid #334155;padding-top:9px;">
           <div id="tplDirectorTip" class="tip-banner"></div>
-          <img id="tplResImg" class="out" style="display:none;max-height:190px;object-fit:cover;margin-bottom:8px;">
-          <div style="font-size:0.7rem;color:#38bdf8;font-weight:800;">🖼️ Image Prompt:</div>
+          <img id="tplResImg" class="out" style="display:none;max-height:200px;object-fit:cover;margin-bottom:8px;">
+          <div style="font-size:0.7rem;color:#38bdf8;font-weight:800;">🖼️ Image Prompt (How to write this exact angle):</div>
           <div id="tplResImgPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 8px 0;"></div>
-          <div style="font-size:0.7rem;color:#6ee7b7;font-weight:800;">🎬 Video Motion Prompt:</div>
+          <div style="font-size:0.7rem;color:#6ee7b7;font-weight:800;">🎬 Video Motion Prompt (How to animate it realistically):</div>
           <div id="tplResMotPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 8px 0;"></div>
           <div style="display:flex;gap:6px;">
             <button type="button" id="btnUseTplSingle" class="pill" style="flex:1;background:#7c3aed;border-color:#a855f7;padding:8px;">🚀 Send to Single Video</button>
@@ -150,7 +148,6 @@
         </div>
       </div>
     </div>
-
     <div id="analyzeProgBox" class="fetch-box">
       <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:#38bdf8;font-weight:800;">
         <span id="analyzeProgTxt">⏳ Fetching & Analyzing...</span>
@@ -1029,51 +1026,170 @@ el('btnGen').onclick=async()=>{
   }catch(e){el('btnStopJob').style.display='none';el('btnGen').disabled=false;err(e.message);}
 };
 
-function makeTplArt(bg1,bg2,emoji,cam){
-  const svg='<svg xmlns="http://w3.org" width="480" height="270"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="'+bg1+'"/><stop offset="100%" stop-color="'+bg2+'"/></linearGradient></defs><rect width="480" height="270" fill="url(#g)"/><rect x="14" y="14" width="452" height="242" rx="14" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/><text x="240" y="135" font-size="74" text-anchor="middle" dominant-baseline="middle">'+emoji+'</text><text x="240" y="226" font-family="sans-serif" font-size="18" font-weight="bold" fill="#e2e8f0" text-anchor="middle">'+cam+'</text></svg>';
-  return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+function makeCanvasArt(bg1,bg2,emoji,cam){
+  const c=document.createElement('canvas');c.width=480;c.height=270;
+  const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,480,270);g.addColorStop(0,bg1);g.addColorStop(1,bg2);
+  x.fillStyle=g;x.fillRect(0,0,480,270);
+  x.strokeStyle='rgba(255,255,255,0.25)';x.lineWidth=3;x.strokeRect(14,14,452,242);
+  x.font='74px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(emoji,240,120);
+  x.font='bold 17px sans-serif';x.fillStyle='#f8fafc';x.fillText(cam,240,224);
+  return c.toDataURL('image/png');
 }
-const SHOT_TEMPLATES=[
-  {id:'leap',title:'🦅 Cliff Leap & Flight',desc:'Hero leaps off a towering edge into clouds/sky',base:'Dramatic mid-air dive off a high cliff edge into misty canyon clouds, cloth billowing in rushing wind',img:makeTplArt('#0f172a','#0284c7','🦅','HIGH-ANGLE CANYON DIVE')},
-  {id:'clash',title:'💥 Titan Punch Clash',desc:'Two fighters colliding with shockwave & dust',base:'High-impact martial arts collision between two warriors, shockwave ripples in air, sparks blasting outward',img:makeTplArt('#450a0a','#d97706','💥','WHIP-PAN IMPACT CLASH')},
-  {id:'suitup',title:'⚡ Superhero Suit-Up',desc:'Mystic energy/cloth transforming hero outfit',base:'Swirling cosmic energy and living fabric wrapping around hero body, transforming clothes into glowing futuristic armor',img:makeTplArt('#1e1b4b','#7c3aed','⚡','360° LOW-ANGLE SUIT-UP')},
-  {id:'weapon',title:'⛓️ Chained Weapon Swing',desc:'Swinging across city rooftops with chained weapons',base:'Acrobatic mid-air swing between skyscrapers using glowing chained metallic weapons anchored into concrete',img:makeTplArt('#090d16','#059669','⛓️','FPV ROOFTOP SWING')},
-  {id:'ride',title:'🏍️ Hover / Skyboard Chase',desc:'High-speed chase on flying board or futuristic bike',base:'High-speed aerial pursuit weaving through buildings on a glowing levitating skyboard',img:makeTplArt('#31102f','#db2777','🏍️','FPV HIGH-SPEED CHASE')},
-  {id:'boss',title:'👹 Giant Mutant Stand-Off',desc:'Hero facing a towering mutated giant villain',base:'Tense stand-off between an agile hero in foreground and a towering oversized-arms giant monster in smoky ruins',img:makeTplArt('#1c1917','#b91c1c','👹','OVER-SHOULDER BOSS SHOT')}
+
+const SHOT_CATEGORIES=[
+  {id:'vehicles',name:'🚗 Vehicles & Transit',shots:[
+    {title:'🪟 Rear Window Dialogue',desc:'Person inside back seat speaking through lowered window to someone outside',base:'Person seated in rear seat of car talking through lowered rear window to person standing outside',slots:['Car Photo','Person Inside Car','Person Outside Window','Street Environment'],c1:'#0f172a',c2:'#0284c7',em:'🪟',cam:'THROUGH-WINDOW TWO-SHOT'},
+    {title:'🏎️ Driver POV & Steering',desc:'Close cockpit shot of driver gripping wheel at high speed',base:'Interior dashboard shot of driver gripping steering wheel with high-speed motion blur outside',slots:['Driver Photo','Car Interior','Road Environment'],c1:'#1e1b4b',c2:'#4f46e5',em:'🏎️',cam:'DRIVER COCKPIT CLOSE-UP'},
+    {title:'🚨 High-Speed Car Chase',desc:'Two vehicles racing side by side with tire smoke and sparks',base:'Low tracking rig shot of two vehicles racing side by side with tire smoke and sparks',slots:['Lead Vehicle','Pursuit Vehicle','Road Environment'],c1:'#450a0a',c2:'#dc2626',em:'🚨',cam:'LOW-ANGLE TRACKING RIG'},
+    {title:'🚪 Hero Exiting Vehicle',desc:'Low-angle dramatic exit from opened car door',base:'Low-angle hero shot stepping out of opened luxury or tactical vehicle door',slots:['Character Photo','Vehicle Photo','Location Environment'],c1:'#1c1917',c2:'#d97706',em:'🚪',cam:'LOW-ANGLE HERO EXIT'},
+    {title:'🚁 Helicopter / Jet Cockpit',desc:'Pilot inside aircraft cockpit banking over skyline or ocean',base:'Over-the-shoulder cockpit shot of pilot flying aircraft banking over dramatic landscape',slots:['Pilot Photo','Aircraft Cockpit','Sky / Terrain'],c1:'#0c4a6e',c2:'#06b6d4',em:'🚁',cam:'COCKPIT OVER-SHOULDER'},
+    {title:'🏍️ Motorcycle Lane Split',desc:'Rider weaving fast through night traffic with neon reflections',base:'Dynamic low tracking shot of motorcyclist weaving through night city traffic',slots:['Rider Photo','Motorcycle Photo','City Street'],c1:'#31102f',c2:'#e11d48',em:'🏍️',cam:'LOW TRACKING MOTION'}
+  ]},
+  {id:'action',name:'⚔️ Action & Combat',shots:[
+    {title:'💥 Titan Punch Clash',desc:'Two fighters colliding with shockwave ripples and dust',base:'Mid-air martial arts punch collision with shockwave ripples, dust and sparks',slots:['Fighter 1','Fighter 2','Battle Environment'],c1:'#450a0a',c2:'#ea580c',em:'💥',cam:'WHIP-PAN IMPACT CLASH'},
+    {title:'⛓️ Chained Weapon Swing',desc:'Swinging across city rooftops with chained weapons',base:'Acrobatic rooftop swing using chained metallic weapons anchored into buildings',slots:['Hero Photo','Chained Weapon','City Rooftops'],c1:'#090d16',c2:'#059669',em:'⛓️',cam:'FPV ROOFTOP SWING'},
+    {title:'👹 Giant Boss Stand-Off',desc:'Agile hero facing a towering mutated giant villain',base:'Over-the-shoulder stand-off between agile hero and towering oversized-arms giant monster',slots:['Hero Photo','Giant Villain / Monster','Ruined Environment'],c1:'#1c1917',c2:'#b91c1c',em:'👹',cam:'OVER-SHOULDER BOSS SHOT'},
+    {title:'🗡️ Blade / Spear Duel',desc:'Close-quarters weapon duel with sparks off clashing blades',base:'Close-quarters weapon duel with sparks flying off clashing blades',slots:['Warrior A','Warrior B','Weapon / Spear','Arena Environment'],c1:'#1e293b',c2:'#6366f1',em:'🗡️',cam:'360° ORBIT DUEL'},
+    {title:'🎯 Over-Shoulder Ambush',desc:'Sneak attack from behind in tight alley or corridor',base:'Tense over-the-shoulder framing as attacker lunges from shadows toward target',slots:['Target Character','Attacker','Alley / Corridor'],c1:'#090d16',c2:'#7c3aed',em:'🎯',cam:'OVER-SHOULDER AMBUSH'}
+  ]},
+  {id:'drama',name:'🎭 Drama & Dialogue',shots:[
+    {title:'🗣️ Intense Two-Shot',desc:'Face-to-face emotional conversation with shallow depth of field',base:'Cinematic over-the-shoulder two-shot of two characters in intense emotional conversation',slots:['Character A','Character B','Setting / Room'],c1:'#1e1b4b',c2:'#3b82f6',em:'🗣️',cam:'OVER-SHOULDER TWO-SHOT'},
+    {title:'📱 Urgent Phone Call',desc:'Character reacting to shocking news on phone in moody light',base:'Tight medium close-up of character holding phone to ear with dramatic lighting',slots:['Character Photo','Phone / Prop','Background Setting'],c1:'#0f172a',c2:'#0ea5e9',em:'📱',cam:'DOLLY PUSH-IN CLOSE-UP'},
+    {title:'🪞 Mirror Reflection',desc:'Character staring at their reflection before a major decision',base:'Cinematic mirror reflection shot showing character face and room behind them',slots:['Character Photo','Mirror / Room Setting'],c1:'#18181b',c2:'#64748b',em:'🪞',cam:'MIRROR DUAL-FRAMING'},
+    {title:'🍽️ Dinner Table Tension',desc:'Wide symmetrical table shot with hidden conflict between guests',base:'Symmetrical wide shot across dining table capturing silent tension between characters',slots:['Character Left','Character Right','Dining Hall'],c1:'#27272a',c2:'#b45309',em:'🍽️',cam:'SYMMETRICAL WIDE SHOT'},
+    {title:'🌧️ Emotional Rain Breakdown',desc:'Character standing alone in pouring rain looking upward',base:'Dramatic medium shot of character drenched in pouring rain under streetlights',slots:['Character Photo','Rainy Street Environment'],c1:'#020617',c2:'#1d4ed8',em:'🌧️',cam:'SLOW-MO RAIN PUSH-IN'}
+  ]},
+  {id:'scifi',name:'🦸 Sci-Fi & Powers',shots:[
+    {title:'🦅 Cliff Leap & Catch',desc:'Diving off towering canyon edge and caught mid-air',base:'High-angle dive off towering cliff edge caught mid-air by flying mystic cloth',slots:['Hero Photo','Flying Cloth / Wings','Canyon Abyss'],c1:'#0f172a',c2:'#0ea5e9',em:'🦅',cam:'HIGH-ANGLE CANYON DIVE'},
+    {title:'⚡ Superhero Suit-Up',desc:'Swirling energy transforming ordinary clothes into armor',base:'Swirling cosmic energy and living cloth transforming ordinary clothes into armored suit',slots:['Civilian Character','Superhero Suit','Environment'],c1:'#1e1b4b',c2:'#7c3aed',em:'⚡',cam:'360° LOW-ANGLE SUIT-UP'},
+    {title:'🛸 Spacecraft Night Landing',desc:'Sleek ship landing quietly at night outside city skyline',base:'Sleek futuristic spacecraft hovering and landing quietly at night outside city skyline',slots:['Spacecraft Photo','Character Photo','Night Outskirts'],c1:'#020617',c2:'#0891b2',em:'🛸',cam:'WIDE ANAMORPHIC NIGHT'},
+    {title:'🏍️ Skyboard / Aerial Flight',desc:'High-speed flight weaving between skyscrapers',base:'High-speed FPV aerial flight weaving between skyscrapers on glowing skyboard',slots:['Hero Photo','Skyboard / Jet','City Skyline'],c1:'#31102f',c2:'#db2777',em:'🏍️',cam:'FPV HIGH-SPEED FLIGHT'},
+    {title:'🔥 Energy Beam Blast',desc:'Unleashing massive energy wave from hands or weapon',base:'Dynamic wide shot of character unleashing blazing energy beam lighting up surroundings',slots:['Character Photo','Energy / Weapon','Battleground'],c1:'#450a0a',c2:'#f59e0b',em:'🔥',cam:'HANDHELD SHOCKWAVE CAM'}
+  ]},
+  {id:'horror',name:'😱 Horror & Suspense',shots:[
+    {title:'🚪 Shadow Doorway Stalker',desc:'Silhouette lurking in dimly lit doorway behind victim',base:'Deep-focus suspense shot with character in foreground and dark silhouette in doorway',slots:['Victim Character','Shadow Figure','Dark House Interior'],c1:'#090d16',c2:'#991b1b',em:'🚪',cam:'DEEP-FOCUS SPLIT DIOPTER'},
+    {title:'🔦 Flashlight Corridor',desc:'Single flashlight beam cutting through pitch-black hallway',base:'First-person tracking shot following single flashlight beam in foggy dark corridor',slots:['Character Photo','Dark Corridor / Ruins'],c1:'#020617',c2:'#334155',em:'🔦',cam:'HANDHELD POV FLASHLIGHT'},
+    {title:'🫣 Tight Hiding Spot',desc:'Character hiding quietly while danger passes inches away',base:'Tight claustrophobic close-up through closet slats as threat walks past',slots:['Hiding Character','Threat / Monster','Room Interior'],c1:'#18181b',c2:'#7f1d1d',em:'🫣',cam:'CLAUSTROPHIC CLOSE-UP'},
+    {title:'🪞 Rear-View Mirror Scare',desc:'Unexpected figure appearing in car mirror at night',base:'Tight focus on car rearview mirror revealing mysterious figure in backseat at night',slots:['Driver Photo','Mysterious Figure','Night Road'],c1:'#090d16',c2:'#4c1d95',em:'🪞',cam:'RACK-FOCUS MIRROR SHOT'}
+  ]},
+  {id:'sports',name:'⚽ Sports & Athletics',shots:[
+    {title:'⚽ Final Penalty Kick',desc:'Striker kicking ball toward diving goalkeeper under stadium lights',base:'Dramatic low-angle freeze-frame of striker kicking soccer ball toward diving goalkeeper',slots:['Striker Photo','Goalkeeper Photo','Stadium Pitch'],c1:'#064e3b',c2:'#10b981',em:'⚽',cam:'LOW-ANGLE FREEZE KICK'},
+    {title:'🏃 Track Sprint Finish',desc:'Sprinters straining toward finish line tape at full speed',base:'Track-level tracking shot of sprinters sprinting at full speed toward finish tape',slots:['Sprinter 1','Sprinter 2','Athletics Track'],c1:'#1e3a8a',c2:'#3b82f6',em:'🏃',cam:'TRACK-LEVEL DOLLY RUN'},
+    {title:'🥊 Boxing Ring Knockout',desc:'Heavy punch landing under bright arena spotlights',base:'Dramatic ring-side close-up of heavy punch landing with sweat spray under spotlights',slots:['Boxer 1','Boxer 2','Boxing Arena'],c1:'#450a0a',c2:'#f59e0b',em:'🥊',cam:'RING-SIDE SLOW-MO'},
+    {title:'🏀 Slam Dunk Rim Cam',desc:'Player soaring above rim for explosive dunk',base:'Low rim-level wide angle of basketball player soaring mid-air for slam dunk',slots:['Player Photo','Basketball Court'],c1:'#431407',c2:'#ea580c',em:'🏀',cam:'RIM-LEVEL LOW WIDE'}
+  ]},
+  {id:'crime',name:'🕵️ Crime & Thriller',shots:[
+    {title:'🚔 Police Arrest & Lights',desc:'Suspect confronted by police with red-blue sirens at night',base:'Tense dramatic framing of suspect confronted by police officers with flashing sirens',slots:['Suspect Photo','Police Officer','Night Street'],c1:'#1e293b',c2:'#ef4444',em:'🚔',cam:'DUTCH TILT TENSION'},
+    {title:'💡 Interrogation Room',desc:'Single overhead lamp swinging over suspect and detective',base:'Moody high-contrast interrogation room two-shot under single hanging overhead lamp',slots:['Suspect Photo','Detective Photo','Interrogation Room'],c1:'#090d16',c2:'#eab308',em:'💡',cam:'HIGH-CONTRAST TWO-SHOT'},
+    {title:'🔭 Sniper Rooftop Aim',desc:'Marksman peering through scope overlooking night city',base:'Over-the-shoulder rooftop shot of sniper aiming rifle scope over city skyline',slots:['Sniper Photo','Rifle / Scope','City Target View'],c1:'#0f172a',c2:'#10b981',em:'🔭',cam:'OVER-SHOULDER TELEPHOTO'},
+    {title:'🧪 Secret Lab Serum',desc:'Villain examining glowing DNA sample in dark laboratory',base:'Moody sci-fi laboratory shot illuminating face with glowing DNA serum vial',slots:['Scientist / Villain','DNA Vial / Device','Secret Laboratory'],c1:'#0f172a',c2:'#14b8a6',em:'🧪',cam:'CLOSE-UP GLOW LIGHTING'}
+  ]},
+  {id:'romance',name:'❤️ Romance & Fashion',shots:[
+    {title:'👗 Paris Fashion Runway',desc:'Model striding down spotlighted runway with camera flashes',base:'Glamorous fashion runway walk with flashing cameras and dramatic spotlights',slots:['Model Photo','Designer Outfit','Fashion Runway'],c1:'#3b0764',c2:'#c026d3',em:'👗',cam:'RUNWAY DOLLY PUSH-IN'},
+    {title:'🌅 Sunset Rooftop Embrace',desc:'Couple silhouetted against golden sunset skyline',base:'Warm golden-hour wide silhouette shot of couple standing together on city rooftop',slots:['Person 1','Person 2','Sunset Skyline'],c1:'#451a03',c2:'#f97316',em:'🌅',cam:'GOLDEN-HOUR ORBIT'},
+    {title:'☔ Rain Umbrella Gaze',desc:'Close romantic gaze under shared umbrella in rain',base:'Intimate medium close-up of two characters sharing umbrella in soft evening rain',slots:['Person 1','Person 2','Rainy City Street'],c1:'#1e1b4b',c2:'#ec4899',em:'☔',cam:'SHALLOW-DOF CLOSE-UP'}
+  ]},
+  {id:'epic',name:'👑 Historical & Epic',shots:[
+    {title:'🛡️ Army Charge Battlefield',desc:'Thousands of warriors charging across misty battlefield',base:'Sweeping aerial crane shot of armored warriors charging across misty battlefield',slots:['Lead Commander','Army / Weapons','Battlefield Terrain'],c1:'#292524',c2:'#b45309',em:'🛡️',cam:'EPIC AERIAL CRANE SWEEP'},
+    {title:'👑 Throne Room Decree',desc:'Ruler seated on grand throne addressing royal court',base:'Majestic low-angle wide shot looking up toward ruler on grand stone throne',slots:['Ruler / King / Queen','Royal Guards','Throne Hall'],c1:'#31102f',c2:'#eab308',em:'👑',cam:'MAJESTIC LOW WIDE'}
+  ]},
+  {id:'nature',name:'🌍 Nature & Survival',shots:[
+    {title:'🏔️ Cliff Horizon Gaze',desc:'Lone traveler standing at edge of vast canyon or mountain',base:'Epic wide establishing shot of lone figure standing on cliff edge overlooking vast valley',slots:['Traveler Photo','Mountain / Canyon'],c1:'#064e3b',c2:'#0284c7',em:'🏔️',cam:'WIDE DRONE PULL-BACK'},
+    {title:'🌪️ Sandstorm Survival',desc:'Character shielding eyes walking through fierce desert storm',base:'Gritty handheld medium shot of character battling howling sandstorm winds',slots:['Character Photo','Desert Storm'],c1:'#451a03',c2:'#d97706',em:'🌪️',cam:'HANDHELD STORM TRACK'}
+  ]}
 ];
-let activeTpl=null,lastTplData=null;
+
+let activeCatIdx=0,activeShotObj=null,slotData=[],lastTplData=null;
+
+function renderTplCats(){
+  const bar=el('tplCatBar');
+  if(!bar)return;
+  const btns=SHOT_CATEGORIES.map((c,i)=>'<button type="button" class="seg-btn'+(activeCatIdx===i?' on':'')+'" onclick="pickTplCat('+i+')">'+c.name+'</button>');
+  btns.push('<button type="button" class="seg-btn" style="border-color:#10b981;color:#6ee7b7;" onclick="openCustomShotPrompt()">➕ Custom Shot</button>');
+  bar.innerHTML=btns.join('');
+}
+
+window.pickTplCat=i=>{
+  activeCatIdx=i;activeShotObj=null;
+  el('tplCustomBox').style.display='none';
+  renderTplCats();renderTemplates();
+};
 
 function renderTemplates(){
-  el('tplGrid').innerHTML=SHOT_TEMPLATES.map((t,idx)=>'<div class="card" onclick="selectTpl('+idx+')" style="cursor:pointer;border-color:'+(activeTpl&&activeTpl.id===t.id?'#38bdf8':'#283548')+';"><img src="'+t.img+'" class="out" style="height:76px;object-fit:cover;margin-top:0;margin-bottom:5px;"><b style="font-size:0.74rem;color:#f8fafc;">'+t.title+'</b><div style="font-size:0.64rem;color:#94a3b8;margin-top:2px;">'+t.desc+'</div></div>').join('');
+  const list=SHOT_CATEGORIES[activeCatIdx]?.shots||[];
+  el('tplGrid').innerHTML=list.map((t,idx)=>{
+    const art=makeCanvasArt(t.c1,t.c2,t.em,t.cam);
+    const sel=(activeShotObj&&activeShotObj.title===t.title);
+    return '<div class="card" onclick="selectTpl('+idx+')" style="cursor:pointer;border-color:'+(sel?'#38bdf8':'#283548')+';"><img src="'+art+'" class="out" style="height:74px;object-fit:cover;margin-top:0;margin-bottom:5px;"><b style="font-size:0.74rem;color:#f8fafc;">'+t.title+'</b><div style="font-size:0.64rem;color:#94a3b8;margin-top:2px;">'+t.desc+'</div></div>';
+  }).join('');
 }
-window.selectTpl=idx=>{
-  activeTpl=SHOT_TEMPLATES[idx];
-  renderTemplates();
-  el('tplSelTitle').innerText='🎯 Customizing: '+activeTpl.title;
+
+function setupSlotsUI(title,desc,base,slots,camAngle,camMove){
+  activeShotObj={title,desc,base};
+  slotData=slots.map(lbl=>({label:lbl,img:null,text:''}));
+  el('tplSelTitle').innerText='🎯 '+title;
+  el('tplSelDesc').innerText=desc;
+  if(camAngle){
+    const selA=el('tplCamAngle');
+    if(![...selA.options].some(o=>o.value===camAngle))selA.add(new Option(camAngle,camAngle),0);
+    selA.value=camAngle;
+  }
+  if(camMove){
+    const selM=el('tplCamMove');
+    if(![...selM.options].some(o=>o.value===camMove))selM.add(new Option(camMove,camMove),0);
+    selM.value=camMove;
+  }
+  renderSlotsGrid();
   el('tplCustomBox').style.display='block';
   el('tplResultBox').style.display='none';
+}
+
+function renderSlotsGrid(){
+  el('tplSlotsGrid').innerHTML=slotData.map((s,i)=>'<div class="card" style="padding:7px;border-color:'+(s.img?'#10b981':'#334155')+';"><div style="font-size:0.68rem;color:#38bdf8;font-weight:800;margin-bottom:4px;">'+s.label+'</div>'+(s.img?'<img src="'+s.img+'" class="out" style="height:68px;object-fit:cover;margin:0 0 4px 0;">':'')+'<label style="display:block;background:#1e293b;border:1px dashed #475569;color:#e2e8f0;padding:5px;border-radius:7px;font-size:0.66rem;font-weight:700;text-align:center;cursor:pointer;">'+(s.img?'✓ Change Photo':'+ Upload Photo')+'<input type="file" accept="image/*" style="display:none" onchange="upSlotImg('+i+',this)"></label><input type="text" placeholder="Optional short note..." value="'+(s.text||'')+'" oninput="slotData['+i+'].text=this.value" style="width:100%;background:#111622;border:1px solid #283548;border-radius:6px;padding:4px 6px;color:#cbd5e1;font-size:0.66rem;margin-top:4px;"></div>').join('');
+}
+
+window.upSlotImg=(idx,inp)=>{
+  readImgFile(inp.files[0],res=>{slotData[idx].img=res;renderSlotsGrid();});
 };
-renderTemplates();
+
+window.selectTpl=idx=>{
+  const t=SHOT_CATEGORIES[activeCatIdx].shots[idx];
+  renderTemplates();
+  setupSlotsUI(t.title,t.desc,t.base,t.slots,null,null);
+};
+
+window.openCustomShotPrompt=async()=>{
+  const idea=prompt('Describe any shot in the world (e.g., "Person inside car talking through rear window to someone outside"):');
+  if(!idea||!idea.trim())return;
+  el('errBox').style.display='none';
+  startAnalyzeProg('✨ Creating Photo Upload Slots for your custom shot...');
+  try{
+    const r=await fetch('/api/custom-shot-slots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shotIdea:idea.trim(),geminiKey:localStorage.getItem('gem')||''})});
+    const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
+    stopAnalyzeProg(true);
+    setupSlotsUI('✨ Custom: '+idea.trim().slice(0,36),idea.trim(),idea.trim(),d.slots,d.camAngle,d.camMove);
+  }catch(e){stopAnalyzeProg(false);err(e.message);}
+};
+
+renderTplCats();renderTemplates();
 
 el('btnBuildTpl').onclick=async()=>{
-  if(!activeTpl)return err('Tap a visual template first!');
-  const characterDesc=el('tplCharInp').value.trim();
-  const envDesc=el('tplEnvInp').value.trim();
-  if(!characterDesc&&!envDesc)return err('Enter your Character and Environment first!');
+  if(!activeShotObj)return err('Select a shot template first!');
   el('errBox').style.display='none';
-  el('btnBuildTpl').disabled=true;el('btnBuildTpl').innerText='⏳ Creating Sample Visual & Prompts...';
+  el('btnBuildTpl').disabled=true;el('btnBuildTpl').innerText='⏳ Compositing Photos & Building Angle Prompt...';
   try{
-    const r=await fetch('/api/build-template',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({templateName:activeTpl.title,templateBase:activeTpl.base,characterDesc,envDesc,camAngle:el('tplCamAngle').value,camMove:el('tplCamMove').value,aspectRatio:el('ar').value,geminiKey:localStorage.getItem('gem')||''})});
+    const r=await fetch('/api/build-template',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({categoryName:SHOT_CATEGORIES[activeCatIdx]?.name||'Custom',templateName:activeShotObj.title,templateBase:activeShotObj.base,slotItems:slotData,camAngle:el('tplCamAngle').value,camMove:el('tplCamMove').value,aspectRatio:el('ar').value,geminiKey:localStorage.getItem('gem')||''})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
     lastTplData=d;
-    el('tplDirectorTip').innerHTML='🎥 <b>Director Camera Trick:</b> '+d.directorTip;
+    el('tplDirectorTip').innerHTML='🎥 <b>Angle & Camera Trick:</b> '+d.directorTip;
     el('tplResImgPrm').innerText=d.imagePrompt;
     el('tplResMotPrm').innerText=d.motionPrompt;
     if(d.previewUrl){el('tplResImg').src=d.previewUrl;el('tplResImg').style.display='block';}
     else{el('tplResImg').style.display='none';}
     el('tplResultBox').style.display='block';
   }catch(e){err(e.message);}
-  el('btnBuildTpl').disabled=false;el('btnBuildTpl').innerText='✨ Generate Sample Visual & Pro Prompts (FREE)';
+  el('btnBuildTpl').disabled=false;el('btnBuildTpl').innerText='✨ Composite Photos & Show Angle Prompt (FREE)';
 };
 
 el('btnCopyTplPrompts').onclick=()=>{
@@ -1089,23 +1205,6 @@ el('btnUseTplSingle').onclick=()=>{
 };
 
 switchTabUI('pro',true);
-function makeCanvasArt(bg1,bg2,emoji,cam){
-  const c=document.createElement('canvas');c.width=480;c.height=270;
-  const x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,480,270);g.addColorStop(0,bg1);g.addColorStop(1,bg2);
-  x.fillStyle=g;x.fillRect(0,0,480,270);
-  x.strokeStyle='rgba(255,255,255,0.25)';x.lineWidth=3;x.strokeRect(14,14,452,242);
-  x.font='78px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(emoji,240,122);
-  x.font='bold 18px sans-serif';x.fillStyle='#f8fafc';x.fillText(cam,240,224);
-  return c.toDataURL('image/png');
-}
-SHOT_TEMPLATES[0].img=makeCanvasArt('#0f172a','#0284c7','🦅','HIGH-ANGLE CANYON DIVE');
-SHOT_TEMPLATES[1].img=makeCanvasArt('#450a0a','#d97706','💥','WHIP-PAN IMPACT CLASH');
-SHOT_TEMPLATES[2].img=makeCanvasArt('#1e1b4b','#7c3aed','⚡','360° LOW-ANGLE SUIT-UP');
-SHOT_TEMPLATES[3].img=makeCanvasArt('#090d16','#059669','⛓️','FPV ROOFTOP SWING');
-SHOT_TEMPLATES[4].img=makeCanvasArt('#31102f','#db2777','🏍️','FPV HIGH-SPEED CHASE');
-SHOT_TEMPLATES[5].img=makeCanvasArt('#1c1917','#b91c1c','👹','OVER-SHOULDER BOSS SHOT');
-renderTemplates();
 </script>
 </body>
 </html>
