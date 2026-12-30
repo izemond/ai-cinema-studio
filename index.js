@@ -513,8 +513,8 @@ app.post('/api/custom-shot-slots', async (req, res) => {
     const gemK = process.env.GEMINI_API_KEY || geminiKey;
     if (!shotIdea) return res.status(400).json({ error: 'Write a short shot idea first!' });
     let slots = ['Main Character', 'Second Subject / Object', 'Environment / Background'];
-    let camAngle = 'Over-the-Shoulder Two-Shot';
-    let camMove = 'Subtle Handheld Push-In with focus pull';
+    let camAngle = 'Over-the-Shoulder (OTS) Framing';
+    let camMove = 'Smooth Dolly Push-In Toward Subject';
     if (gemK) {
       const sys = 'Given this film shot idea: "' + shotIdea + '", list 3 to 4 concrete visual photo upload slots needed to composite this shot (e.g. ["Car Photo","Person Inside Car","Person Outside Window","Street Environment"]), plus best "camAngle" and "camMove". Return ONLY JSON: {"slots":["..."],"camAngle":"...","camMove":"..."}';
       for (const mdl of GEM_MODELS) {
@@ -547,12 +547,22 @@ app.post('/api/build-template', async (req, res) => {
     const gemK = process.env.GEMINI_API_KEY || geminiKey;
     const items = Array.isArray(slotItems) ? slotItems : [];
     const filled = items.filter(x => (x.img && x.img.startsWith('data:image')) || (x.text && x.text.trim()));
-    if (!filled.length) return res.status(400).json({ error: 'Upload at least 1 photo (or enter a short label) into the shot slots first!' });
+    const hasAngle = camAngle && camAngle !== 'OFF';
+    const hasMove = camMove && camMove !== 'OFF';
 
-    const slotSummary = items.map(x => x.label + ': ' + (x.text && x.text.trim() ? x.text.trim() : (x.img ? '[Reference Photo Uploaded]' : 'Not specified'))).join(' | ');
-    let imagePrompt = 'Cinematic ' + (camAngle || 'low-angle shot') + ' for "' + (templateName || 'Action Shot') + '" (' + (templateBase || '') + '). Elements placed into exact shot geometry: ' + slotSummary + ', photorealistic 35mm anamorphic film still, sharp focus, natural lighting, 8k.';
-    let motionPrompt = (camMove || 'Dynamic camera push-in') + ' from a ' + (camAngle || 'cinematic') + ' perspective capturing ' + (templateName || 'the scene') + ' (' + slotSummary + '), realistic body and object physics, immersive ambient SFX, 24fps.';
-    let directorTip = 'Upload the generated composite keyframe into Single or PRO Movie as your Start Frame, then paste the Angle & Motion Prompt so the video generator animates the exact camera movement.';
+    if (!filled.length && !hasAngle && !hasMove) {
+      return res.status(400).json({ error: 'Upload a photo OR pick a Camera Angle / Movement first!' });
+    }
+
+    const angleTxt = hasAngle ? camAngle : 'natural cinematic framing';
+    const moveTxt = hasMove ? camMove : 'smooth natural camera movement';
+    const slotSummary = filled.length
+      ? items.map(x => x.label + ': ' + (x.text && x.text.trim() ? x.text.trim() : (x.img ? '[Reference Photo Uploaded]' : 'Default'))).join(' | ')
+      : 'Cinematic film demonstration subjects inside "' + (templateName || 'Action Scene') + '"';
+
+    let imagePrompt = 'Cinematic ' + angleTxt + ' demonstrating "' + (templateName || 'Film Shot') + '" (' + (templateBase || '') + '). Scene composition: ' + slotSummary + ', photorealistic 35mm anamorphic film still, sharp focus, dramatic cinema lighting, 8k.';
+    let motionPrompt = moveTxt + ' filmed from a ' + angleTxt + ' perspective capturing "' + (templateName || 'the scene') + '" (' + slotSummary + '), realistic physical momentum, natural lighting, immersive cinematic SFX, 24fps.';
+    let directorTip = 'Angle: ' + (hasAngle ? camAngle : 'OFF') + ' | Movement: ' + (hasMove ? camMove : 'OFF') + '. Copy the Image Prompt or Video Motion Prompt separately using their copy buttons.';
 
     const refImgs = [];
     const castProfiles = [];
@@ -571,14 +581,16 @@ app.post('/api/build-template', async (req, res) => {
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: x.img.split(',')[1] } });
         }
       });
-      const sys = 'You are an Elite Hollywood Cinematographer & AI Visual Compositor.\n' +
-        'The user selected Category "' + (categoryName || '') + '" -> Shot Template "' + (templateName || '') + '" (' + (templateBase || '') + ').\n' +
-        'Camera Angle: "' + (camAngle || '') + '" | Camera Movement Trick: "' + (camMove || '') + '".\n' +
-        'User Slot Inputs: ' + slotSummary + '\n' +
-        'Inspect all uploaded slot photos carefully (faces, outfits, cars, props, backgrounds) and write:\n' +
-        '1) "imagePrompt": A 4-sentence photorealistic Image Prompt placing EVERY uploaded subject/object/environment into the exact spatial layout and camera angle of "' + (templateName || '') + '".\n' +
-        '2) "motionPrompt": A 3-sentence Image-to-Video Motion Prompt describing exact movement, dialogue/action physics, and the chosen camera movement trick + sound effects.\n' +
-        '3) "directorTip": 1 short, practical tip explaining how this exact camera angle & prompt setup works.\n' +
+      const sys = 'You are an Elite Hollywood Cinematographer & AI Video Prompt Architect.\n' +
+        'Category: "' + (categoryName || '') + '" | Shot Template: "' + (templateName || '') + '" (' + (templateBase || '') + ').\n' +
+        'Camera Angle: "' + (hasAngle ? camAngle : 'Disabled / Natural') + '"\n' +
+        'Camera Movement Trick: "' + (hasMove ? camMove : 'Disabled / Natural') + '"\n' +
+        'Subject/Slot Details: ' + slotSummary + '\n' +
+        (filled.length ? 'Inspect all uploaded photos and place those exact subjects/objects into the shot.\n' : 'No user character photos were uploaded—design an iconic, crystal-clear Hollywood demonstration scene showcasing this exact Camera Angle and Camera Movement!\n') +
+        'Generate:\n' +
+        '1) "imagePrompt": A 4-sentence photorealistic Image Prompt clearly depicting this exact camera angle and composition (NEVER write "[Reference Photo Uploaded]" in the prompt—describe the actual visual subjects!).\n' +
+        '2) "motionPrompt": A 3-sentence Image-to-Video Motion Prompt describing exact movement, physics, and the chosen camera movement trick + sound effects.\n' +
+        '3) "directorTip": 1 short tip explaining how this camera angle/movement creates cinematic impact.\n' +
         'Return ONLY valid JSON: {"imagePrompt":"...","motionPrompt":"...","directorTip":"..."}';
       parts.push({ text: sys });
 
