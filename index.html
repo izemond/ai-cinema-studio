@@ -98,53 +98,93 @@
 
     <div id="tplWrap" class="card" style="display:none;margin:8px 0;border-color:#06b6d4;">
       <div style="font-size:0.82rem;font-weight:800;color:#38bdf8;margin-bottom:3px;">🎬 Global Visual Shot & Angle Composer (FREE)</div>
-      <div style="font-size:0.7rem;color:#94a3b8;margin-bottom:7px;">1. Pick a Category, tap a Shot, then drop your Photos into the slots:</div>
+      <div style="font-size:0.7rem;color:#94a3b8;margin-bottom:7px;">1. Pick a Category, tap a Shot, then drop your Photos OR pick any Angle/Movement below:</div>
       <div id="tplCatBar" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;"></div>
       <div id="tplGrid" class="grid2"></div>
 
       <div id="tplCustomBox" style="display:none;background:#090d16;border:1px solid #38bdf8;border-radius:11px;padding:10px;margin-top:8px;">
         <b id="tplSelTitle" style="font-size:0.8rem;color:#fbbf24;">Selected Shot</b>
         <div id="tplSelDesc" style="font-size:0.68rem;color:#94a3b8;margin-top:2px;margin-bottom:8px;"></div>
+        <div style="font-size:0.68rem;color:#7dd3fc;margin-bottom:5px;">Optional: Upload your photos below OR leave empty and just pick a Camera Angle / Movement to see an instant sample!</div>
         <div id="tplSlotsGrid" class="grid2"></div>
 
         <div class="grid2" style="margin-top:6px;margin-bottom:6px;">
           <div class="card" style="padding:6px;">
-            <div style="font-size:0.65rem;color:#38bdf8;font-weight:700;">📐 Camera Angle</div>
-            <select id="tplCamAngle" style="width:100%;margin-top:3px;">
-              <option value="Through-Window Over-the-Shoulder Two-Shot">Through-Window Two-Shot</option>
+            <div style="font-size:0.65rem;color:#38bdf8;font-weight:700;">📐 Camera Angle (All World Angles)</div>
+            <select id="tplCamAngle" onchange="autoPreviewCamera()" style="width:100%;margin-top:3px;">
+              <option value="OFF">🚫 OFF / None (No Angle Override)</option>
+              <option value="Eye-Level Natural Shot">Eye-Level Shot</option>
               <option value="Low-Angle Hero Shot (looking up, powerful)">Low-Angle Hero (Powerful)</option>
-              <option value="High-Angle / Bird's-Eye Aerial View">High-Angle / Bird's-Eye</option>
-              <option value="Over-the-Shoulder Combat Framing">Over-the-Shoulder (Combat)</option>
-              <option value="Extreme Close-Up on Eyes & Emotion">Extreme Close-Up (Face/Eyes)</option>
-              <option value="Dutch Tilt Angle (intense tension)">Dutch Tilt (High Tension)</option>
-              <option value="Wide Anamorphic Establishing Shot">Wide Anamorphic Landscape</option>
+              <option value="Worm's-Eye Extreme Ground-Level Angle">Worm's-Eye (Ground Level)</option>
+              <option value="High-Angle / Bird's-Eye Looking Down">High-Angle / Bird's-Eye</option>
+              <option value="Top-Down 90-Degree God's-Eye Aerial">Top-Down 90° God's-Eye</option>
+              <option value="Over-the-Shoulder (OTS) Framing">Over-the-Shoulder (OTS)</option>
+              <option value="First-Person Point-of-View (POV)">First-Person POV</option>
+              <option value="Extreme Close-Up (ECU on Eyes/Detail)">Extreme Close-Up (ECU)</option>
+              <option value="Medium Close-Up (MCU Chest & Face)">Medium Close-Up (MCU)</option>
+              <option value="Cowboy / American Shot (Mid-Thigh Up)">Cowboy Shot (Mid-Thigh Up)</option>
+              <option value="Full Body Wide Shot">Full Body Wide Shot</option>
+              <option value="Extreme Wide Anamorphic Establishing Shot">Extreme Wide Establishing</option>
+              <option value="Dutch / Canted Tilt Angle (High Tension)">Dutch Tilt (High Tension)</option>
+              <option value="Two-Shot Side-by-Side Framing">Two-Shot (Side-by-Side)</option>
+              <option value="Through-Window / Frame-Within-Frame">Through-Window Framing</option>
+              <option value="Mirror / Water Reflection Shot">Mirror / Water Reflection</option>
+              <option value="Silhouette Backlit Rim Shot">Silhouette Backlight Shot</option>
+              <option value="Deep-Focus Split Diopter Foreground/Background">Split Diopter Deep-Focus</option>
+              <option value="Rim / Sports Goal-Level Low Angle">Sports Rim / Ground Level</option>
             </select>
           </div>
           <div class="card" style="padding:6px;">
-            <div style="font-size:0.65rem;color:#f472b6;font-weight:700;">🎥 Camera Movement Trick</div>
-            <select id="tplCamMove" style="width:100%;margin-top:3px;">
-              <option value="Subtle Handheld Push-In with natural focus pull">Handheld Push-In + Focus Pull</option>
-              <option value="Explosive Whip-Pan with impact shake">Whip-Pan + Impact Shake</option>
+            <div style="font-size:0.65rem;color:#f472b6;font-weight:700;">🎥 Camera Movement (All World Tricks)</div>
+            <select id="tplCamMove" onchange="autoPreviewCamera()" style="width:100%;margin-top:3px;">
+              <option value="OFF">🚫 OFF / None (No Movement Override)</option>
+              <option value="Locked-Off Static Tripod Shot">Static / Locked-Off Tripod</option>
+              <option value="Smooth Dolly Push-In Toward Subject">Dolly Push-In</option>
+              <option value="Dramatic Dolly Pull-Back Reveal">Dolly Pull-Back Reveal</option>
+              <option value="Vertigo Dolly Zoom (Zolly Background Warp)">Vertigo Dolly Zoom (Zolly)</option>
+              <option value="Explosive Whip-Pan with Impact Shake">Whip-Pan + Impact Shake</option>
               <option value="360-Degree Slow-Motion Bullet-Time Orbit">360° Slow-Mo Orbit</option>
-              <option value="High-Speed FPV Drone Dive tracking subject">FPV Drone Dive Tracking</option>
-              <option value="High-Speed Tracking Rig alongside vehicle">High-Speed Vehicle Tracking</option>
-              <option value="Smooth Crane Rise revealing scale">Crane Rise Reveal</option>
+              <option value="180-Degree Semi-Circle Arc Pan">180° Arc Pan</option>
+              <option value="High-Speed FPV Drone Dive Tracking">FPV Drone Dive Tracking</option>
+              <option value="High-Speed Vehicle Pursuit Tracking Rig">Vehicle Pursuit Tracking Rig</option>
+              <option value="Handheld Action Shake Following Run">Handheld Action Shake</option>
+              <option value="Steadicam Smooth Walking Follow">Steadicam Follow Shot</option>
+              <option value="Snorricam Chest-Mounted Character Lock">Snorricam Body-Mount</option>
+              <option value="Smooth Crane / Jib Rise Upward">Crane / Jib Rise</option>
+              <option value="Sweeping Crane Drop Downward">Crane Drop Down</option>
+              <option value="Slow Pan Left-to-Right">Horizontal Pan (Left-Right)</option>
+              <option value="Dramatic Tilt Up from Feet to Face">Vertical Tilt Up</option>
+              <option value="Dramatic Tilt Down from Sky to Ground">Vertical Tilt Down</option>
+              <option value="Rack Focus Shift (Foreground to Background)">Rack Focus Pull</option>
+              <option value="Slow-Motion Speed Ramp Impact">Speed Ramp Slow-Mo</option>
+              <option value="Sudden Crash Zoom Into Eyes">Sudden Crash Zoom</option>
             </select>
           </div>
         </div>
-        <button type="button" id="btnBuildTpl" class="gen" style="background:linear-gradient(135deg,#0284c7,#10b981);padding:10px;font-size:0.84rem;">✨ Composite Photos & Show Angle Prompt (FREE)</button>
+        <button type="button" id="btnBuildTpl" class="gen" style="background:linear-gradient(135deg,#0284c7,#10b981);padding:10px;font-size:0.84rem;">✨ Generate Visual Sample & Prompts (FREE)</button>
 
         <div id="tplResultBox" style="display:none;margin-top:10px;border-top:1px solid #334155;padding-top:9px;">
           <div id="tplDirectorTip" class="tip-banner"></div>
-          <img id="tplResImg" class="out" style="display:none;max-height:200px;object-fit:cover;margin-bottom:8px;">
-          <div style="font-size:0.7rem;color:#38bdf8;font-weight:800;">🖼️ Image Prompt (How to write this exact angle):</div>
-          <div id="tplResImgPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 8px 0;"></div>
-          <div style="font-size:0.7rem;color:#6ee7b7;font-weight:800;">🎬 Video Motion Prompt (How to animate it realistically):</div>
-          <div id="tplResMotPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:7px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 8px 0;"></div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" id="btnUseTplSingle" class="pill" style="flex:1;background:#7c3aed;border-color:#a855f7;padding:8px;">🚀 Send to Single Video</button>
-            <button type="button" id="btnCopyTplPrompts" class="pill" style="flex:1;background:#064e3b;border-color:#10b981;padding:8px;">📋 Copy Prompts</button>
+          <div id="tplVisualDisplay" style="background:#050811;border:1px solid #10b981;border-radius:10px;padding:8px;margin-bottom:9px;text-align:center;">
+            <div style="font-size:0.7rem;color:#34d399;font-weight:800;margin-bottom:5px;">🖼️ Sample Visual Preview (Angle & Scene Result)</div>
+            <img id="tplResImg" class="out" style="display:none;width:100%;max-height:260px;object-fit:contain;border-radius:8px;margin:0 auto;">
+            <div id="tplNoImgNote" style="display:none;font-size:0.72rem;color:#fbbf24;padding:12px;">⚠️ Image server busy — copy the Image Prompt below or tap Generate again!</div>
+            <a id="btnDlTplImg" href="#" download="IZE_Shot_Sample.png" class="dl-btn" style="display:none;margin-top:7px;">⬇️ Download Sample Image</a>
           </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+            <span style="font-size:0.7rem;color:#38bdf8;font-weight:800;">🖼️ Image Prompt:</span>
+            <button type="button" id="btnCopyImgPrm" class="pill" style="background:#0c4a6e;border-color:#38bdf8;color:#7dd3fc;padding:4px 9px;font-size:0.68rem;">📋 Copy Image Prompt</button>
+          </div>
+          <div id="tplResImgPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:8px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 9px 0;"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:0.7rem;color:#6ee7b7;font-weight:800;">🎬 Video Motion Prompt:</span>
+            <button type="button" id="btnCopyMotPrm" class="pill" style="background:#064e3b;border-color:#10b981;color:#6ee7b7;padding:4px 9px;font-size:0.68rem;">📋 Copy Video Prompt</button>
+          </div>
+          <div id="tplResMotPrm" style="background:#111622;border:1px solid #334155;border-radius:8px;padding:8px;font-size:0.73rem;color:#e2e8f0;margin:4px 0 9px 0;"></div>
+
+          <button type="button" id="btnUseTplSingle" class="gen" style="background:linear-gradient(135deg,#7c3aed,#2563eb);padding:10px;font-size:0.84rem;">🚀 Send Sample & Prompt to Single Video</button>
         </div>
       </div>
     </div>
@@ -1174,28 +1214,50 @@ window.openCustomShotPrompt=async()=>{
 
 renderTplCats();renderTemplates();
 
+window.autoPreviewCamera=()=>{
+  if(el('tplCamAngle').value==='OFF'&&el('tplCamMove').value==='OFF')return;
+  el('btnBuildTpl').click();
+};
+
 el('btnBuildTpl').onclick=async()=>{
   if(!activeShotObj)return err('Select a shot template first!');
   el('errBox').style.display='none';
-  el('btnBuildTpl').disabled=true;el('btnBuildTpl').innerText='⏳ Compositing Photos & Building Angle Prompt...';
+  el('btnBuildTpl').disabled=true;el('btnBuildTpl').innerText='⏳ Generating Visual Sample & Prompts...';
   try{
     const r=await fetch('/api/build-template',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({categoryName:SHOT_CATEGORIES[activeCatIdx]?.name||'Custom',templateName:activeShotObj.title,templateBase:activeShotObj.base,slotItems:slotData,camAngle:el('tplCamAngle').value,camMove:el('tplCamMove').value,aspectRatio:el('ar').value,geminiKey:localStorage.getItem('gem')||''})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
     lastTplData=d;
-    el('tplDirectorTip').innerHTML='🎥 <b>Angle & Camera Trick:</b> '+d.directorTip;
+    el('tplDirectorTip').innerHTML='🎥 <b>Director Note:</b> '+d.directorTip;
     el('tplResImgPrm').innerText=d.imagePrompt;
     el('tplResMotPrm').innerText=d.motionPrompt;
-    if(d.previewUrl){el('tplResImg').src=d.previewUrl;el('tplResImg').style.display='block';}
-    else{el('tplResImg').style.display='none';}
+    if(d.previewUrl){
+      el('tplResImg').src=d.previewUrl;
+      el('tplResImg').style.display='block';
+      el('tplNoImgNote').style.display='none';
+      el('btnDlTplImg').href=d.previewUrl;
+      el('btnDlTplImg').style.display='block';
+    }else{
+      el('tplResImg').style.display='none';
+      el('btnDlTplImg').style.display='none';
+      el('tplNoImgNote').style.display='block';
+    }
     el('tplResultBox').style.display='block';
+    el('tplResultBox').scrollIntoView({behavior:'smooth',block:'nearest'});
   }catch(e){err(e.message);}
-  el('btnBuildTpl').disabled=false;el('btnBuildTpl').innerText='✨ Composite Photos & Show Angle Prompt (FREE)';
+  el('btnBuildTpl').disabled=false;el('btnBuildTpl').innerText='✨ Generate Visual Sample & Prompts (FREE)';
 };
 
-el('btnCopyTplPrompts').onclick=()=>{
+el('btnCopyImgPrm').onclick=()=>{
   if(!lastTplData)return;
-  navigator.clipboard.writeText('IMAGE PROMPT:\n'+lastTplData.imagePrompt+'\n\nVIDEO MOTION PROMPT:\n'+lastTplData.motionPrompt);
-  el('btnCopyTplPrompts').innerText='✓ Copied!';setTimeout(()=>el('btnCopyTplPrompts').innerText='📋 Copy Prompts',1500);
+  navigator.clipboard.writeText(lastTplData.imagePrompt);
+  el('btnCopyImgPrm').innerText='✓ Copied!';
+  setTimeout(()=>el('btnCopyImgPrm').innerText='📋 Copy Image Prompt',1500);
+};
+el('btnCopyMotPrm').onclick=()=>{
+  if(!lastTplData)return;
+  navigator.clipboard.writeText(lastTplData.motionPrompt);
+  el('btnCopyMotPrm').innerText='✓ Copied!';
+  setTimeout(()=>el('btnCopyMotPrm').innerText='📋 Copy Video Prompt',1500);
 };
 el('btnUseTplSingle').onclick=()=>{
   if(!lastTplData)return;
