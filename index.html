@@ -561,7 +561,7 @@ function buildCurrentVidScript(){
   const promptsTxt=curSheet.map((c,i)=>(i+1)+'. ['+(c.type||'Asset')+'] '+c.name+'\nRole & Need: '+(c.videoObservation||c.visual||'')+'\nImage Prompt: '+(c.imagePrompt||c.visual||'')).join('\n\n');
   if(selectedSeg!=='all'&&curEps[0]){
     const ep=curEps[0];
-    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Panel #'+(m.panelNum||(k+1))+' ['+(m.time||'')+']:\n    Video Motion Prompt: '+m.action+'\n    Panel Image Prompt: '+(m.imagePrompt||m.prompt||'')+'\n    Elements: '+(m.elements||[]).join(', ')).join('\n\n');
+    const msTxt=(ep.microShots||[]).map((m,k)=>'  - Panel #'+(m.panelNum||(k+1))+' ['+(m.time||'')+']:\n    Detected Inside Frame: '+(m.elements||[]).join(', ')+'\n    Video Motion Prompt: '+m.action+'\n    Panel Image Prompt: '+(m.imagePrompt||m.prompt||'')).join('\n\n');
     return '=== SELECTED SEGMENT: '+(ep.timeRange||'Shot')+' ===\n\n'+(ep.deepScript||ep.scene)+'\n\n==============================\nSTORYBOARD PANELS ('+(ep.microShots||[]).length+')\n==============================\n\n'+msTxt+'\n\n==============================\nCASTS, ENVIRONMENTS & ELEMENTS ('+curSheet.length+' ITEMS)\n==============================\n\n'+promptsTxt;
   }
   const sbTxt=curEps.map((e,i)=>'Segment '+(i+1)+' ['+(e.timeRange||((i*10)+'-'+((i+1)*10)+'s'))+']: '+(e.scene||e.storyboardPrompt||'')).join('\n\n');
@@ -649,7 +649,7 @@ window.readPanel=(epIdx,mIdx)=>{
   const ep=eps[epIdx],ms=ep?.microShots?.[mIdx];
   if(!ms)return;
   const pNum=ms.panelNum||(mIdx+1);
-  const txt='PANEL #'+pNum+' ('+(ms.time||'')+')\nSegment: '+(ep.timeRange||'')+'\n\n🎬 VIDEO MOTION PROMPT (For Kling / Seedance / Veo):\n'+(ms.action||'')+'\n\n🖼️ PANEL IMAGE PROMPT:\n'+(ms.imagePrompt||ms.prompt||'')+'\n\n🎭 ELEMENTS IN SHOT:\n'+(ms.elements||[]).join(', ');
+  const txt='PANEL #'+pNum+' ('+(ms.time||'')+')\nSegment: '+(ep.timeRange||'')+'\n\n🔍 DETECTED INSIDE FRAME:\n'+(ms.elements||[]).join(', ')+'\n\n🎬 VIDEO MOTION PROMPT (For Kling / Seedance / Veo):\n'+(ms.action||'')+'\n\n🖼️ PANEL IMAGE PROMPT:\n'+(ms.imagePrompt||ms.prompt||'');
   openFs(txt,'🎞️ Panel #'+pNum+' Full Prompts');
 };
 function renderSheet(){
@@ -683,7 +683,8 @@ function renderSheet(){
       (ep.microShots||[]).forEach((ms,mIdx)=>{
         const pNum=ms.panelNum||(mIdx+1);
         const btnId='sbBtn_'+epIdx+'_'+mIdx;
-        cards.push('<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#f472b6;">Panel #'+pNum+' ('+(ms.time||'')+')</b><button type="button" onclick="openAskPanel('+epIdx+','+mIdx+')" style="background:#78350f;border:1px solid #f59e0b;color:#fde68a;border-radius:6px;padding:2px 6px;font-size:0.62rem;font-weight:800;cursor:pointer;">Ask / Fix</button></div>'+(ms.img?'<img src="'+ms.img+'" class="out" style="height:82px;object-fit:cover;">':'<div style="height:56px;background:#090d16;border-radius:8px;margin-top:5px;display:flex;align-items:center;justify-content:center;font-size:0.66rem;color:#64748b;">No Frame</div>')+'<div style="font-size:0.65rem;color:#6ee7b7;margin-top:4px;max-height:36px;overflow:hidden;">🎬 '+(ms.action||'')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button type="button" id="'+btnId+'" onclick="genMicroImg('+epIdx+','+mIdx+')" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:5px;border-radius:7px;font-size:0.68rem;font-weight:700;cursor:pointer;">Swap / Gen</button><button type="button" onclick="readPanel('+epIdx+','+mIdx+')" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:5px 7px;border-radius:7px;font-size:0.68rem;font-weight:700;cursor:pointer;">Read</button></div></div>');
+        const objs=(ms.elements||[]).join(', ');
+        cards.push('<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:0.74rem;color:#f472b6;">Panel #'+pNum+' ('+(ms.time||'')+')</b><button type="button" onclick="openAskPanel('+epIdx+','+mIdx+')" style="background:#78350f;border:1px solid #f59e0b;color:#fde68a;border-radius:6px;padding:2px 6px;font-size:0.62rem;font-weight:800;cursor:pointer;">Ask / Fix</button></div>'+(ms.img?'<img src="'+ms.img+'" class="out" style="height:92px;object-fit:cover;">':'<div style="height:56px;background:#090d16;border-radius:8px;margin-top:5px;display:flex;align-items:center;justify-content:center;font-size:0.66rem;color:#64748b;">No Frame</div>')+(objs?'<div style="font-size:0.62rem;color:#38bdf8;margin-top:4px;max-height:28px;overflow:hidden;">🔍 <b>Inside:</b> '+objs+'</div>':'')+'<div style="font-size:0.64rem;color:#6ee7b7;margin-top:3px;max-height:34px;overflow:hidden;">🎬 '+(ms.action||'')+'</div><div style="display:flex;gap:4px;margin-top:6px;"><button type="button" id="'+btnId+'" onclick="genMicroImg('+epIdx+','+mIdx+')" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:5px;border-radius:7px;font-size:0.66rem;font-weight:700;cursor:pointer;">Swap / Gen</button><button type="button" onclick="readPanel('+epIdx+','+mIdx+')" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:5px 7px;border-radius:7px;font-size:0.66rem;font-weight:700;cursor:pointer;">Read</button></div></div>');
       });
     });
     el('microGrid').innerHTML=cards.length?cards.join(''):'<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:0.76rem;padding:10px;">No storyboard panels yet.</div>';
@@ -861,27 +862,75 @@ el('btnClearRefVid').onclick=()=>{
 };
 
 async function sliceVideoFrames(videoEl,dur){
-  const count=Math.min(12,Math.max(4,Math.round(dur)));
-  const c=document.createElement('canvas'),ctx=c.getContext('2d'),frames=[];
-  c.width=640;c.height=360;
-  for(let i=0;i<count;i++){
-    const t=Math.min(dur-0.1,(i*(dur/count))+0.1);
-    await new Promise(res=>{videoEl.currentTime=t;videoEl.onseeked=()=>res();});
+  const c=document.createElement('canvas'),ctx=c.getContext('2d');
+  c.width=960;c.height=540;
+  const sm=document.createElement('canvas'),sctx=sm.getContext('2d');
+  sm.width=64;sm.height=36;
+
+  videoEl.muted=true;
+  videoEl.pause();
+  videoEl.currentTime=0;
+  await new Promise(res=>{
+    let done=false;
+    const finish=()=>{if(!done){done=true;res();}};
+    videoEl.onseeked=finish;
+    setTimeout(finish,450);
+  });
+  try{
+    await videoEl.play();
+    await new Promise(r=>setTimeout(r,80));
+    videoEl.pause();
+    videoEl.currentTime=0;
+    await new Promise(r=>setTimeout(r,120));
+  }catch(e){}
+
+  ctx.drawImage(videoEl,0,0,c.width,c.height);
+  sctx.drawImage(videoEl,0,0,64,36);
+  let prevData=sctx.getImageData(0,0,64,36).data;
+  const firstFrame={time:0.0,diff:9999,img:c.toDataURL('image/jpeg',0.88)};
+
+  const step=Math.max(0.25,dur/40);
+  const candidates=[];
+  for(let t=step;t<dur-0.05;t+=step){
+    const targetT=Math.round(t*100)/100;
+    videoEl.currentTime=targetT;
+    await new Promise(res=>{
+      let done=false;
+      const finish=()=>{if(!done){done=true;res();}};
+      videoEl.onseeked=finish;
+      setTimeout(finish,350);
+    });
     ctx.drawImage(videoEl,0,0,c.width,c.height);
-    frames.push({time:Math.round(t*10)/10,img:c.toDataURL('image/jpeg',0.78)});
+    sctx.drawImage(videoEl,0,0,64,36);
+    const curData=sctx.getImageData(0,0,64,36).data;
+    let diff=0;
+    for(let p=0;p<curData.length;p+=4){
+      diff+=Math.abs(curData[p]-prevData[p])+Math.abs(curData[p+1]-prevData[p+1])+Math.abs(curData[p+2]-prevData[p+2]);
+    }
+    diff=diff/(64*36*3);
+    prevData=curData;
+    candidates.push({time:Math.round(targetT*10)/10,diff,img:c.toDataURL('image/jpeg',0.88)});
   }
-  return frames;
+
+  videoEl.currentTime=0;
+  const maxKeep=Math.min(16,Math.max(6,Math.round(dur*1.3)));
+  if(candidates.length+1<=maxKeep){
+    return [firstFrame,...candidates].map(x=>({time:x.time,img:x.img}));
+  }
+  const topChanges=candidates.slice().sort((a,b)=>b.diff-a.diff).slice(0,maxKeep-1);
+  topChanges.sort((a,b)=>a.time-b.time);
+  return [firstFrame,...topChanges].map(x=>({time:x.time,img:x.img}));
 }
 
 el('btnAnalyzeRefVid').onclick=async()=>{
   if(!refVidFileObj)return err('Upload a Reference Video first!');
   el('errBox').style.display='none';
-  startAnalyzeProg('🔍 Slicing Video into Storyboard Panels...');
+  startAnalyzeProg('🔍 Capturing 00:00 & Slicing HD Storyboard Panels...');
   try{
     const v=el('refVidPreview');
     const dur=v.duration||refVidDur||10;
     const frames=await sliceVideoFrames(v,dur);
-    el('analyzeProgTxt').innerText='🧠 Extracting Video Motion & Image Prompts...';
+    el('analyzeProgTxt').innerText='🧠 Inspecting Objects, Locking Environment & Extracting Prompts...';
     const r=await fetch('/api/analyze-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sampledFrames:frames,userNotes:el('prompt').value.trim(),videoDuration:dur,geminiKey:localStorage.getItem('gem')||''})});
     const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Failed');
     isVidSource=true;fullVidSummary=d.storySummary||'';fullVidMasterScript=d.fullScript||'';
