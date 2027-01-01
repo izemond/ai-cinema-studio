@@ -47,9 +47,9 @@ function buildDeepSegmentScript(ep) {
   const header = '=== SEGMENT ' + (ep.timeRange || '') + ' (' + (ep.microShots || []).length + ' Storyboard Panels) ===\n' + (ep.scene || '');
   const shots = (ep.microShots || []).map((m, i) =>
     '\n[PANEL #' + (m.panelNum || (i + 1)) + ' | ' + (m.time || '') + ']\n' +
+    '• Detected Inside Frame: ' + (m.elements || []).join(', ') + '\n' +
     '• Video Motion Prompt (For Video Tools): ' + (m.action || '') + '\n' +
-    '• Panel Image Prompt: ' + (m.imagePrompt || m.prompt || '') + '\n' +
-    '• Cast, Env & Elements: ' + (m.elements || []).join(', ')
+    '• Panel Image Prompt: ' + (m.imagePrompt || m.prompt || '')
   ).join('\n');
   return header + '\n' + shots;
 }
@@ -280,21 +280,22 @@ app.post('/api/analyze-video', async (req, res) => {
 
     const parts = [];
     frames.forEach((f, idx) => {
-      parts.push({ text: 'STORYBOARD PANEL #' + (idx + 1) + ' (frameIdx=' + idx + ', Timestamp: ' + f.time + 's, Span: ' + (f.range || (f.time + 's')) + '):' });
+      const nextT = frames[idx + 1] ? frames[idx + 1].time : totalSec;
+      parts.push({ text: 'STORYBOARD PANEL #' + (idx + 1) + ' (frameIdx=' + idx + ', Start=' + f.time + 's -> Next Panel at ' + nextT + 's):' });
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.img.split(',')[1] } });
     });
 
-    const sysText = 'You are an Elite Forensic Video-to-Storyboard & AI Video Prompt Director inspecting ' + frames.length + ' ACTUAL consecutive storyboard panels extracted from a ' + totalSec + 's video.\n' +
-      'CRITICAL STORYBOARD & PROMPT RULES:\n' +
-      '1) 1-TO-1 PANEL MAPPING: There are ' + frames.length + ' actual panels provided above. Across all segments in "episodes", produce EXACTLY ' + frames.length + ' sequential panels in "microShots" (1 per extracted frame, indexed frameIdx 0 to ' + (frames.length - 1) + ') so EVERY extracted storyboard panel image gets its own Video Motion Prompt and Image Prompt!\n' +
-      '2) VIDEO MOTION PROMPT ("action"): Write what MUST happen dynamically when the user uploads this panel image into an AI video generator (Kling/Runway/Seedance)—exact physical movement, limb trajectory, impact reaction, camera motion, and sound effects.\n' +
-      '3) READ EVERY PANEL VISUAL ("imagePrompt"): Write each panel\'s "imagePrompt" directly by reading the exact visual appearance of that panel image.\n' +
-      '4) OFF-SCREEN BODY RULE: If only an attacker\'s fist/arm enters from off-screen while their body/face is out of frame, explicitly state "ONLY a fist and wrist enter from off-screen, with the attacker\'s body out of frame".\n' +
-      '5) NO ANIME/MOVIE NAMES: Assign descriptive role names—never copyrighted character names.\n' +
+    const sysText = 'You are an Elite Forensic Cinematographer & Frame-by-Frame AI Video Director inspecting ' + frames.length + ' HD keyframe panels extracted from a ' + totalSec + 's video (starting at 0.0s).\n' +
+      'SOLVE THESE 3 CRITICAL ACCURACY RULES WITH 100% PRECISION:\n' +
+      '1) 1-TO-1 PANEL MAPPING & FORENSIC OBJECT INVENTORY: Produce EXACTLY ' + frames.length + ' panels in "microShots" (frameIdx 0 to ' + (frames.length - 1) + '). For EVERY panel, list EVERY visible object, clothing detail, prop, weapon, vehicle, lighting source, and background landmark in "elements".\n' +
+      '2) PAIRED-FRAME MOTION ACCURACY ("action" = Image-to-Video Motion Prompt): Look at Panel #N AND Panel #(N+1) together! Describe the EXACT physical movement that transitions Panel #N into Panel #(N+1) while keeping the EXACT SAME environment, outfits, and lighting from Panel #N (NEVER invent a new location or new clothes!). Include exact camera movement (static, dolly push-in, pan, whip-pan, tracking) and realistic SFX.\n' +
+      '3) ENVIRONMENT & COMPOSITION LOCK ("imagePrompt"): Write a 5-sentence photorealistic Image Prompt describing ONLY what is literally inside Panel #N: exact camera angle/lens, exact foreground/midground/background layout (left/center/right), exact subject pose/gaze/clothing, exact visible props, and exact locked background environment so regenerating this frame NEVER changes the setting!\n' +
+      '4) OFF-SCREEN CROPPING RULE: If only an arm/fist/object enters from off-screen while the body is outside the frame, state that explicitly.\n' +
+      '5) NO COPYRIGHTED NAMES: Use clear descriptive names.\n' +
       FORENSIC_PROMPT_RULES +
-      'Divide the ' + totalSec + 's timeline into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's.\n' +
-      (userNotes ? ('CRITICAL USER DIRECTOR PROMPT: "' + userNotes + '"\n') : '') +
-      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of exact physical actions visible across the storyboard panels","characters":[{"name":"Descriptive Name","type":"Cast | Environment | Element","videoObservation":"Role in video + Character Sheet upload recommendation","imagePrompt":"Detailed 3-sentence Character Sheet / asset prompt","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"frameIdx":0,"time":"0-0.7s","action":"2-3 sentence Image-to-Video motion prompt describing exact movement, camera motion & SFX to animate Panel #1","elements":["ALL_VISIBLE_NAMES"],"imagePrompt":"Seamless 5-sentence cinematic paragraph derived directly by reading Panel #1"}],"storyboardPrompt":"Composition prompt","scene":"Detailed 3-sentence director scene script for this segment."}]}';
+      'Group the ' + frames.length + ' panels into ' + suggestedSegs + ' continuous segments ending at EXACTLY ' + totalSec + 's.\n' +
+      (userNotes ? ('USER DIRECTOR NOTES: "' + userNotes + '"\n') : '') +
+      'Return ONLY valid JSON: {"storySummary":"2-sentence literal summary of exact physical actions & locked environment in the video","characters":[{"name":"Descriptive Name","type":"Cast | Environment | Element","videoObservation":"Exact visual details seen in video","imagePrompt":"Detailed 3-sentence visual prompt matching video appearance","visual":"Detailed 3-sentence visual prompt"}],"episodes":[{"timeRange":"0-6s","durationSec":6,"character":"PRIMARY","charactersInScene":["ALL_VISIBLE_NAMES"],"microShots":[{"frameIdx":0,"time":"0-0.8s","action":"2-3 sentence Image-to-Video motion prompt transitioning Panel #1 into Panel #2 inside the EXACT same environment","elements":["Exact visible objects, clothes, props & setting details"],"imagePrompt":"Seamless 5-sentence forensic paragraph describing ONLY what is literally visible inside Panel #1 with locked environment"}],"storyboardPrompt":"Composition prompt","scene":"Detailed 3-sentence director scene script for this segment."}]}';
 
     parts.push({ text: sysText });
 
